@@ -88,12 +88,13 @@ export function InicioScreen({
     .replace(/^./, (c) => c.toUpperCase())
   const glasses = recoveryInputs.hydrationGlasses ?? 0
 
+  // En el ordenador (D-102), dos columnas: saludo y AXIS a la izquierda; estado, semana y accesos a la derecha.
   return (
-    <div className="px-5 pb-12">
+    <div className="px-5 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
+      <div>
       {/* Header */}
       <header className="flex items-center justify-between pt-2 pb-6">
-        {/* En el ordenador la marca ya está en la barra de arriba (D-102). */}
-        <div className="flex items-center gap-2.5 lg:invisible">
+        <div className="flex items-center gap-2.5">
           <BrandTile />
           <span className="text-headline font-extrabold tracking-[-0.03em] text-foreground">axthletics</span>
         </div>
@@ -202,7 +203,9 @@ export function InicioScreen({
           <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-axis-ink/60" />
         </button>
       )}
+      </div>
 
+      <div className="lg:pt-14">
       {/* Estado de hoy: un solo módulo, que lleva a Recuperación. */}
       <SectionHeader title="Tu estado de hoy" action="Ver todo" onAction={onGoRecuperacion} />
       <button
@@ -298,6 +301,7 @@ export function InicioScreen({
         />
         <QuickRow icon={Dumbbell} tone="brand" label="Último entrenamiento" detail="En tu historial" onClick={onGoHistorial} />
         <QuickRow icon={Heart} tone="stress" label="Recuperación" detail="Sueño, energía y fatiga" onClick={onGoRecuperacion} />
+      </div>
       </div>
     </div>
   )

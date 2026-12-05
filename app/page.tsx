@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { BottomNav, TopNav, type Tab } from '@/components/bottom-nav'
+import { BottomNav, type Tab } from '@/components/bottom-nav'
+import { cn } from '@/lib/utils'
 import { ErrorBanner } from '@/components/error-banner'
 import { OfflineBadge } from '@/components/offline-badge'
 import { AppLoading } from '@/components/screens/app-loading'
@@ -91,19 +92,18 @@ export default function Page() {
   return (
     /*
      * En el ordenador (desde 1024 px, D-102) deja de verse el móvil dibujado: la app ocupa la
-     * ventana, las pestañas van arriba y el contenido se lee en una columna centrada.
+     * ventana, el contenido se reparte a lo ancho y las pestañas flotan abajo en un dock.
      */
     <div className="flex min-h-dvh w-full items-center justify-center bg-neutral-100 sm:py-8 lg:block lg:bg-background lg:py-0">
       <div className="relative flex h-dvh w-full max-w-[400px] flex-col overflow-hidden bg-background sm:h-[860px] sm:rounded-[44px] sm:border-8 sm:border-neutral-900 sm:shadow-2xl lg:h-dvh lg:max-w-none lg:rounded-none lg:border-0 lg:shadow-none">
-        {!immersive && (
-          <div className="hidden shrink-0 lg:block">
-            <TopNav active={tab} onChange={setTab} />
-          </div>
-        )}
         <OfflineBadge />
-        <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto pt-2 lg:pt-8">
-          {/* Columna del contenido: toda la altura (el onboarding y el chat crecen con flex-1). */}
-          <div className="flex min-h-full flex-col lg:mx-auto lg:max-w-[720px]">
+        <main ref={mainRef} className={cn('no-scrollbar flex-1 overflow-y-auto pt-2 lg:pt-8', !immersive && 'lg:pb-28')}>
+          {/*
+            Columna del contenido: toda la altura (el onboarding y el chat crecen con flex-1).
+            En el ordenador, las pestañas se reparten a lo ancho y los flujos (entreno, test,
+            perfil, chat…) se leen en una columna centrada.
+          */}
+          <div className={cn('flex min-h-full flex-col lg:mx-auto', immersive ? 'lg:max-w-[720px]' : 'lg:max-w-[1120px]')}>
           {store.status === 'loading' && <AppLoading />}
 
           {/* Al volver de Google desde «¿Ya usas AXTHLETICS?» (D-082): al llegar los datos, la app se recarga. */}
@@ -217,9 +217,12 @@ export default function Page() {
           </div>
         )}
 
+        {/* En el ordenador, la misma barra flota abajo en el centro, como un dock (D-102). */}
         {!immersive && (
-          <div className="lg:hidden">
-            <BottomNav active={tab} onChange={setTab} />
+          <div className="lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-6 lg:z-20 lg:flex lg:justify-center">
+            <div className="lg:pointer-events-auto lg:w-[480px]">
+              <BottomNav active={tab} onChange={setTab} />
+            </div>
           </div>
         )}
       </div>

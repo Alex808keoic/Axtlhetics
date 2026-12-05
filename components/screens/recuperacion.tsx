@@ -69,8 +69,10 @@ export function RecuperacionScreen() {
     .toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
     .replace(/^./, (c) => c.toUpperCase())
 
+  // En el ordenador (D-102), dos columnas: tu recuperación a la izquierda; factores, agua y comida a la derecha.
   return (
-    <div className="px-5 pb-12">
+    <div className="px-5 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
+      <div>
       {/* Header */}
       <header className="ax-enter pt-6">
         <p className="text-caption font-bold tracking-[0.08em] text-primary uppercase">{dateLabel}</p>
@@ -115,7 +117,9 @@ export function RecuperacionScreen() {
           </>
         )}
       </section>
+      </div>
 
+      <div className="lg:pt-6">
       {/* Factores clave: una lista agrupada; cada fila se abre en su sitio. */}
       <SectionHeader title="Factores clave" />
       <p className="-mt-1 mb-3 text-footnote text-muted-foreground text-pretty">
@@ -230,6 +234,7 @@ export function RecuperacionScreen() {
 
       {/* Alimentación (D-061). */}
       <NutritionSection />
+      </div>
     </div>
   )
 }

@@ -66,8 +66,10 @@ export function EntrenamientoScreen({
   const main = exercises.filter(isMainExercise)
   const cooldown = exercises.filter((exercise) => exercise.phase === 'vuelta_calma')
 
+  // En el ordenador (D-102), dos columnas: la sesión de hoy a la izquierda; evaluación, planificación y progreso a la derecha.
   return (
-    <div className="px-5 pb-12">
+    <div className="px-5 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
+      <div>
       {/* Header */}
       <header className="ax-enter pt-6">
         <p className="text-caption font-bold tracking-[0.08em] text-primary uppercase">Tu próximo paso</p>
@@ -189,10 +191,12 @@ export function EntrenamientoScreen({
           </div>
         </>
       )}
+      </div>
 
+      <div className="lg:pt-6">
       {/* La evaluación inicial (D-058), el test de evolución (D-021) y el escáner
           corporal (D-023): secundarios, después de la sesión de hoy. */}
-      <div className="mt-8">
+      <div className="mt-8 lg:mt-0">
         <EvaluationCard onOpenPerfil={onOpenPerfil} />
         <AssessmentEntry onOpen={onOpenTest} />
         <ScanEntry onOpen={onOpenScan} />
@@ -250,6 +254,7 @@ export function EntrenamientoScreen({
         Ver historial de entrenamientos
         <ChevronRight className="h-4 w-4 text-muted-nontext" />
       </button>
+      </div>
     </div>
   )
 }

@@ -2925,14 +2925,14 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
-## D-102 — Modo ordenador: la app ocupa la ventana, pestañas arriba y sin barra lateral
+## D-102 — Modo ordenador: la app ocupa la ventana, el contenido a lo ancho y la barra como dock
 
-**Fecha:** 2026-12-05 · **Estado:** aprobada e implementada · Pedido por Alex en la fase 2 de su plan de mejoras («modo ordenador» en AXIS, Finax y AXTHLETICS). Enmienda `D-006` solo en la colocación de la navegación en pantallas anchas.
+**Fecha:** 2026-12-05 · **Estado:** aprobada e implementada · Pedido por Alex en la fase 2 de su plan de mejoras («modo ordenador» en AXIS, Finax y AXTHLETICS: «la barra abajo, como un dock flotante en el centro; en cada pantalla el mismo contenido que en el móvil, pero reestructurado para la pantalla del ordenador»). Una primera versión con las pestañas arriba y una sola columna se descartó al verla.
 
 - **Desde 1024 px** deja de verse el móvil dibujado con marco: la app ocupa toda la ventana sobre el lienzo `background`.
-- **Las mismas cuatro pestañas**, en el mismo orden, pasan a una barra horizontal arriba (`TopNav` en `components/bottom-nav.tsx`) con la marca a la izquierda. La barra inferior no se ve en el ordenador. **Sigue sin haber barra lateral** (`D-006`) y no hay pestañas nuevas.
-- **El contenido se lee en una columna centrada de 720 px**: misma composición, jerarquía y densidad que en el móvil. No es un dashboard (`D-006`). En Inicio, la marca de su cabecera se oculta porque ya está en la barra.
-- Los flujos inmersivos (entrenamiento, resumen, test, escáner, perfil, chat con AXIS) ocultan la barra igual que en el móvil.
+- **Las mismas cuatro pestañas**, en el mismo orden, abajo, como una pastilla flotante centrada (dock, 480 px). **Sin barra lateral** (`D-006`) y sin pestañas nuevas.
+- **Cada pestaña enseña lo mismo que en el móvil, repartido en dos columnas** (máx. 1120 px): Inicio (saludo y AXIS | estado, semana y accesos), Entrenamiento (sesión de hoy | evaluación, planificación y progreso), Recuperación (score | factores, agua y comida), Historial (rendimiento y resumen | entrenamientos, tests y escáneres). Nada nuevo ni más denso: es el mismo contenido, colocado para el ancho (`D-006`).
+- Los flujos inmersivos (entrenamiento, resumen, test, escáner, perfil, chat con AXIS) ocultan el dock igual que en el móvil y se leen en una columna centrada de 720 px.
 - **El móvil no cambia.**
 
 ---

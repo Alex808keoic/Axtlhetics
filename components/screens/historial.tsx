@@ -45,8 +45,10 @@ export function HistorialScreen() {
 
   const rangeIndex = RANGES.indexOf(range)
 
+  // En el ordenador (D-102), dos columnas: rendimiento y resumen a la izquierda; entrenamientos, tests y escáneres a la derecha.
   return (
-    <div className="px-5 pb-12">
+    <div className="px-5 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
+      <div>
       {/* Header */}
       <header className="ax-enter pt-6">
         <p className="text-caption font-bold tracking-[0.08em] text-primary uppercase">Tu evolución</p>
@@ -108,7 +110,9 @@ export function HistorialScreen() {
         <SummaryTile index={1} icon={Clock} label="Tiempo total" value={formatTotalTime(stats.totalSeconds)} />
         <SummaryTile index={2} icon={BarChart3} label="Volumen total" value={formatVolume(stats.totalVolumeKg)} />
       </ul>
+      </div>
 
+      <div className="lg:pt-6">
       {/* Últimos entrenamientos */}
       <SectionHeader title="Últimos entrenamientos" />
       {recent.length > 0 ? (
@@ -149,6 +153,7 @@ export function HistorialScreen() {
       <AssessmentHistoryList onOpen={setOpenTestId} />
       {/* Escáneres corporales (D-023). */}
       <ScanHistoryList onOpen={setOpenScanId} />
+      </div>
     </div>
   )
 }
