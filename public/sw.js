@@ -71,6 +71,21 @@ async function cacheFirst(request) {
   }
 }
 
+/**
+ * La página avisa de lo que ya descargó antes de que esto existiera (D-101): se guarda,
+ * solo estáticos propios, para abrir sin conexión desde la primera visita.
+ */
+self.addEventListener('message', (event) => {
+  const data = event.data
+  if (!data || data.type !== 'cache-urls' || !Array.isArray(data.urls)) return
+  const urls = data.urls.filter((u) => typeof u === 'string' && u.startsWith(`${self.location.origin}/_next/static/`))
+  event.waitUntil(
+    caches.open(CACHE_VERSION).then((cache) =>
+      Promise.all(urls.map((u) => cache.match(u).then((hit) => hit ?? cache.add(u).catch(() => {})))),
+    ),
+  )
+})
+
 self.addEventListener('fetch', (event) => {
   const { request } = event
 

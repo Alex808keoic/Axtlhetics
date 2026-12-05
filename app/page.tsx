@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { BottomNav, type Tab } from '@/components/bottom-nav'
 import { ErrorBanner } from '@/components/error-banner'
+import { OfflineBadge } from '@/components/offline-badge'
 import { AppLoading } from '@/components/screens/app-loading'
 import { AxisChatScreen } from '@/components/screens/axis-chat'
 import { EntrenamientoScreen } from '@/components/screens/entrenamiento'
@@ -90,6 +91,7 @@ export default function Page() {
   return (
     <div className="flex min-h-dvh w-full items-center justify-center bg-neutral-100 sm:py-8">
       <div className="relative flex h-dvh w-full max-w-[400px] flex-col overflow-hidden bg-background sm:h-[860px] sm:rounded-[44px] sm:border-8 sm:border-neutral-900 sm:shadow-2xl">
+        <OfflineBadge />
         <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto pt-2">
           {store.status === 'loading' && <AppLoading />}
 

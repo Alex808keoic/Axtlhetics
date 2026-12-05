@@ -2916,6 +2916,14 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 - Vistos y correctos: la semana prevista (viernes y domingo con baloncesto lunes, miércoles, jueves y sábado), la evaluación inicial (2 de 4), la copia en la nube del Ecosistema (D-081) y el aviso de visto bueno médico (D-058), que se mantiene hasta marcarlo en Perfil.
 ---
 
+## D-101 — Sin conexión: aviso arriba y la app guardada desde la primera visita
+
+**Fecha:** 2026-12-05 · **Estado:** aprobada e implementada · Pedido por Alex en la fase 1 de su plan de mejoras de las 4 apps («funcionar sin conexión»: entrar sin internet y que solo se bloquee lo que necesita internet).
+
+- **Aviso «Sin conexión».** Mientras el dispositivo no tiene red, arriba de todas las pantallas sale una pastilla `axis-soft` con «Sin conexión · AXIS responde con tus datos locales» (`components/offline-badge.tsx`). Con red no se ve. No cambia nada más: AXTHLETICS ya funcionaba entera sin conexión (IndexedDB, motor local de AXIS, D-014, D-016) y el chat sigue diciendo lo suyo (D-094).
+- **La app se guarda desde la primera visita.** El service worker guardaba los archivos según se pedían, así que lo descargado antes de instalarse no quedaba guardado hasta la siguiente visita. Ahora, al registrarse, la página le pasa la lista de estáticos de Next que ya descargó (`cache-urls`) y los guarda. Solo estáticos propios; nada de `/api/`.
+---
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

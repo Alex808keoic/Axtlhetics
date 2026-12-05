@@ -18,7 +18,19 @@ export function ServiceWorkerRegistrar() {
 
     // Tras la carga, para no competir por ancho de banda con la propia app.
     const register = () => {
-      void navigator.serviceWorker.register('/sw.js').catch(() => {})
+      void navigator.serviceWorker
+        .register('/sw.js')
+        .then(() => navigator.serviceWorker.ready)
+        .then((registration) => {
+          // Lo que esta página ya descargó antes de que existiera el service worker (D-101):
+          // que lo guarde ya, para abrir sin conexión desde la primera visita.
+          const urls = performance
+            .getEntriesByType('resource')
+            .map((entry) => entry.name)
+            .filter((name) => name.startsWith(`${location.origin}/_next/static/`))
+          registration.active?.postMessage({ type: 'cache-urls', urls })
+        })
+        .catch(() => {})
     }
 
     if (document.readyState === 'complete') {
