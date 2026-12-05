@@ -74,6 +74,9 @@ import { clamp, createId, nowIso } from '../domain/shared/ids'
 import type { ActiveWorkout } from '../domain/workouts/active-workout'
 import {
   adjustReps as adjustRepsIn,
+  adjustSideReps as adjustSideRepsIn,
+  setHoldReserve as setHoldReserveIn,
+  type Side,
   adjustWeight as adjustWeightIn,
   cancelWork as cancelWorkIn,
   completeSet as completeSetIn,
@@ -139,7 +142,7 @@ import { EXERCISE_CATALOG, findExercise } from '../domain/workouts/catalog'
 import type { EcosystemSharing } from '../domain/ecosystem/sharing'
 import { useAssessments, type AssessmentsApi } from './use-assessment'
 import { useScans, type ScansApi } from './use-scans'
-import type { Exercise, RepsInReserve, WorkoutSession } from '../domain/workouts/types'
+import type { Exercise, HoldReserve, RepsInReserve, WorkoutSession } from '../domain/workouts/types'
 
 /** Cuántas sesiones carga la aplicación. Suficiente para historial y para AXIS. */
 const SESSION_HISTORY_LIMIT = 200
@@ -341,6 +344,8 @@ type AxtlheticsStore = {
   beginWorkout(): void
   adjustWeight(delta: number): void
   adjustReps(delta: number): void
+  /** Ajusta las repeticiones de un lado en un unilateral (D-103). */
+  adjustSideReps(side: Side, delta: number): void
   completeSet(): void
   /** Deshace la última serie registrada (D-019). */
   undoLastSet(): void
@@ -363,6 +368,8 @@ type AxtlheticsStore = {
   extendRest(): void
   /** Cuántas quedaban en la última serie de ese ejercicio (D-052). */
   setReserve(exerciseIndex: number, reserve: RepsInReserve): void
+  /** En un ejercicio por tiempo, cuánto más se podía aguantar en la serie recién hecha (D-103). */
+  setHoldReserve(exerciseIndex: number, reserve: HoldReserve): void
   /** Arranca el cronómetro del ejercicio por tiempo actual (D-054). */
   startWork(): void
   /** Cierra el cronómetro y registra la serie con los segundos hechos (D-054). */
@@ -1134,6 +1141,11 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
     [updateActiveWorkout],
   )
 
+  const adjustSideReps = useCallback(
+    (side: Side, delta: number) => updateActiveWorkout((current) => adjustSideRepsIn(current, side, delta)),
+    [updateActiveWorkout],
+  )
+
   const completeSet = useCallback(
     () => updateActiveWorkout((current) => completeSetIn(current, new Date())),
     [updateActiveWorkout],
@@ -1280,6 +1292,12 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
   const setReserve = useCallback(
     (exerciseIndex: number, reserve: RepsInReserve) =>
       updateActiveWorkout((current) => setReserveIn(current, exerciseIndex, reserve)),
+    [updateActiveWorkout],
+  )
+
+  const setHoldReserve = useCallback(
+    (exerciseIndex: number, reserve: HoldReserve) =>
+      updateActiveWorkout((current) => setHoldReserveIn(current, exerciseIndex, reserve)),
     [updateActiveWorkout],
   )
 
@@ -1820,6 +1838,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       beginWorkout,
       adjustWeight,
       adjustReps,
+      adjustSideReps,
       completeSet,
       undoLastSet,
       skipExercise,
@@ -1832,6 +1851,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       skipRest,
       extendRest,
       setReserve,
+      setHoldReserve,
       startWork,
       finishWork,
       cancelWork,
@@ -1909,6 +1929,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       beginWorkout,
       adjustWeight,
       adjustReps,
+      adjustSideReps,
       completeSet,
       undoLastSet,
       skipExercise,
@@ -1921,6 +1942,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       skipRest,
       extendRest,
       setReserve,
+      setHoldReserve,
       startWork,
       finishWork,
       cancelWork,

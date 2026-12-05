@@ -22,6 +22,11 @@ import {
   nextSetAdvice,
   reserveQuestionFor,
   targetReserveOf,
+  targetHoldReserveOf,
+  tracksSides,
+  sideReps,
+  SECONDS_STEP,
+  SECONDS_LONG_STEP,
   restState,
   workState,
   type WorkState,
@@ -33,7 +38,16 @@ import {
 import { findExercise } from '@/lib/domain/workouts/catalog'
 import { LevelPicker } from '@/components/workout/level-picker'
 import { formatKg, formatSets, lastPerformedExercise } from '@/lib/domain/workouts/history'
-import { phaseLabel, REPS_IN_RESERVE_LABELS, REPS_IN_RESERVE_ORDER, type RepsInReserve } from '@/lib/domain/workouts/types'
+import {
+  HOLD_RESERVE_LABELS,
+  HOLD_RESERVE_ORDER,
+  phaseLabel,
+  REPS_IN_RESERVE_LABELS,
+  REPS_IN_RESERVE_ORDER,
+  sideWordFor,
+  type HoldReserve,
+  type RepsInReserve,
+} from '@/lib/domain/workouts/types'
 import { formatDuration } from '@/lib/domain/shared/dates'
 import { formatVolume } from '@/lib/domain/history/stats'
 import { useBackLayer } from '@/lib/navigation/use-back'
@@ -46,6 +60,7 @@ export function EntrenamientoActivo() {
     sessions,
     adjustWeight,
     adjustReps,
+    adjustSideReps,
     completeSet,
     undoLastSet,
     skipExercise,
@@ -58,12 +73,14 @@ export function EntrenamientoActivo() {
     skipRest,
     extendRest,
     setReserve,
+    setHoldReserve,
     startWork,
     finishWork,
     cancelWork,
     finishWorkout,
     abandonWorkout,
   } = useAxtlhetics()
+  const answer = { setReserve, setHoldReserve }
 
   const [now, setNow] = useState(() => new Date())
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -114,7 +131,7 @@ export function EntrenamientoActivo() {
 
   if (!entry) {
     if (!closing) return null
-    const question = reserveFor(activeWorkout, setReserve)
+    const question = reserveFor(activeWorkout, answer)
     return (
       <section className="ax-enter px-5 pt-16 pb-12 text-center" aria-label="Última serie hecha">
         <p className="text-overline font-semibold tracking-[0.16em] text-primary">ÚLTIMA SERIE HECHA</p>
@@ -272,7 +289,7 @@ export function EntrenamientoActivo() {
           onSkip={skipRest}
           onExtend={extendRest}
           onUndo={undoLastSet}
-          reserve={reserveFor(activeWorkout, setReserve)}
+          reserve={reserveFor(activeWorkout, answer)}
           onSwap={canSwap ? () => setConfirming('swap') : null}
         />
       ) : work ? (
@@ -297,7 +314,7 @@ export function EntrenamientoActivo() {
                 className="ax-fade mt-1 text-subhead text-muted-foreground tabular-nums"
               >
                 Serie {currentSetNumber(activeWorkout)} de {entry.targetSets}
-                {entry.unilateral ? ' · por lado' : ''}
+                {entry.unilateral ? ` · ${sideDetail(entry)}` : ''}
               </p>
               {!entry.phase && !entry.isTimed && (
                 <p className="mt-1 text-footnote text-muted-foreground">
@@ -337,27 +354,65 @@ export function EntrenamientoActivo() {
           {/* Cambiar el ejercicio, diciendo por qué (D-095). También con series hechas. */}
           {canSwap && <SwapButton onClick={() => setConfirming('swap')} />}
 
-          {/* Carga y repeticiones. Sin pesa no hay kilos que poner: solo repeticiones o segundos. */}
-          <div className={cn('mt-6 grid gap-3', takesWeight(entry) ? 'grid-cols-2' : 'grid-cols-1')}>
-            {takesWeight(entry) && (
+          {/*
+            Carga y repeticiones. Sin pesa no hay kilos que poner: solo repeticiones o segundos.
+            En un unilateral, cada lado tiene su número (D-103): la carga va arriba, a lo ancho.
+          */}
+          {tracksSides(entry) ? (
+            <div className="mt-6 grid gap-3">
+              {takesWeight(entry) && (
+                <ValueStepper
+                  value={entry.weightKg === null ? '—' : formatKg(entry.weightKg)}
+                  unit="kg"
+                  onDecrease={() => adjustWeight(-1)}
+                  onIncrease={() => adjustWeight(1)}
+                  decreaseLabel={`Reducir carga ${formatKg(WEIGHT_STEP_KG)} kg`}
+                  increaseLabel={`Aumentar carga ${formatKg(WEIGHT_STEP_KG)} kg`}
+                />
+              )}
+              <div className="grid grid-cols-2 gap-3">
+                {(['left', 'right'] as const).map((side) => {
+                  const name = side === 'left' ? 'Izquierdo' : 'Derecho'
+                  return (
+                    <ValueStepper
+                      key={side}
+                      label={name}
+                      value={String(sideReps(entry)[side])}
+                      unit="reps"
+                      onDecrease={() => adjustSideReps(side, -1)}
+                      onIncrease={() => adjustSideReps(side, 1)}
+                      decreaseLabel={`Reducir repeticiones del lado ${name.toLowerCase()}`}
+                      increaseLabel={`Aumentar repeticiones del lado ${name.toLowerCase()}`}
+                    />
+                  )
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className={cn('mt-6 grid gap-3', takesWeight(entry) ? 'grid-cols-2' : 'grid-cols-1')}>
+              {takesWeight(entry) && (
+                <ValueStepper
+                  value={entry.weightKg === null ? '—' : formatKg(entry.weightKg)}
+                  unit="kg"
+                  onDecrease={() => adjustWeight(-1)}
+                  onIncrease={() => adjustWeight(1)}
+                  decreaseLabel={`Reducir carga ${formatKg(WEIGHT_STEP_KG)} kg`}
+                  increaseLabel={`Aumentar carga ${formatKg(WEIGHT_STEP_KG)} kg`}
+                />
+              )}
+              {/* Por tiempo, de 5 en 5 segundos; manteniendo pulsado, de 10 en 10 (D-103). */}
               <ValueStepper
-                value={entry.weightKg === null ? '—' : formatKg(entry.weightKg)}
-                unit="kg"
-                onDecrease={() => adjustWeight(-1)}
-                onIncrease={() => adjustWeight(1)}
-                decreaseLabel={`Reducir carga ${formatKg(WEIGHT_STEP_KG)} kg`}
-                increaseLabel={`Aumentar carga ${formatKg(WEIGHT_STEP_KG)} kg`}
+                value={String(entry.reps)}
+                unit={entry.isTimed ? (entry.unilateral ? `seg ${sideWord(entry)}` : 'seg') : 'reps'}
+                onDecrease={() => adjustReps(entry.isTimed ? -SECONDS_STEP : -1)}
+                onIncrease={() => adjustReps(entry.isTimed ? SECONDS_STEP : 1)}
+                onLongDecrease={entry.isTimed ? () => adjustReps(-SECONDS_LONG_STEP) : undefined}
+                onLongIncrease={entry.isTimed ? () => adjustReps(SECONDS_LONG_STEP) : undefined}
+                decreaseLabel={entry.isTimed ? `Reducir ${SECONDS_STEP} segundos` : 'Reducir repeticiones'}
+                increaseLabel={entry.isTimed ? `Aumentar ${SECONDS_STEP} segundos` : 'Aumentar repeticiones'}
               />
-            )}
-            <ValueStepper
-              value={String(entry.reps)}
-              unit={entry.isTimed ? 'seg' : 'reps'}
-              onDecrease={() => adjustReps(-1)}
-              onIncrease={() => adjustReps(1)}
-              decreaseLabel={entry.isTimed ? 'Reducir segundos' : 'Reducir repeticiones'}
-              increaseLabel={entry.isTimed ? 'Aumentar segundos' : 'Aumentar repeticiones'}
-            />
-          </div>
+            </div>
+          )}
 
           {/* Por tiempo, el cronómetro (D-054); por repeticiones, se completa la serie. */}
           {entry.isTimed ? (
@@ -422,7 +477,7 @@ export function EntrenamientoActivo() {
               <span className="block text-caption text-muted-foreground tabular-nums">
                 {upcoming.phase
                   ? `${phaseLabel(upcoming)} · ${upcoming.targetReps} ${upcoming.isTimed ? 'seg' : 'reps'}`
-                  : `${upcoming.targetSets} series × ${upcoming.targetReps} ${upcoming.isTimed ? 'seg' : 'reps'}`}
+                  : `${upcoming.targetSets} series × ${upcoming.targetReps} ${upcoming.isTimed ? 'seg' : 'reps'}${upcoming.unilateral ? ` ${sideWord(upcoming)}` : ''}`}
               </span>
             </span>
           </div>
@@ -510,32 +565,67 @@ function LastTime({
   )
 }
 
+/** «10 por brazo», «30 s por lado»: lo que se hace en cada lado de un unilateral (D-103). */
+function sideWord(entry: Pick<ActiveExerciseEntry, 'exerciseId'>): string {
+  return sideWordFor(findExercise(entry.exerciseId)?.category)
+}
+
+function sideDetail(entry: ActiveExerciseEntry): string {
+  return `${entry.reps}${entry.isTimed ? ' s' : ''} ${sideWord(entry)}`
+}
+
 type ReserveQuestion = {
+  /** «¿Cuántas más…?» por repeticiones; «¿Cuánto más…?» por tiempo (D-103). */
+  title: string
   name: string
-  value: RepsInReserve | null
-  target: RepsInReserve
+  options: { value: string; label: string }[]
+  value: string | null
+  targetLabel: string
+  /** La respuesta que dice «hasta no poder más»: alarga el descanso (D-086). */
+  limitValue: string
   /** La última serie del ejercicio: lo contestado cuenta para la próxima sesión. */
   last: boolean
   /** Lo que AXIS cambió en la siguiente serie, si cambió algo (D-055). */
   advice: string | null
-  onSelect: (value: RepsInReserve) => void
+  onSelect: (value: string) => void
 }
 
-/** La pregunta de la serie recién hecha, si toca (D-052, D-055). */
+/** La pregunta de la serie recién hecha, si toca (D-052, D-055; por tiempo, D-103). */
 function reserveFor(
   workout: Parameters<typeof reserveQuestionFor>[0],
-  setReserve: (index: number, value: RepsInReserve) => void,
+  answer: {
+    setReserve: (index: number, value: RepsInReserve) => void
+    setHoldReserve: (index: number, value: HoldReserve) => void
+  },
 ): ReserveQuestion | null {
   const index = reserveQuestionFor(workout)
   if (index === null) return null
   const done = workout.entries[index]
-  return {
+  const lastSet = done.sets[done.sets.length - 1]
+  const common = {
     name: done.name,
-    value: done.sets[done.sets.length - 1]?.reserve ?? null,
-    target: targetReserveOf(workout),
     last: done.sets.length >= done.targetSets,
     advice: nextSetAdvice(workout, index),
-    onSelect: (value) => setReserve(index, value),
+  }
+  if (done.isTimed) {
+    return {
+      ...common,
+      title: '¿Cuánto más podrías haber aguantado?',
+      options: HOLD_RESERVE_ORDER.map((value) => ({ value, label: HOLD_RESERVE_LABELS[value] })),
+      value: lastSet?.holdReserve ?? null,
+      targetLabel: HOLD_RESERVE_LABELS[targetHoldReserveOf(workout)],
+      limitValue: 'ninguno',
+      onSelect: (value) => answer.setHoldReserve(index, value as HoldReserve),
+    }
+  }
+  return {
+    ...common,
+    title: '¿Cuántas más podrías haber hecho?',
+    options: REPS_IN_RESERVE_ORDER.map((value) => ({ value, label: REPS_IN_RESERVE_LABELS[value] })),
+    value: lastSet?.reserve ?? null,
+    targetLabel: REPS_IN_RESERVE_LABELS[targetReserveOf(workout)],
+    limitValue: 'ninguna',
+    onSelect: (value) => answer.setReserve(index, value as RepsInReserve),
   }
 }
 
@@ -564,7 +654,7 @@ function RestPanel({
 }) {
   const next = [
     `Serie ${setNumber} de ${entry.targetSets}`,
-    `${entry.reps} ${entry.isTimed ? 's' : 'reps'}`,
+    entry.unilateral ? sideDetail(entry) : `${entry.reps} ${entry.isTimed ? 's' : 'reps'}`,
     entry.weightKg === null ? null : `${formatKg(entry.weightKg)} kg`,
   ]
     .filter(Boolean)
@@ -608,7 +698,7 @@ function WorkPanel({
       <p className="mt-6 text-headline font-semibold">{entry.name}</p>
       <p className="mt-0.5 text-subhead text-muted-foreground tabular-nums">
         Serie {setNumber} de {entry.targetSets}
-        {entry.unilateral ? ' · por lado' : ''}
+        {entry.unilateral ? ` · ${sideDetail(entry)}` : ''}
       </p>
       <button
         type="button"
@@ -630,28 +720,33 @@ function WorkPanel({
   )
 }
 
-/** «¿Cuántas más podrías haber hecho?» tras cada serie (D-052, D-055, D-084). Opcional. */
+/**
+ * «¿Cuántas más podrías haber hecho?» tras cada serie (D-052, D-055, D-084), o
+ * «¿Cuánto más podrías haber aguantado?» en los ejercicios por tiempo (D-103). Opcional.
+ */
 function ReservePicker({ question, final = false }: { question: ReserveQuestion; final?: boolean }) {
+  // Cuatro opciones de segundos no caben en una fila con letra legible: van en dos.
+  const wide = question.options.length > 3
   return (
     <div className="ax-fade mt-5 rounded-2xl bg-surface shadow-card p-4 text-left">
-      <p className="text-footnote font-semibold">¿Cuántas más podrías haber hecho?</p>
+      <p className="text-footnote font-semibold">{question.title}</p>
       <p className="mt-0.5 text-caption text-muted-foreground">
-        {question.name} · buscamos {REPS_IN_RESERVE_LABELS[question.target]} ·{' '}
+        {question.name} · buscamos {question.targetLabel} ·{' '}
         {question.last ? 'AXIS ajusta la próxima vez' : 'AXIS ajusta la siguiente serie'}
       </p>
-      <div className="mt-3 flex gap-1.5">
-        {REPS_IN_RESERVE_ORDER.map((value) => (
+      <div className={cn('mt-3 gap-1.5', wide ? 'grid grid-cols-2' : 'flex')}>
+        {question.options.map((option) => (
           <button
-            key={value}
+            key={option.value}
             type="button"
-            onClick={() => question.onSelect(value)}
-            aria-pressed={question.value === value}
+            onClick={() => question.onSelect(option.value)}
+            aria-pressed={question.value === option.value}
             className={cn(
               'ax-press h-11 flex-1 rounded-full text-subhead font-semibold transition-colors duration-200',
-              question.value === value ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground',
+              question.value === option.value ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground',
             )}
           >
-            {REPS_IN_RESERVE_LABELS[value]}
+            {option.label}
           </button>
         ))}
       </div>
@@ -660,7 +755,7 @@ function ReservePicker({ question, final = false }: { question: ReserveQuestion;
           {question.advice}
         </p>
       )}
-      {question.value === 'ninguna' && !final && (
+      {question.value === question.limitValue && !final && (
         <p className="ax-fade mt-3 text-footnote font-medium text-primary">Descansas 30 s más.</p>
       )}
     </div>

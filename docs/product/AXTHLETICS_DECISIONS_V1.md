@@ -2937,6 +2937,19 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
+## D-103 — Ejercicios por tiempo de 5 en 5 s con su pregunta de margen, y unilaterales lado a lado
+
+**Fecha:** 2026-12-05 · **Estado:** aprobada e implementada · Pedido por Alex en la fase 3.1 de su plan de mejoras («registro de ejercicios rápido»). Escala elegida por Alex: 0 · 5–15 · 15–30 · 30 s o más; los unilaterales, cada lado por separado.
+
+- **Botones de ±5 s** en los ejercicios por tiempo (antes ±1 s); manteniendo pulsado, ±10 s (`SECONDS_STEP`, `SECONDS_LONG_STEP`, pulsación larga en `ValueStepper`).
+- **Pregunta de margen por tiempo.** Tras cada serie por tiempo del entrenamiento (no en el calentamiento ni en los intervalos de acondicionamiento) se pregunta «¿Cuánto más podrías haber aguantado?» con 0 s · 5–15 s · 15–30 s · 30 s o más (`HoldReserve`, guardado como `holdReserve` en la serie y, la última, en el ejercicio). Se busca 5–15 s; 15–30 s en sesiones ligeras o de descarga (`targetHoldReserveFor`).
+  - **En la sesión** (`setHoldReserve`, `nextHoldAfter`): lo que se aguantaría hasta no poder más (lo hecho más lo mínimo de la respuesta) menos lo buscado, redondeado a 5 s, siempre hacia donde dice la respuesta, entre 5 y 10 s de cambio. «0 s» alarga el descanso 30 s como el fallo (D-086).
+  - **La próxima vez** (`HOLD_PROGRESSION_BY_RESERVE`): 0 s repite; 5–15 s sube 5 s; 15–30 s, 10 s; 30 s o más, 15 s; sin pasar del techo. Dentro de lo buscado también sube, por lo mismo que D-098 en repeticiones. Sin respuesta, la progresión de siempre.
+- **Unilaterales sin dudas.** Al lado de la serie se dice siempre lo de cada lado: «10 por brazo» (empuje y tirón), «10 por pierna» (piernas y saltos), «por lado» (core y movilidad) (`sideWordFor`). En los de repeticiones del entrenamiento, dos selectores, **Izquierdo** y **Derecho** (`tracksSides`, `adjustSideReps`): la serie guarda `left` y `right`, y como `reps` el lado que menos hizo, que es lo que lee la progresión. La siguiente serie vuelve a lo previsto en los dos lados; deshacer devuelve los dos como se apuntaron. En el historial, si un lado difiere: «10-9, 10-10 (izq-der)». Los unilaterales por tiempo (plancha lateral) siguen con un número por lado.
+- Datos: campos opcionales nuevos (`holdReserve`, `left`, `right`); lo guardado antes sigue valiendo sin migración.
+
+---
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

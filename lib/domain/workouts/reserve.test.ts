@@ -61,7 +61,7 @@ test('se pregunta tras cada serie de un ejercicio del entrenamiento y por repeti
   assert.equal(reserveQuestionFor(workout), 1, 'sí tras la última')
   workout = completeSet(workout, START)
   workout = completeSet(workout, START) // plancha 2/2
-  assert.equal(reserveQuestionFor(workout), null, 'por tiempo no')
+  assert.equal(reserveQuestionFor(workout), 2, 'por tiempo también, con su escala (D-103)')
 })
 
 test('D-086: sin ninguna repetición de margen se descansa 30 s más; cambiar de respuesta lo devuelve', () => {

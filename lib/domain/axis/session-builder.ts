@@ -49,6 +49,7 @@ import type {
   SessionIntensity,
   WarmupPart,
   WorkoutSession,
+  HoldReserve,
 } from '../workouts/types'
 import { FOCUS_CATEGORIES, FOCUS_MUSCLE_GROUPS, isMainExercise, SESSION_FOCUS_LABELS, usesLoad } from '../workouts/types'
 import { exerciseUsage, lastPerformanceOf, type ExerciseUsage, type LastPerformance } from '../workouts/history'
@@ -258,6 +259,18 @@ export const MIN_OVERLOAD_REPS = 1
 export const REP_PROGRESSION_STEP = 2
 /** En isométricos se progresa en segundos. */
 export const HOLD_PROGRESSION_STEP = 5
+/**
+ * Lo que sube la próxima vez un ejercicio por tiempo según cuánto más se
+ * aguantaba en la última serie (D-103): nada al límite, y 5, 10 o 15 s con
+ * margen. Dentro del objetivo (5–15 s) también sube: si no, contestar siempre
+ * lo buscado lo dejaría quieto, lo mismo que corrigió D-098 en repeticiones.
+ */
+export const HOLD_PROGRESSION_BY_RESERVE: Record<HoldReserve, number> = {
+  ninguno: 0,
+  cinco_quince: 5,
+  quince_treinta: 10,
+  treinta_mas: 15,
+}
 
 /** Esfuerzo de la sesión (D-019) a partir del cual no se sube: «al límite» (D-031). */
 export const AT_LIMIT_EFFORT = 5
@@ -802,6 +815,11 @@ export function suggestWorkFor(
 
   if (!last.allSetsCompleted || deload) {
     return { sets, reps: lastReps, weightKg: lastWeight }
+  }
+
+  // Por tiempo y con la respuesta de cuánto más se aguantaba (D-103): manda ella.
+  if (exercise.work.isTimed && last.holdReserve !== null) {
+    return { sets, reps: Math.min(lastReps + HOLD_PROGRESSION_BY_RESERVE[last.holdReserve], cap), weightKg: lastWeight }
   }
 
   const baseStep = exercise.work.isTimed ? HOLD_PROGRESSION_STEP : REP_PROGRESSION_STEP

@@ -256,11 +256,51 @@ export type PlannedSession = {
 // ---------------------------------------------------------------------------
 
 export type CompletedSet = {
+  /**
+   * Repeticiones (o segundos). En un unilateral con los lados apuntados (D-103),
+   * las del lado que menos hizo: es lo que dice de qué se es capaz con los dos.
+   */
   reps: number
   weightKg: number | null
   completed: boolean
   /** Cuántas quedaban en esta serie (D-055). Ausente si no se contestó o no se preguntó. */
   reserve?: RepsInReserve
+  /** En un ejercicio por tiempo, cuánto más se podía aguantar (D-103). */
+  holdReserve?: HoldReserve
+  /** Repeticiones de cada lado en un unilateral (D-103). Ausentes en el resto y en lo guardado antes. */
+  left?: number
+  right?: number
+}
+
+/**
+ * Cuánto más se podía aguantar en un ejercicio por tiempo (D-103): nada, de 5
+ * a 15 s, de 15 a 30 s, o 30 s o más.
+ */
+export type HoldReserve = 'ninguno' | 'cinco_quince' | 'quince_treinta' | 'treinta_mas'
+
+export const HOLD_RESERVE_LABELS: Record<HoldReserve, string> = {
+  ninguno: '0 s',
+  cinco_quince: '5–15 s',
+  quince_treinta: '15–30 s',
+  treinta_mas: '30 s o más',
+}
+
+export const HOLD_RESERVE_ORDER = Object.keys(HOLD_RESERVE_LABELS) as HoldReserve[]
+
+export function isHoldReserve(value: unknown): value is HoldReserve {
+  return isOneOf(value, HOLD_RESERVE_ORDER)
+}
+
+/** Las repeticiones de un lado (D-103): ausentes, o un número no negativo. */
+export function isOptionalSide(value: unknown): boolean {
+  return value === undefined || (isFiniteNumber(value) && value >= 0)
+}
+
+/** Lo que se dice al lado de las repeticiones de un unilateral (D-103): «por brazo», «por pierna» o «por lado». */
+export function sideWordFor(category: ExerciseCategory | null | undefined): string {
+  if (category === 'empuje' || category === 'tiron') return 'por brazo'
+  if (category === 'piernas' || category === 'pliometria') return 'por pierna'
+  return 'por lado'
 }
 
 /**
@@ -287,6 +327,8 @@ export type PerformedExercise = {
   sets: CompletedSet[]
   /** Cuántas quedaban en la última serie (D-052). Ausente si no se contestó. */
   reserve?: RepsInReserve
+  /** En un ejercicio por tiempo, cuánto más se podía aguantar en la última serie (D-103). */
+  holdReserve?: HoldReserve
   /**
    * Lo que estaba previsto para el ejercicio: series y repeticiones (o segundos).
    * Sin esto no se puede saber si se hizo entero, y la progresión subiría carga
@@ -434,7 +476,10 @@ function isCompletedSetValue(value: unknown): value is CompletedSet {
     isFiniteNumber(value.reps) &&
     isNullableNumber(value.weightKg) &&
     typeof value.completed === 'boolean' &&
-    (value.reserve === undefined || isRepsInReserve(value.reserve))
+    (value.reserve === undefined || isRepsInReserve(value.reserve)) &&
+    (value.holdReserve === undefined || isHoldReserve(value.holdReserve)) &&
+    isOptionalSide(value.left) &&
+    isOptionalSide(value.right)
   )
 }
 
@@ -452,7 +497,8 @@ function isPerformedExercise(value: unknown): value is PerformedExercise {
     isOptionalCount(value.targetReps) &&
     (value.phase === undefined || isExercisePhase(value.phase)) &&
     (value.warmupPart === undefined || isWarmupPart(value.warmupPart)) &&
-    (value.reserve === undefined || isRepsInReserve(value.reserve))
+    (value.reserve === undefined || isRepsInReserve(value.reserve)) &&
+    (value.holdReserve === undefined || isHoldReserve(value.holdReserve))
   )
 }
 

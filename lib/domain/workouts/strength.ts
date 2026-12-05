@@ -12,7 +12,7 @@
  * cuenta como hecha al fallo, que es lo más prudente.
  */
 
-import type { CompletedSet, RepsInReserve } from './types'
+import type { CompletedSet, HoldReserve, RepsInReserve } from './types'
 
 /** Lo que vale cada respuesta en repeticiones. «3 o más» cuenta 3: lo mínimo que dice. */
 export const RESERVE_REPS: Record<RepsInReserve, number> = {
@@ -128,4 +128,46 @@ export function nextSetAfter(
     if (reps >= Math.max(1, targetReps - IN_SESSION_REP_STEP)) return { reps, weightKg: heavier }
   }
   return { reps: Math.min(maxReps, set.reps + IN_SESSION_REP_STEP), weightKg: weight }
+}
+
+// ---------------------------------------------------------------------------
+// Ejercicios por tiempo (D-103)
+// ---------------------------------------------------------------------------
+
+/** Lo que vale cada respuesta en segundos: lo mínimo que dice, como «3 o más» en repeticiones. */
+export const HOLD_RESERVE_SECONDS: Record<HoldReserve, number> = {
+  ninguno: 0,
+  cinco_quince: 5,
+  quince_treinta: 15,
+  treinta_mas: 30,
+}
+
+const HOLD_RANK: Record<HoldReserve, number> = { ninguno: 0, cinco_quince: 1, quince_treinta: 2, treinta_mas: 3 }
+
+/** Lo que se busca dejar en un ejercicio por tiempo: 5–15 s, o 15–30 s en una sesión ligera o de descarga. */
+export function targetHoldReserveFor(plan: { intensity: string; deload?: boolean }): HoldReserve {
+  return plan.intensity === 'ligera' || plan.deload ? 'quince_treinta' : 'cinco_quince'
+}
+
+/** Los segundos se ajustan de 5 en 5, y dentro de la sesión nunca más de 10 de golpe. */
+export const HOLD_STEP_SECONDS = 5
+export const MAX_IN_SESSION_HOLD_CHANGE = 10
+
+/**
+ * Los segundos de la siguiente serie tras contestar cuánto más se podía
+ * aguantar (D-103). Lo que se aguantaría hasta no poder más (lo hecho más lo
+ * que quedaba) menos lo que se busca dejar, redondeado a 5 s y sin moverse
+ * más de 10 s de la serie hecha. En el objetivo, se repite.
+ */
+export function nextHoldAfter(seconds: number, reserve: HoldReserve, target: HoldReserve, maxSeconds: number): number {
+  const diff = HOLD_RANK[reserve] - HOLD_RANK[target]
+  if (diff === 0) return seconds
+  const wanted = seconds + HOLD_RESERVE_SECONDS[reserve] - HOLD_RESERVE_SECONDS[target]
+  const rounded = Math.round(wanted / HOLD_STEP_SECONDS) * HOLD_STEP_SECONDS
+  // Siempre hacia donde dice la respuesta: al menos 5 s, como mucho 10.
+  const bounded =
+    diff < 0
+      ? Math.min(seconds - HOLD_STEP_SECONDS, Math.max(seconds - MAX_IN_SESSION_HOLD_CHANGE, rounded))
+      : Math.max(seconds + HOLD_STEP_SECONDS, Math.min(seconds + MAX_IN_SESSION_HOLD_CHANGE, rounded))
+  return Math.max(HOLD_STEP_SECONDS, Math.min(maxSeconds, bounded))
 }

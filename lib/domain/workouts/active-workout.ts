@@ -32,10 +32,19 @@ import type {
   WorkoutSessionStatus,
   WarmupPart,
 } from './types'
-import { isExercisePhase, isMainExercise, isRepsInReserve, isWarmupPart, usesLoad, volumeOfSession } from './types'
-import type { Exercise, RepsInReserve } from './types'
+import {
+  isExercisePhase,
+  isHoldReserve,
+  isMainExercise,
+  isOptionalSide,
+  isRepsInReserve,
+  isWarmupPart,
+  usesLoad,
+  volumeOfSession,
+} from './types'
+import type { Exercise, HoldReserve, RepsInReserve } from './types'
 import { findExercise } from './catalog'
-import { nextSetAfter, targetReserveFor } from './strength'
+import { nextHoldAfter, nextSetAfter, targetHoldReserveFor, targetReserveFor } from './strength'
 
 /** Escalón del selector de carga, en kg. */
 export const WEIGHT_STEP_KG = 0.5
@@ -67,6 +76,14 @@ export type ActiveExerciseEntry = {
   warmupPart?: WarmupPart
   /** Cuántas quedaban en la última serie (D-052). */
   reserve?: RepsInReserve
+  /** En un ejercicio por tiempo, cuánto más se podía aguantar en la última serie (D-103). */
+  holdReserve?: HoldReserve
+  /**
+   * Las repeticiones de cada lado para la siguiente serie de un unilateral
+   * (D-103), si se han tocado. Ausentes: las de `reps` en los dos.
+   */
+  repsLeft?: number
+  repsRight?: number
   /**
    * Los pesos del usuario que sirven para este ejercicio, de menor a mayor
    * (D-046). Es lo que permite bajar o subir de peso a mitad del ejercicio
@@ -216,10 +233,40 @@ export function adjustWeight(workout: ActiveWorkout, delta: number): ActiveWorko
 }
 
 export function adjustReps(workout: ActiveWorkout, delta: number): ActiveWorkout {
-  return replaceEntry(workout, workout.exerciseIndex, (entry) => ({
-    ...entry,
-    reps: clamp(entry.reps + delta, 1, entry.isTimed ? MAX_SECONDS : MAX_REPS),
-  }))
+  return replaceEntry(workout, workout.exerciseIndex, (entry) => {
+    const { repsLeft: _left, repsRight: _right, ...rest } = entry
+    return { ...rest, reps: clamp(entry.reps + delta, 1, entry.isTimed ? MAX_SECONDS : MAX_REPS) }
+  })
+}
+
+/** Segundos que suman o restan los botones de un ejercicio por tiempo (D-103); el doble al mantener pulsado. */
+export const SECONDS_STEP = 5
+export const SECONDS_LONG_STEP = 10
+
+/**
+ * `true` si en este ejercicio se apunta cada lado (D-103): un unilateral del
+ * entrenamiento por repeticiones. Los de tiempo (la plancha lateral) siguen con
+ * un número por lado, igual en los dos.
+ */
+export function tracksSides(entry: Pick<ActiveExerciseEntry, 'unilateral' | 'isTimed' | 'phase'>): boolean {
+  return entry.unilateral && !entry.isTimed && !entry.phase
+}
+
+export type Side = 'left' | 'right'
+
+/** Las repeticiones que se apuntarán de cada lado en la siguiente serie. */
+export function sideReps(entry: ActiveExerciseEntry): { left: number; right: number } {
+  return { left: entry.repsLeft ?? entry.reps, right: entry.repsRight ?? entry.reps }
+}
+
+/** Ajusta las repeticiones de un lado en un unilateral (D-103). En el resto no hace nada. */
+export function adjustSideReps(workout: ActiveWorkout, side: Side, delta: number): ActiveWorkout {
+  return replaceEntry(workout, workout.exerciseIndex, (entry) => {
+    if (!tracksSides(entry)) return entry
+    const current = sideReps(entry)
+    const value = clamp(current[side] + delta, 0, MAX_REPS)
+    return side === 'left' ? { ...entry, repsLeft: value, repsRight: current.right } : { ...entry, repsLeft: current.left, repsRight: value }
+  })
 }
 
 /**
@@ -234,16 +281,20 @@ export function completeSet(workout: ActiveWorkout, now: Date = new Date()): Act
   const entry = currentEntry(workout)
   if (!entry) return workout
 
+  // En un unilateral cuenta el lado que menos hizo (D-103): es lo que se puede con los dos.
+  const sides = tracksSides(entry) ? sideReps(entry) : null
   const set: CompletedSet = {
-    reps: entry.reps,
+    reps: sides ? Math.min(sides.left, sides.right) : entry.reps,
     weightKg: entry.weightKg,
     completed: true,
+    ...(sides ? { left: sides.left, right: sides.right } : {}),
   }
 
-  const updated = replaceEntry(workout, workout.exerciseIndex, (current) => ({
-    ...current,
-    sets: [...current.sets, set],
-  }))
+  const updated = replaceEntry(workout, workout.exerciseIndex, (current) => {
+    // La siguiente serie vuelve a lo previsto en los dos lados.
+    const { repsLeft: _left, repsRight: _right, ...rest } = current
+    return { ...rest, sets: [...current.sets, set] }
+  })
 
   const finishedExercise = entry.sets.length + 1 >= entry.targetSets
   const exerciseIndex = finishedExercise ? updated.exerciseIndex + 1 : updated.exerciseIndex
@@ -265,13 +316,16 @@ export const FAILURE_EXTRA_REST_SECONDS = 30
 /**
  * El ejercicio por el que preguntar «¿cuántas te quedaban?»: el de la serie
  * recién hecha, en cada serie (D-055) y no solo en la última (D-052), si es del
- * entrenamiento y por repeticiones. `null` si no toca preguntar.
+ * entrenamiento. Desde D-103 también en los de tiempo, con su propia escala
+ * (`setHoldReserve`). `null` si no toca preguntar.
  */
 export function reserveQuestionFor(workout: ActiveWorkout): number | null {
   const index = workout.lastSet?.exerciseIndex
   if (index === undefined || index === null) return null
   const entry = workout.entries[index]
-  if (!entry || entry.phase || entry.isTimed || entry.sets.length === 0) return null
+  if (!entry || entry.phase || entry.sets.length === 0) return null
+  // Los intervalos van a tiempo fijo por rondas: no se pregunta tras cada una.
+  if (entry.isTimed && findExercise(entry.exerciseId)?.category === 'acondicionamiento') return null
   // Solo justo después: la serie del ejercicio en curso, o la última del que se acaba de terminar.
   if (index === workout.exerciseIndex) return index
   return index === workout.exerciseIndex - 1 && entry.sets.length >= entry.targetSets ? index : null
@@ -299,7 +353,8 @@ export function setReserve(
 ): ActiveWorkout {
   const entry = workout.entries[index]
   const done = entry?.sets[entry.sets.length - 1]
-  if (!entry || !done) return workout
+  // Los de tiempo tienen su escala (`setHoldReserve`, D-103).
+  if (!entry || !done || entry.isTimed) return workout
 
   const target = targetReserveOf(workout)
   const finished = entry.sets.length >= entry.targetSets
@@ -319,6 +374,40 @@ export function setReserve(
   })
 }
 
+/** Lo que se busca dejar en los ejercicios por tiempo de esta sesión (D-103). */
+export function targetHoldReserveOf(workout: ActiveWorkout): HoldReserve {
+  return targetHoldReserveFor(workout.plan)
+}
+
+/**
+ * Apunta cuánto más se podía aguantar en la serie por tiempo recién hecha
+ * (D-103), como `setReserve` con las repeticiones: en la última serie queda
+ * como la del ejercicio, la que lee la progresión; si quedan series, la
+ * siguiente se ajusta en segundos. Aguantar hasta no poder más alarga el
+ * descanso igual que llegar al fallo (D-086).
+ */
+export function setHoldReserve(
+  workout: ActiveWorkout,
+  index: number,
+  reserve: HoldReserve,
+  now: Date = new Date(),
+): ActiveWorkout {
+  const entry = workout.entries[index]
+  const done = entry?.sets[entry.sets.length - 1]
+  if (!entry || !done || !entry.isTimed) return workout
+
+  const finished = entry.sets.length >= entry.targetSets
+  const reachedLimit = reserve === 'ninguno'
+  const wasLimit = done.holdReserve === 'ninguno'
+  const extra = reachedLimit === wasLimit ? 0 : reachedLimit ? FAILURE_EXTRA_REST_SECONDS : -FAILURE_EXTRA_REST_SECONDS
+  const rest = workout.rest && extra !== 0 ? (extendRestWindow(workout.rest, extra, now) ?? workout.rest) : workout.rest
+  return replaceEntry({ ...workout, rest }, index, (current) => {
+    const sets = [...current.sets.slice(0, -1), { ...done, holdReserve: reserve }]
+    if (finished) return { ...current, sets, holdReserve: reserve }
+    return { ...current, sets, reps: nextHoldAfter(done.reps, reserve, targetHoldReserveOf(workout), MAX_SECONDS) }
+  })
+}
+
 /**
  * Lo que AXIS dice de la siguiente serie tras el ajuste (D-055), o `null` si
  * no cambió nada. Se lee comparando la serie hecha con lo que queda preparado.
@@ -326,7 +415,13 @@ export function setReserve(
 export function nextSetAdvice(workout: ActiveWorkout, index: number): string | null {
   const entry = workout.entries[index]
   const done = entry?.sets[entry.sets.length - 1]
-  if (!entry || !done?.reserve || entry.sets.length >= entry.targetSets) return null
+  if (!entry || !done || entry.sets.length >= entry.targetSets) return null
+  // Por tiempo, en segundos (D-103).
+  if (entry.isTimed) {
+    if (!done.holdReserve || entry.reps === done.reps) return null
+    return entry.reps < done.reps ? `${entry.reps} s en la siguiente.` : `Te sobra margen: ${entry.reps} s en la siguiente.`
+  }
+  if (!done.reserve) return null
   const kg = (value: number) => `${value.toLocaleString('es-ES', { maximumFractionDigits: 1 })} kg`
   if (entry.weightKg !== null && done.weightKg !== null && entry.weightKg !== done.weightKg) {
     const verb = entry.weightKg < done.weightKg ? 'Baja' : 'Sube'
@@ -409,7 +504,7 @@ export function changeExercise(
 
   const { exercise } = replacement
   const updated = replaceEntry(workout, workout.exerciseIndex, (current) => {
-    const { loads: _loads, reserve: _reserve, ...rest } = current
+    const { loads: _loads, reserve: _reserve, holdReserve: _hold, repsLeft: _left, repsRight: _right, ...rest } = current
     return {
       ...rest,
       exerciseId: exercise.id,
@@ -566,8 +661,10 @@ export function undoLastSet(workout: ActiveWorkout): ActiveWorkout {
 
   const updated = replaceEntry(workout, index, (current) => {
     // La reserva del ejercicio era la de su última serie: si se deshace, se va con ella.
-    const { reserve: _reserve, ...rest } = current
-    return { ...rest, reps: removed.reps, weightKg: removed.weightKg, sets: current.sets.slice(0, -1) }
+    const { reserve: _reserve, holdReserve: _hold, repsLeft: _left, repsRight: _right, ...rest } = current
+    // En un unilateral vuelven los dos lados como se apuntaron (D-103).
+    const sides = removed.left !== undefined && removed.right !== undefined ? { repsLeft: removed.left, repsRight: removed.right } : {}
+    return { ...rest, ...sides, reps: removed.reps, weightKg: removed.weightKg, sets: current.sets.slice(0, -1) }
   })
 
   return { ...updated, exerciseIndex: index, rest: null, work: null, lastSet: null }
@@ -586,6 +683,7 @@ export function performedExercises(workout: ActiveWorkout): PerformedExercise[] 
       ...(entry.phase ? { phase: entry.phase } : {}),
       ...(entry.warmupPart ? { warmupPart: entry.warmupPart } : {}),
       ...(entry.reserve ? { reserve: entry.reserve } : {}),
+      ...(entry.holdReserve ? { holdReserve: entry.holdReserve } : {}),
     }))
 }
 
@@ -698,7 +796,10 @@ function isCompletedSet(value: unknown): value is CompletedSet {
     typeof value.reps === 'number' &&
     (value.weightKg === null || typeof value.weightKg === 'number') &&
     typeof value.completed === 'boolean' &&
-    (value.reserve === undefined || isRepsInReserve(value.reserve))
+    (value.reserve === undefined || isRepsInReserve(value.reserve)) &&
+    (value.holdReserve === undefined || isHoldReserve(value.holdReserve)) &&
+    isOptionalSide(value.left) &&
+    isOptionalSide(value.right)
   )
 }
 
@@ -720,6 +821,9 @@ function isActiveEntry(value: unknown): value is ActiveExerciseEntry {
     (value.phase === undefined || isExercisePhase(value.phase)) &&
     (value.warmupPart === undefined || isWarmupPart(value.warmupPart)) &&
     (value.reserve === undefined || isRepsInReserve(value.reserve)) &&
+    (value.holdReserve === undefined || isHoldReserve(value.holdReserve)) &&
+    isOptionalSide(value.repsLeft) &&
+    isOptionalSide(value.repsRight) &&
     (value.loads === undefined ||
       (Array.isArray(value.loads) && value.loads.every((kg) => typeof kg === 'number' && kg > 0)))
   )

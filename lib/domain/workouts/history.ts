@@ -12,7 +12,7 @@
  */
 
 import { daysBetween, type DayKey } from '../shared/dates'
-import type { CompletedSet, Exercise, PerformedExercise, RepsInReserve, WorkoutSession } from './types'
+import type { CompletedSet, Exercise, HoldReserve, PerformedExercise, RepsInReserve, WorkoutSession } from './types'
 import { isMainExercise, metTarget } from './types'
 import { estimateOneRepMax, repsToFailure, RESERVE_REPS } from './strength'
 
@@ -32,6 +32,8 @@ export type LastPerformance = {
   effort: number | null
   /** Cuántas quedaban en la última serie (D-052). `null` si no se contestó. */
   reserve: RepsInReserve | null
+  /** En un ejercicio por tiempo, cuánto más se podía aguantar en la última serie (D-103). `null` si no se contestó. */
+  holdReserve: HoldReserve | null
   /**
    * De qué es capaz, según la última serie con la reserva contestada (D-056):
    * las repeticiones hasta el fallo y, con carga, el 1RM estimado. Es la
@@ -88,6 +90,7 @@ export function lastPerformanceOf(
     sets: performed.sets.length,
     effort: session.effort ?? null,
     reserve: performed.reserve ?? performed.sets[performed.sets.length - 1]?.reserve ?? null,
+    holdReserve: performed.holdReserve ?? performed.sets[performed.sets.length - 1]?.holdReserve ?? null,
     capacity: capacityOf(performed.sets),
   }
 }
@@ -150,6 +153,14 @@ export function formatKg(kg: number): string {
 export function formatSets(sets: readonly CompletedSet[], options: { isTimed: boolean }): string {
   if (sets.length === 0) return ''
   const unit = options.isTimed ? ' s' : ''
+  // Un unilateral con un lado distinto del otro en alguna serie: cada serie, izquierdo-derecho (D-103).
+  const uneven = sets.some((set) => set.left !== undefined && set.right !== undefined && set.left !== set.right)
+  if (uneven) {
+    const pairs = sets.map((set) => (set.left !== undefined && set.right !== undefined ? `${set.left}-${set.right}` : String(set.reps)))
+    const weight = maxWeight(sets)
+    const work = `${pairs.join(', ')} (izq-der)`
+    return weight === null ? work : `${work} · ${formatKg(weight)} kg`
+  }
   const reps = sets.map((set) => set.reps)
   const allEqual = reps.every((value) => value === reps[0])
   const work = allEqual ? `${sets.length} × ${reps[0]}${unit}` : `${reps.join(', ')}${unit}`
