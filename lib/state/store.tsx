@@ -95,7 +95,20 @@ import {
   startWorkout as startWorkoutFrom,
   toWorkoutSession,
   undoLastSet as undoLastSetIn,
+  addWorkoutNote,
+  appendWorkoutChat,
+  forgetWorkoutChatNote,
+  resolveWorkoutChatSwap,
+  type WorkoutChatMessage,
 } from '../domain/workouts/active-workout'
+import {
+  acceptWorkoutAiText,
+  answerInWorkout,
+  buildWorkoutAiRequest,
+  understandInWorkout,
+  workoutAiWorthy,
+  workoutSituationOf,
+} from '../domain/axis/workout-chat'
 import { buildBriefing, type AxisBriefing } from '../domain/axis/briefing'
 import {
   clearOverride,
@@ -112,7 +125,7 @@ import {
   undoLastApplied,
   type AxisDayMemory,
 } from '../domain/axis/memory'
-import { createAxisConversation, fallbackNoticeOf, suggestionsFor } from '../domain/axis/conversation'
+import { createAxisConversation, createHttpTransport, fallbackNoticeOf, suggestionsFor } from '../domain/axis/conversation'
 import { AI_CONVERSATION_ID } from '../domain/axis/conversation/ai'
 import { buildAiMemory, MEMORY_DAYS } from '../domain/axis/conversation/memory-pack'
 import { changeOpeningMessage } from '../domain/axis/conversation/negotiation'
@@ -175,6 +188,9 @@ const AXIS_AI_ENDPOINT = '/api/axis-ai'
  * El determinista decide siempre; el modelo, cuando está disponible, redacta.
  */
 const conversation = createAxisConversation({ aiEndpoint: AXIS_AI_ENDPOINT })
+
+/** El chat del entreno (D-104) usa la misma ruta gratuita, con el entreno como briefing. */
+const workoutAiTransport = createHttpTransport(AXIS_AI_ENDPOINT)
 
 /** La nota de salud (D-064): la lee el modelo por la misma ruta y, si falla, el dispositivo. */
 const readHealthNote = createHealthNoteReader(AXIS_AI_ENDPOINT)
@@ -362,6 +378,14 @@ type AxtlheticsStore = {
   swapOptionsFor(reason: SwapReason, zone?: CareZone | null): Exercise[]
   /** Cambia el ejercicio en curso por una alternativa, con su motivo (D-095). */
   swapExercise(exerciseId: string, reason: SwapReason, zone?: CareZone | null): Promise<void>
+  /** Escribe a AXIS en mitad del entreno (D-104). */
+  askWorkoutAxis(text: string): Promise<void>
+  /** `true` mientras AXIS contesta en el chat del entreno. */
+  workoutAxisThinking: boolean
+  /** Elige una alternativa ofrecida en el chat del entreno, o `null` para decir que no (D-104). */
+  answerWorkoutSwap(messageId: string, exerciseId: string | null): Promise<void>
+  /** Quita una nota apuntada desde el chat del entreno (D-104). */
+  removeWorkoutNote(noteId: string): void
   /** Termina el descanso ahora (D-019). */
   skipRest(): void
   /** Añade 15 s al descanso en curso (D-019). */
@@ -1261,6 +1285,108 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
   )
 
   /**
+   * El chat del entreno (D-104). El motor decide qué se hace —apuntar, ofrecer un
+   * cambio, contestar con el entreno— y la IA gratuita solo redacta lo que el
+   * motor no entiende. Sin red o si falla, contesta el motor.
+   */
+  const [workoutAxisThinking, setWorkoutAxisThinking] = useState(false)
+  const askWorkoutAxis = useCallback(
+    async (question: string) => {
+      const text = question.trim()
+      const current = workoutRef.current
+      if (text.length === 0 || !current) return
+      const now = new Date()
+      const situation = workoutSituationOf(current, now)
+      const asked: WorkoutChatMessage = { id: createId(), role: 'user', text, at: now.toISOString() }
+      if (!situation) {
+        updateActiveWorkout((workout) => appendWorkoutChat(workout, [asked]))
+        return
+      }
+
+      const intent = understandInWorkout(text)
+      const canSwap = swappable !== null
+      const local = answerInWorkout(text, intent, situation, {
+        canSwap,
+        swapOptions: (reason, zone) => swapOptionsFor(reason, zone).length,
+      })
+      updateActiveWorkout((workout) => appendWorkoutChat(workout, [asked]))
+
+      let reply = local.text
+      let source: 'ia' | 'local' = 'local'
+      if (workoutAiWorthy(intent) && workoutAiTransport.isConfigured()) {
+        setWorkoutAxisThinking(true)
+        try {
+          const recent = (current.chat ?? []).map(({ role, text: said }) => ({ role, text: said }))
+          const response = await workoutAiTransport.send(buildWorkoutAiRequest(text, situation, local, recent))
+          const accepted = acceptWorkoutAiText(response.text, text, situation)
+          if (accepted) {
+            reply = accepted
+            source = 'ia'
+          }
+        } catch {
+          // Sin red o sin IA, la respuesta del motor.
+        } finally {
+          setWorkoutAxisThinking(false)
+        }
+      }
+
+      const noteId = local.note ? createId() : undefined
+      const swap = local.swap
+        ? {
+            ...local.swap,
+            options: swapOptionsFor(local.swap.reason, local.swap.zone)
+              .slice(0, 3)
+              .map((exercise) => ({ id: exercise.id, name: exercise.name })),
+          }
+        : undefined
+      const answered: WorkoutChatMessage = {
+        id: createId(),
+        role: 'axis',
+        text: reply,
+        at: new Date().toISOString(),
+        source,
+        ...(noteId ? { noteId } : {}),
+        ...(swap ? { swap } : {}),
+      }
+      updateActiveWorkout((workout) => {
+        const noted =
+          noteId && local.note
+            ? addWorkoutNote(workout, {
+                id: noteId,
+                at: answered.at,
+                exerciseName: situation.noteAt.exercise,
+                setNumber: situation.noteAt.setNumber,
+                text: local.note,
+              })
+            : workout
+        return appendWorkoutChat(noted, [answered])
+      })
+      // Una molestia con su zona queda también en la memoria del día, como al cambiar el ejercicio (D-037).
+      if (intent.kind === 'pain' && intent.zone) {
+        const zone = intent.zone
+        commitMemory((memory) => rememberDiscomfort(memory, DISCOMFORT_MEMORY_ZONE[zone]))
+      }
+    },
+    [updateActiveWorkout, swappable, swapOptionsFor, commitMemory],
+  )
+
+  const answerWorkoutSwap = useCallback(
+    async (messageId: string, exerciseId: string | null) => {
+      const message = workoutRef.current?.chat?.find((item) => item.id === messageId)
+      if (!message?.swap || message.swap.chosen !== undefined) return
+      const { reason, zone } = message.swap
+      if (exerciseId) await swapExercise(exerciseId, reason, zone)
+      updateActiveWorkout((workout) => resolveWorkoutChatSwap(workout, messageId, exerciseId))
+    },
+    [swapExercise, updateActiveWorkout],
+  )
+
+  const removeWorkoutNote = useCallback(
+    (noteId: string) => updateActiveWorkout((workout) => forgetWorkoutChatNote(workout, noteId)),
+    [updateActiveWorkout],
+  )
+
+  /**
    * Cambia el nivel del ejercicio en curso (D-065): la variante nueva con el
    * trabajo que AXIS le pondría hoy, y el nivel queda guardado para su familia.
    */
@@ -1848,6 +1974,10 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       swapZones,
       swapOptionsFor,
       swapExercise,
+      askWorkoutAxis,
+      workoutAxisThinking,
+      answerWorkoutSwap,
+      removeWorkoutNote,
       skipRest,
       extendRest,
       setReserve,
@@ -1938,6 +2068,10 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       swapZones,
       swapOptionsFor,
       swapExercise,
+      askWorkoutAxis,
+      workoutAxisThinking,
+      answerWorkoutSwap,
+      removeWorkoutNote,
       changeExerciseLevel,
       skipRest,
       extendRest,

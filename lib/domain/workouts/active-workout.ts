@@ -11,6 +11,8 @@
  */
 
 import type { AxisProposal } from '../axis/types'
+import type { CareZone } from '../profile/types'
+import type { SwapReason } from './swap'
 import { todayKey, type DayKey } from '../shared/dates'
 import { createId, clamp } from '../shared/ids'
 import {
@@ -119,7 +121,43 @@ export type ActiveWorkout = {
    * no hay ninguno.
    */
   work?: WorkWindow | null
+  /** Lo apuntado desde el chat del entreno (D-104): sensaciones y molestias. Pasa a las notas de la sesión. */
+  notes?: WorkoutNote[]
+  /** La conversación con AXIS durante este entreno (D-104). Se queda con el entreno, no con la sesión guardada. */
+  chat?: WorkoutChatMessage[]
 }
+
+/** Una sensación apuntada en mitad del entreno (D-104). */
+export type WorkoutNote = {
+  id: string
+  at: string
+  exerciseName: string
+  setNumber: number
+  text: string
+}
+
+/** El cambio de ejercicio que AXIS ofrece en el chat: no cambia nada hasta pulsar una alternativa. */
+export type WorkoutChatSwap = {
+  reason: SwapReason
+  zone: CareZone | null
+  options: { id: string; name: string }[]
+  /** La alternativa elegida, `null` si se dijo que no; ausente mientras está pendiente. */
+  chosen?: string | null
+}
+
+export type WorkoutChatMessage = {
+  id: string
+  role: 'user' | 'axis'
+  text: string
+  at: string
+  source?: 'ia' | 'local'
+  /** La nota que apuntó esta respuesta, para poder quitarla. */
+  noteId?: string
+  swap?: WorkoutChatSwap
+}
+
+/** Lo que se guarda del chat: lo último, sin acumular sin fin en el entreno en curso. */
+export const MAX_WORKOUT_CHAT_MESSAGES = 40
 
 /** Un cronómetro de trabajo: de qué ejercicio, cuándo empezó y cuándo acaba. */
 export type WorkWindow = RestWindow & { exerciseIndex: number }
@@ -749,9 +787,74 @@ export function toWorkoutSession(
     effort: options.effort ?? null,
     proposal: workout.proposal,
     modifications,
-    notes: null,
+    notes: sessionNotesOf(workout),
     ...(workout.plan.goal ? { goal: workout.plan.goal } : {}),
   }
+}
+
+/** Las notas del chat (D-104), una por línea: «Plancha, serie 2: me noto los hombros». */
+export function sessionNotesOf(workout: ActiveWorkout): string | null {
+  const notes = workout.notes ?? []
+  if (notes.length === 0) return null
+  return notes.map((note) => `${note.exerciseName}, serie ${note.setNumber}: ${note.text}`).join('\n')
+}
+
+/** Apunta una sensación del chat (D-104). */
+export function addWorkoutNote(workout: ActiveWorkout, note: WorkoutNote): ActiveWorkout {
+  return { ...workout, notes: [...(workout.notes ?? []), note] }
+}
+
+export function removeWorkoutNote(workout: ActiveWorkout, noteId: string): ActiveWorkout {
+  return { ...workout, notes: (workout.notes ?? []).filter((note) => note.id !== noteId) }
+}
+
+/** Añade mensajes al chat del entreno, guardando solo los últimos. */
+export function appendWorkoutChat(workout: ActiveWorkout, messages: readonly WorkoutChatMessage[]): ActiveWorkout {
+  return { ...workout, chat: [...(workout.chat ?? []), ...messages].slice(-MAX_WORKOUT_CHAT_MESSAGES) }
+}
+
+/** Deja resuelta la oferta de cambio de un mensaje: la alternativa elegida o `null` si no. */
+export function resolveWorkoutChatSwap(workout: ActiveWorkout, messageId: string, chosen: string | null): ActiveWorkout {
+  return {
+    ...workout,
+    chat: (workout.chat ?? []).map((message) =>
+      message.id === messageId && message.swap ? { ...message, swap: { ...message.swap, chosen } } : message,
+    ),
+  }
+}
+
+/** Una nota quitada deja de figurar en su mensaje. */
+export function forgetWorkoutChatNote(workout: ActiveWorkout, noteId: string): ActiveWorkout {
+  return {
+    ...removeWorkoutNote(workout, noteId),
+    chat: (workout.chat ?? []).map((message) => {
+      if (message.noteId !== noteId) return message
+      const { noteId: _removed, ...rest } = message
+      return rest
+    }),
+  }
+}
+
+function isWorkoutNote(value: unknown): value is WorkoutNote {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.at === 'string' &&
+    typeof value.exerciseName === 'string' &&
+    typeof value.setNumber === 'number' &&
+    typeof value.text === 'string'
+  )
+}
+
+function isWorkoutChatMessage(value: unknown): value is WorkoutChatMessage {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    (value.role === 'user' || value.role === 'axis') &&
+    typeof value.text === 'string' &&
+    typeof value.at === 'string' &&
+    (value.swap === undefined || (isRecord(value.swap) && Array.isArray(value.swap.options)))
+  )
 }
 
 /** Deja constancia de que el usuario cambió la propuesta antes de empezar. */
@@ -871,6 +974,8 @@ export function isActiveWorkout(value: unknown): value is ActiveWorkout {
   if (!isOptionalRest(value.rest)) return false
   if (!isOptionalWork(value.work, value.entries.length)) return false
   if (!isOptionalLastSet(value.lastSet, value.entries.length)) return false
+  if (value.notes !== undefined && !(Array.isArray(value.notes) && value.notes.every(isWorkoutNote))) return false
+  if (value.chat !== undefined && !(Array.isArray(value.chat) && value.chat.every(isWorkoutChatMessage))) return false
   return (
     typeof value.exerciseIndex === 'number' &&
     Number.isInteger(value.exerciseIndex) &&

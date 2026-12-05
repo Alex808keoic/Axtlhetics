@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { ArrowLeft, ArrowLeftRight, Check, ChevronRight, Play, SkipForward, Undo2 } from 'lucide-react'
 import { ExerciseSwap } from '@/components/workout/exercise-swap'
+import { WorkoutChat } from '@/components/workout/workout-chat'
+import { AxisBadge } from '@/components/axis-symbol'
 import { ExerciseFigure, hasExerciseFigure } from '@/components/exercise-figure'
 import { Confirmation } from '@/components/workout/confirmation'
 import { RestTimer } from '@/components/workout/rest-timer'
@@ -84,7 +86,7 @@ export function EntrenamientoActivo() {
 
   const [now, setNow] = useState(() => new Date())
   const [detailsOpen, setDetailsOpen] = useState(false)
-  const [confirming, setConfirming] = useState<'exit' | 'skip' | 'swap' | null>(null)
+  const [confirming, setConfirming] = useState<'exit' | 'skip' | 'swap' | 'chat' | null>(null)
 
   // «Atrás» hace lo mismo que la flecha: con series hechas pregunta, nunca cierra la sesión sin más (D-088).
   useBackLayer(activeWorkout !== null, () => {
@@ -188,6 +190,11 @@ export function EntrenamientoActivo() {
     )
   }
 
+  // AXIS en el entreno (D-104): ocupa la pantalla; el descanso y el cronómetro siguen corriendo.
+  if (confirming === 'chat') {
+    return <WorkoutChat workout={activeWorkout} now={now} onClose={() => setConfirming(null)} />
+  }
+
   // Cambiar el ejercicio, con su porqué (D-095). Si deja de poderse (cronómetro en marcha), se cierra solo.
   if (confirming === 'swap' && canSwap) {
     return (
@@ -246,15 +253,24 @@ export function EntrenamientoActivo() {
         >
           <ArrowLeft className="h-[22px] w-[22px] text-foreground" strokeWidth={1.75} />
         </button>
-        <h1 className="min-w-0 truncate px-2 text-callout font-semibold">
+        <h1 className="min-w-0 flex-1 truncate px-2 text-center text-callout font-semibold">
           {activeWorkout.plan.title}
         </h1>
+        {/* Escribir a AXIS sin salir del entreno (D-104). */}
+        <button
+          type="button"
+          onClick={() => setConfirming('chat')}
+          aria-label="Escribir a AXIS"
+          className="ax-press flex h-11 w-11 shrink-0 items-center justify-center"
+        >
+          <AxisBadge size="sm" />
+        </button>
         <button
           type="button"
           // Saltar no se puede deshacer: se confirma en la propia pantalla (D-019).
           onClick={() => setConfirming('skip')}
           aria-label="Saltar este ejercicio"
-          className="ax-press -mr-2 flex h-11 w-11 items-center justify-center"
+          className="ax-press -mr-2 flex h-11 w-11 shrink-0 items-center justify-center"
         >
           <SkipForward className="h-5 w-5 text-foreground" strokeWidth={1.75} />
         </button>

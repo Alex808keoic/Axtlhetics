@@ -555,7 +555,7 @@ test('la petición al proveedor lleva el veredicto del dominio y el briefing sin
   assert.equal(request.domain.intent, 'change')
   assert.equal(request.domain.proposedTarget, null)
   assert.ok(request.domain.text.length > 0)
-  assert.equal('name' in (request.briefing.profile ?? {}), false)
+  assert.equal('name' in (('profile' in request.briefing ? request.briefing.profile : null) ?? {}), false)
   assert.ok(request.system.includes(AXIS_PERSONALITY.identity[0]))
 })
 

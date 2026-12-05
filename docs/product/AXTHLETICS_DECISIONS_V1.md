@@ -2950,6 +2950,19 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
+## D-104 — AXIS en el entreno: chat escrito que sabe el ejercicio y la serie
+
+**Fecha:** 2026-12-05 · **Estado:** aprobada e implementada · Pedido por Alex en la fase 3.2 de su plan de mejoras («chat con AXIS dentro del entreno, ESCRITO, no por voz»: que sepa el ejercicio y la serie, y pueda cambiar un ejercicio o apuntar una sensación).
+
+- **Dónde.** Un botón con el símbolo de AXIS en la barra del entreno, junto a «Saltar». Abre el chat a pantalla completa dentro del entreno (como las confirmaciones): arriba, el ejercicio, la serie y el descanso que queda, en vivo. El descanso y el cronómetro siguen corriendo. Vacío, ofrece «Cámbiame este ejercicio», «Me molesta algo», «¿Cuánto me queda?» y «¿Cómo se hace?».
+- **El motor decide; la IA gratuita solo redacta lo que el motor no entiende** (`lib/domain/axis/workout-chat.ts`). Entiende: cambiar el ejercicio (con su motivo: sin material, difícil, fácil, no me gusta), una molestia (con su zona), lo que queda, el descanso, la serie que toca, cómo se hace, y cómo se siente. Lo grave va primero: dolor agudo, mareo, falta de aire o el pecho → «Para ahora…» y se apunta.
+- **Cambiar el ejercicio:** se ofrecen hasta 3 alternativas de D-095 como botones; no cambia nada hasta pulsar una («Mejor sigo con este» lo descarta). Con el cronómetro en marcha no se ofrece; sin alternativas, se dice y se remite a saltarlo. Una molestia con zona queda también en la memoria del día (D-037).
+- **Apuntar una sensación** se hace directamente, porque no cambia el entrenamiento: «Apuntado en Plancha, serie 1: «…»», con «Quitar nota». Descansando, la nota va con la serie recién hecha. Las notas pasan a `WorkoutSession.notes` («Plancha, serie 1: hombros cargados») y se ven en el detalle de la sesión.
+- **La IA** (la misma ruta `/api/axis-ai`, Cloudflare → Groq) recibe el entreno en curso como briefing, sin el nombre, y los últimos 6 mensajes. Su respuesta se descarta si es larga o trae una cifra que no está en el entreno ni en lo escrito. Sin red, contesta el motor.
+- Datos: `ActiveWorkout.notes` y `ActiveWorkout.chat` (los 40 últimos mensajes), opcionales; la conversación no se guarda con la sesión.
+
+---
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

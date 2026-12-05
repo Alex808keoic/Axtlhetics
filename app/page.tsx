@@ -132,7 +132,8 @@ export default function Page() {
           {store.status === 'ready' && !perfilOpen && !axisOpen && (
             <>
               {inWorkout && (
-                <div key="activo" className="ax-enter">
+                // Toda la altura: el chat de AXIS en el entreno (D-104) deja el campo de escribir abajo.
+                <div key="activo" className="ax-enter flex flex-1 flex-col">
                   <EntrenamientoActivo />
                 </div>
               )}

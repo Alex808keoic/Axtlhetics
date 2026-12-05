@@ -35,6 +35,7 @@ import {
 } from '../safety'
 import type { AxisAiMemory } from './memory-pack'
 import type { AxisAiReinterpretRequest } from './reinterpret'
+import type { AxisAiWorkoutRequest } from '../workout-chat'
 import { CHANGE_INVITATION } from './social'
 import type { AxisAnswer, AxisConversationEngine, AxisIntent } from './types'
 
@@ -285,7 +286,8 @@ export function chatHistory(recent: readonly AxisChatTurn[], question: string, n
 }
 
 /** Lo que viaja a la ruta: pedir una redacción o, sin briefing, reescribir un mensaje (D-028). */
-export type AxisAiTransportRequest = AxisAiRequest | AxisAiReinterpretRequest
+// …o, durante el entreno, contestar con el entreno en curso como briefing (D-104).
+export type AxisAiTransportRequest = AxisAiRequest | AxisAiReinterpretRequest | AxisAiWorkoutRequest
 
 /** Lo único que el modelo puede sugerir. Sigue teniendo que pasar por el dominio. */
 export type AxisAiAction = {
