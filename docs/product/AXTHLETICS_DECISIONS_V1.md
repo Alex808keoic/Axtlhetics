@@ -2931,7 +2931,7 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 - **Desde 1024 px** deja de verse el móvil dibujado con marco: la app ocupa toda la ventana sobre el lienzo `background`.
 - **Las mismas cuatro pestañas**, en el mismo orden, abajo, como una pastilla flotante centrada (dock, 480 px). **Sin barra lateral** (`D-006`) y sin pestañas nuevas.
-- **Cada pestaña enseña lo mismo que en el móvil, repartido en dos columnas** (máx. 1120 px): Inicio (saludo y AXIS | estado, semana y accesos), Entrenamiento (sesión de hoy | evaluación, planificación y progreso), Recuperación (score | factores, agua y comida), Historial (rendimiento y resumen | entrenamientos, tests y escáneres). Nada nuevo ni más denso: es el mismo contenido, colocado para el ancho (`D-006`).
+- **Cada pestaña enseña lo mismo que en el móvil, colocado para el ancho** (máx. 1120 px): el título a todo lo ancho y, debajo, dos columnas que empiezan a la misma altura. Inicio (la sesión de hoy con AXIS | estado, semana y accesos), Entrenamiento (sesión de hoy | evaluación, planificación y progreso), Recuperación (score y agua | factores; alimentación abajo a todo lo ancho), Historial (rendimiento y resumen | entrenamientos, tests y escáneres). Nada nuevo ni más denso (`D-006`). Revisado con capturas a 1440 × 900 y 390 × 844.
 - Los flujos inmersivos (entrenamiento, resumen, test, escáner, perfil, chat con AXIS) ocultan el dock igual que en el móvil y se leen en una columna centrada de 720 px.
 - **El móvil no cambia.**
 

@@ -48,12 +48,13 @@ export function HistorialScreen() {
   // En el ordenador (D-102), dos columnas: rendimiento y resumen a la izquierda; entrenamientos, tests y escáneres a la derecha.
   return (
     <div className="px-5 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
-      <div>
-      {/* Header */}
-      <header className="ax-enter pt-6">
+      {/* Header: en el ordenador, a todo lo ancho, para que las dos columnas empiecen a la par. */}
+      <header className="ax-enter pt-6 lg:col-span-2 lg:mb-2">
         <p className="text-caption font-bold tracking-[0.08em] text-primary uppercase">Tu evolución</p>
         <h1 className="mt-1.5 text-title-lg font-extrabold">Historial</h1>
       </header>
+
+      <div className="lg:[&>*:first-child]:mt-6">
 
       {/*
         Segmented control. El pulgar es una sola pieza que se desliza entre
@@ -112,7 +113,7 @@ export function HistorialScreen() {
       </ul>
       </div>
 
-      <div className="lg:pt-6">
+      <div className="lg:[&>*:first-child]:mt-6">
       {/* Últimos entrenamientos */}
       <SectionHeader title="Últimos entrenamientos" />
       {recent.length > 0 ? (

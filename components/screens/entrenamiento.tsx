@@ -69,12 +69,13 @@ export function EntrenamientoScreen({
   // En el ordenador (D-102), dos columnas: la sesión de hoy a la izquierda; evaluación, planificación y progreso a la derecha.
   return (
     <div className="px-5 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
-      <div>
-      {/* Header */}
-      <header className="ax-enter pt-6">
+      {/* Header: en el ordenador, a todo lo ancho, para que las dos columnas empiecen a la par. */}
+      <header className="ax-enter pt-6 lg:col-span-2 lg:mb-2">
         <p className="text-caption font-bold tracking-[0.08em] text-primary uppercase">Tu próximo paso</p>
         <h1 className="mt-1.5 text-title-lg font-extrabold">Entrenamiento</h1>
       </header>
+
+      <div className="lg:[&>*:first-child]:mt-6">
 
       {/* HOY */}
       <section
@@ -193,7 +194,7 @@ export function EntrenamientoScreen({
       )}
       </div>
 
-      <div className="lg:pt-6">
+      <div className="lg:[&>*:first-child]:mt-6">
       {/* La evaluación inicial (D-058), el test de evolución (D-021) y el escáner
           corporal (D-023): secundarios, después de la sesión de hoy. */}
       <div className="mt-8 lg:mt-0">

@@ -69,19 +69,18 @@ export function RecuperacionScreen() {
     .toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
     .replace(/^./, (c) => c.toUpperCase())
 
-  // En el ordenador (D-102), dos columnas: tu recuperación a la izquierda; factores, agua y comida a la derecha.
+  // En el ordenador (D-102): score y agua a la izquierda, factores a la derecha, alimentación abajo.
   return (
     <div className="px-5 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
-      <div>
-      {/* Header */}
-      <header className="ax-enter pt-6">
+      {/* Header: en el ordenador, a todo lo ancho, para que las dos columnas empiecen a la par. */}
+      <header className="ax-enter pt-6 lg:col-span-2 lg:mb-2">
         <p className="text-caption font-bold tracking-[0.08em] text-primary uppercase">{dateLabel}</p>
         <h1 className="mt-1.5 text-title-lg font-extrabold">Recuperación</h1>
       </header>
 
       {/* Score — protagonist. Superficie lisa y un anillo grande: el número manda (D-075). */}
       <section
-        className="ax-enter mt-7 flex flex-col items-center rounded-3xl bg-surface shadow-card-lg px-6 pt-7 pb-8 text-center"
+        className="ax-enter mt-7 lg:col-start-1 lg:row-start-2 lg:mt-6 flex flex-col items-center rounded-3xl bg-surface shadow-card-lg px-6 pt-7 pb-8 text-center"
         style={{ animationDelay: '60ms' }}
       >
         <p className="text-overline font-semibold tracking-[0.16em] text-muted-foreground">TU RECUPERACIÓN</p>
@@ -117,9 +116,9 @@ export function RecuperacionScreen() {
           </>
         )}
       </section>
-      </div>
 
-      <div className="lg:pt-6">
+      {/* En el ordenador: los factores a la derecha del score; el agua, debajo del score. */}
+      <div className="lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:[&>*:first-child]:mt-6">
       {/* Factores clave: una lista agrupada; cada fila se abre en su sitio. */}
       <SectionHeader title="Factores clave" />
       <p className="-mt-1 mb-3 text-footnote text-muted-foreground text-pretty">
@@ -198,10 +197,11 @@ export function RecuperacionScreen() {
           )
         })}
       </ul>
+      </div>
 
       {/* Hidratación: su propio módulo, con la cuenta arriba y los vasos a lo ancho. */}
       <section
-        className="ax-stagger mt-3 rounded-2xl border border-border bg-surface shadow-card px-4 pt-4 pb-2"
+        className="ax-stagger mt-3 lg:col-start-1 lg:row-start-3 lg:mt-5 rounded-2xl border border-border bg-surface shadow-card px-4 pt-4 pb-2"
         style={{ '--ax-index': SCALE_ORDER.length + 1 } as CSSProperties}
         aria-labelledby="hydration"
       >
@@ -232,8 +232,9 @@ export function RecuperacionScreen() {
         </div>
       </section>
 
-      {/* Alimentación (D-061). */}
-      <NutritionSection />
+      {/* Alimentación (D-061): en el ordenador, abajo a todo lo ancho. */}
+      <div className="lg:col-span-2">
+        <NutritionSection />
       </div>
     </div>
   )

@@ -88,10 +88,13 @@ export function InicioScreen({
     .replace(/^./, (c) => c.toUpperCase())
   const glasses = recoveryInputs.hydrationGlasses ?? 0
 
-  // En el ordenador (D-102), dos columnas: saludo y AXIS a la izquierda; estado, semana y accesos a la derecha.
+  /*
+   * En el ordenador (D-102): el saludo a todo lo ancho y, debajo, dos columnas que empiezan a
+   * la misma altura: lo de hoy con AXIS a la izquierda; estado, semana y accesos a la derecha.
+   */
   return (
     <div className="px-5 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
-      <div>
+      <div className="lg:col-span-2 lg:mb-6">
       {/* Header */}
       <header className="flex items-center justify-between pt-2 pb-6">
         <div className="flex items-center gap-2.5">
@@ -124,7 +127,9 @@ export function InicioScreen({
           {copy.subtitle}
         </p>
       </div>
+      </div>
 
+      <div>
       {/*
         La recomendación de AXIS, protagonista (D-077): tarjeta blanca de la
         familia AXIS. La sesión manda; el porqué de AXIS va en su franja.
@@ -205,7 +210,7 @@ export function InicioScreen({
       )}
       </div>
 
-      <div className="lg:pt-14">
+      <div className="lg:[&>*:first-child]:mt-0">
       {/* Estado de hoy: un solo módulo, que lleva a Recuperación. */}
       <SectionHeader title="Tu estado de hoy" action="Ver todo" onAction={onGoRecuperacion} />
       <button
