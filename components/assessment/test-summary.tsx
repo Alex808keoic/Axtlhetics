@@ -1,6 +1,8 @@
 'use client'
 
 import { AssessmentResults } from '@/components/assessment/assessment-results'
+import { AssessmentDiagnosisCard, ProgressReportCard } from '@/components/assessment/assessment-report'
+import { diagnoseAssessment, progressReport } from '@/lib/domain/assessment/report'
 import { AxisBadge } from '@/components/axis-symbol'
 import { TargetRecommendations } from '@/components/assessment/target-recommendations'
 import { isFirstCompletedTest } from '@/lib/domain/assessment/targets'
@@ -28,6 +30,8 @@ export function TestSummary({
   const summary = summarizeAssessment(assessment, history)
   if (!summary) return null
   const day = formatDayInSentence(assessment.dayKey)
+  const diagnosis = diagnoseAssessment(assessment)
+  const report = progressReport(assessment, history)
 
   return (
     <div className="flex min-h-full flex-col px-5 pb-8">
@@ -46,6 +50,12 @@ export function TestSummary({
       <div className="mt-6">
         <AssessmentResults rows={summary.rows} />
       </div>
+
+      {/* Desde el segundo test, cuánto has avanzado desde el primero (D-105). */}
+      {report && <ProgressReportCard report={report} />}
+
+      {/* El nivel de cada prueba; con el primer test, el diagnóstico inicial (D-105). */}
+      {diagnosis && <AssessmentDiagnosisCard diagnosis={diagnosis} initial={summary.isFirst} />}
 
       {/* Con el primer test, AXIS propone objetivos medibles (D-040). */}
       {isFirstCompletedTest(assessment, history) && <TargetRecommendations assessment={assessment} />}

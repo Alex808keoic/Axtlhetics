@@ -2963,6 +2963,18 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
+## D-105 — Test mejorado: guía visual por prueba, diagnóstico inicial e informe desde el primer test
+
+**Fecha:** 2026-12-05 · **Estado:** aprobada e implementada · Pedido por Alex en la fase 3.4 de su plan de mejoras («guía visual de cada ejercicio del test, diagnóstico inicial e informe comparativo de seguimiento»).
+
+- **Guía visual en cada prueba.** Debajo de la instrucción, una tarjeta con la figura animada del ejercicio (D-024), «Cuenta como válida si…» (tres puntos) y cuándo parar (`AssessmentTest.guide`). En el lado derecho del remo no se repite. No cambia lo que se mide: sigue siendo el protocolo 1 y todo lo anterior se sigue comparando.
+- **Diagnóstico** (`lib/domain/assessment/report.ts`, `diagnoseAssessment`). Al terminar un test, cada prueba en uno de cuatro **niveles orientativos** —inicial, base, bueno, muy bueno— con un medidor de cuatro tramos, y AXIS dice el punto fuerte, dónde hay más margen y si un brazo se queda atrás en el remo (al menos 2 repeticiones y un 15 %). Con el primer test se titula «Diagnóstico inicial»; después, «Tu nivel hoy». Se dice en pantalla que son referencias para un adulto que entrena en casa, no una nota ni una norma médica.
+  - Tramos (desde dónde empieza base / bueno / muy bueno): flexiones estándar 10 / 20 / 35; inclinadas y de rodillas 10 / 25 / 40; declinadas y diamante 8 / 16 / 30; plancha y sentadilla en pared 30 / 60 / 120 s; remo con 5 kg 10 / 20 / 30 reps del brazo que menos hizo.
+- **Informe de progreso** (`progressReport`), desde el segundo test: cada prueba frente al **primer** test comparable (no solo el anterior, que ya se enseñaba), con «primero → ahora», la diferencia exacta y el cambio de nivel, y un resumen de AXIS («Desde tu primer test, hace 84 días, mejoras en 3 de 4 pruebas. Flexiones pasa de base a bueno…»). Si cambió la variante de flexiones, esa prueba no se compara y se dice. Sin porcentajes ni puntuación global, como D-021.
+- Revisado con capturas a 390 × 844: guía, informe y diagnóstico inicial junto a los objetivos de D-040.
+
+---
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

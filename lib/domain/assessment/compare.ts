@@ -34,7 +34,7 @@ export type TestComparison = {
   best: AssessmentValue
 }
 
-function compatible(a: AssessmentResult, b: AssessmentResult): boolean {
+export function compatible(a: AssessmentResult, b: AssessmentResult): boolean {
   return a.testKey === b.testKey && a.exerciseId === b.exerciseId && a.measure === b.measure && a.loadKg === b.loadKg
 }
 

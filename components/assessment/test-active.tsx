@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Check, Hand } from 'lucide-react'
+import { ExerciseFigure, hasExerciseFigure } from '@/components/exercise-figure'
 import { RestTimer } from '@/components/workout/rest-timer'
 import { useKeepScreenOn } from '@/components/workout/workout-attention'
 import { ValueStepper } from '@/components/workout/value-stepper'
@@ -141,6 +142,9 @@ function TestBody({
       <h1 className="mt-1.5 text-title-lg font-extrabold">{testName(test, assessment)}</h1>
       <p className="mt-3 text-callout leading-relaxed text-pretty">{test.instruction}</p>
 
+      {/* La guía visual (D-105): solo antes de empezar; con el lado derecho ya se ha visto. */}
+      {side !== 'right' && <TestGuide test={test} exerciseId={exerciseIdFor(test, assessment.pushUpVariantId)} />}
+
       {test.perSide && (
         <SidesRow assessment={assessment} side={side} onUndoLeft={onUndoLeft} />
       )}
@@ -157,6 +161,36 @@ function TestBody({
         />
       )}
     </section>
+  )
+}
+
+/**
+ * Cómo se hace la prueba (D-105): la figura animada del ejercicio, qué cuenta
+ * como válida y cuándo parar. Así el resultado de hoy se mide igual que el del
+ * próximo test.
+ */
+function TestGuide({ test, exerciseId }: { test: AssessmentTest; exerciseId: string }) {
+  return (
+    <div className="mt-5 rounded-2xl bg-surface p-4 shadow-card">
+      {hasExerciseFigure(exerciseId) && (
+        <div className="mx-auto h-32 w-full max-w-[240px]">
+          <ExerciseFigure exerciseId={exerciseId} className="h-full w-full" />
+        </div>
+      )}
+      <p className="mt-2 text-footnote font-semibold">Cuenta como válida si…</p>
+      <ul className="mt-1.5 space-y-1.5">
+        {test.guide.valid.map((cue) => (
+          <li key={cue} className="flex gap-2 text-footnote leading-snug text-pretty">
+            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={2.5} />
+            <span>{cue}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 flex gap-2 text-footnote leading-snug font-medium text-pretty">
+        <Hand className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" strokeWidth={2} />
+        <span>{test.guide.stop}</span>
+      </p>
+    </div>
   )
 }
 

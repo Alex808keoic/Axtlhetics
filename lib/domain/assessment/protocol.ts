@@ -39,6 +39,11 @@ export type AssessmentTest = {
   /** Se registra cada lado por separado, primero el izquierdo. */
   perSide: boolean
   instruction: string
+  /**
+   * La guía visual de la prueba (D-105): qué cuenta como una repetición o una
+   * posición válida, y cuándo parar. No cambia lo que se mide: no es otro protocolo.
+   */
+  guide: { valid: readonly string[]; stop: string }
 }
 
 const REPS_INSTRUCTION =
@@ -56,6 +61,14 @@ export const ASSESSMENT_PROTOCOL: readonly AssessmentTest[] = [
     loadKg: null,
     perSide: false,
     instruction: REPS_INSTRUCTION,
+    guide: {
+      valid: [
+        'Cuerpo recto de los talones a la cabeza, sin hundir la cadera.',
+        'Baja hasta que el pecho quede a un puño del apoyo.',
+        'Sube hasta estirar los brazos del todo.',
+      ],
+      stop: 'Para cuando no bajes del todo, no estires los brazos o se te hunda la cadera.',
+    },
   },
   {
     key: 'core',
@@ -66,6 +79,14 @@ export const ASSESSMENT_PROTOCOL: readonly AssessmentTest[] = [
     loadKg: null,
     perSide: false,
     instruction: HOLD_INSTRUCTION,
+    guide: {
+      valid: [
+        'Codos bajo los hombros y antebrazos en el suelo.',
+        'Una línea recta de los talones a la cabeza.',
+        'Glúteos y abdomen apretados.',
+      ],
+      stop: 'Para cuando la cadera se hunda o suba y no puedas recolocarla.',
+    },
   },
   {
     key: 'legs',
@@ -76,6 +97,14 @@ export const ASSESSMENT_PROTOCOL: readonly AssessmentTest[] = [
     loadKg: null,
     perSide: false,
     instruction: HOLD_INSTRUCTION,
+    guide: {
+      valid: [
+        'Espalda entera pegada a la pared.',
+        'Muslos paralelos al suelo y rodillas en ángulo recto.',
+        'Rodillas sobre los tobillos, sin apoyar las manos en las piernas.',
+      ],
+      stop: 'Para cuando subas, te despegues de la pared o tengas que apoyar las manos.',
+    },
   },
   {
     key: 'pull',
@@ -87,6 +116,14 @@ export const ASSESSMENT_PROTOCOL: readonly AssessmentTest[] = [
     perSide: true,
     instruction:
       'Con una pesa de 5 kg o, si no la tienes, una garrafa de agua de 5 litros. Haz tantas como puedas con técnica correcta, primero con un brazo y después con el otro.',
+    guide: {
+      valid: [
+        'Mano y rodilla del mismo lado apoyadas, espalda recta.',
+        'Tira hasta que el codo pase la línea del tronco.',
+        'Baja hasta estirar el brazo, sin girar el tronco.',
+      ],
+      stop: 'Para cuando tengas que girar el tronco o dar tirones para subir la pesa.',
+    },
   },
 ]
 
