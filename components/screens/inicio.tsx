@@ -92,7 +92,8 @@ export function InicioScreen({
     <div className="px-5 pb-12">
       {/* Header */}
       <header className="flex items-center justify-between pt-2 pb-6">
-        <div className="flex items-center gap-2.5">
+        {/* En el ordenador la marca ya está en la barra de arriba (D-102). */}
+        <div className="flex items-center gap-2.5 lg:invisible">
           <BrandTile />
           <span className="text-headline font-extrabold tracking-[-0.03em] text-foreground">axthletics</span>
         </div>

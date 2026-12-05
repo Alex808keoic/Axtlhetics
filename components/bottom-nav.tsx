@@ -2,6 +2,7 @@
 
 import { Home, Dumbbell, Heart, BarChart3 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { BrandTile } from './axis-mark'
 
 export type Tab = 'inicio' | 'entrenamiento' | 'recuperacion' | 'historial'
 
@@ -11,6 +12,47 @@ const TABS: { id: Tab; label: string; icon: typeof Home }[] = [
   { id: 'recuperacion', label: 'Recuperación', icon: Heart },
   { id: 'historial', label: 'Historial', icon: BarChart3 },
 ]
+
+/**
+ * Las mismas cuatro pestañas en el ordenador (D-102): arriba, en una barra horizontal
+ * con la marca, en lugar de abajo. Sin barra lateral (D-006).
+ */
+export function TopNav({ active, onChange }: { active: Tab; onChange: (t: Tab) => void }) {
+  return (
+    <nav className="border-b border-border bg-surface/95 backdrop-blur-xl">
+      <div className="mx-auto flex h-16 max-w-[960px] items-center justify-between px-6">
+        <span className="flex items-center gap-2.5">
+          <BrandTile />
+          <span className="text-headline font-extrabold tracking-[-0.03em] text-foreground">axthletics</span>
+        </span>
+        <div className="flex items-center gap-1">
+          {TABS.map(({ id, label, icon: Icon }) => {
+            const isActive = id === active
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onChange(id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={cn(
+                  'ax-press flex h-11 items-center gap-2 rounded-full px-4 text-subhead transition-colors duration-200',
+                  isActive ? 'bg-secondary font-bold text-primary' : 'font-semibold text-muted-foreground hover:bg-fill',
+                )}
+              >
+                <Icon
+                  className="h-[18px] w-[18px]"
+                  strokeWidth={isActive ? 2 : 1.75}
+                  fill={id === 'recuperacion' && isActive ? 'currentColor' : 'none'}
+                />
+                {label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    </nav>
+  )
+}
 
 export function BottomNav({
   active,

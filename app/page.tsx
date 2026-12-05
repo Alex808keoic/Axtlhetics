@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { BottomNav, type Tab } from '@/components/bottom-nav'
+import { BottomNav, TopNav, type Tab } from '@/components/bottom-nav'
 import { ErrorBanner } from '@/components/error-banner'
 import { OfflineBadge } from '@/components/offline-badge'
 import { AppLoading } from '@/components/screens/app-loading'
@@ -89,10 +89,21 @@ export default function Page() {
   }, [view])
 
   return (
-    <div className="flex min-h-dvh w-full items-center justify-center bg-neutral-100 sm:py-8">
-      <div className="relative flex h-dvh w-full max-w-[400px] flex-col overflow-hidden bg-background sm:h-[860px] sm:rounded-[44px] sm:border-8 sm:border-neutral-900 sm:shadow-2xl">
+    /*
+     * En el ordenador (desde 1024 px, D-102) deja de verse el móvil dibujado: la app ocupa la
+     * ventana, las pestañas van arriba y el contenido se lee en una columna centrada.
+     */
+    <div className="flex min-h-dvh w-full items-center justify-center bg-neutral-100 sm:py-8 lg:block lg:bg-background lg:py-0">
+      <div className="relative flex h-dvh w-full max-w-[400px] flex-col overflow-hidden bg-background sm:h-[860px] sm:rounded-[44px] sm:border-8 sm:border-neutral-900 sm:shadow-2xl lg:h-dvh lg:max-w-none lg:rounded-none lg:border-0 lg:shadow-none">
+        {!immersive && (
+          <div className="hidden shrink-0 lg:block">
+            <TopNav active={tab} onChange={setTab} />
+          </div>
+        )}
         <OfflineBadge />
-        <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto pt-2">
+        <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto pt-2 lg:pt-8">
+          {/* Columna del contenido: toda la altura (el onboarding y el chat crecen con flex-1). */}
+          <div className="flex min-h-full flex-col lg:mx-auto lg:max-w-[720px]">
           {store.status === 'loading' && <AppLoading />}
 
           {/* Al volver de Google desde «¿Ya usas AXTHLETICS?» (D-082): al llegar los datos, la app se recarga. */}
@@ -100,14 +111,14 @@ export default function Page() {
 
           {store.status === 'onboarding' && !cloud.restoring && (
             // Toda la altura: «Continuar» queda abajo, al alcance del pulgar.
-            <div className="ax-enter flex min-h-full flex-col">
+            <div className="ax-enter flex min-h-full flex-1 flex-col">
               <OnboardingScreen />
             </div>
           )}
 
           {store.status === 'ready' && axisOpen && (
             // Ocupa toda la altura, para que el campo de escribir quede abajo aunque haya un solo mensaje.
-            <div className="ax-enter flex min-h-full flex-col">
+            <div className="ax-enter flex min-h-full flex-1 flex-col">
               <AxisChatScreen onClose={closeAxis} />
             </div>
           )}
@@ -187,6 +198,7 @@ export default function Page() {
               )}
             </>
           )}
+          </div>
         </main>
 
         {/*
@@ -196,7 +208,7 @@ export default function Page() {
           alto en vez de superponerse.
         */}
         {(store.error || store.assessments.error || store.scans.error) && (
-          <div className="flex shrink-0 flex-col gap-2 px-6 pt-2 pb-3">
+          <div className="flex shrink-0 flex-col gap-2 px-6 pt-2 pb-3 lg:mx-auto lg:w-full lg:max-w-[720px]">
             {store.error && <ErrorBanner message={store.error} onDismiss={store.dismissError} />}
             {store.assessments.error && (
               <ErrorBanner message={store.assessments.error} onDismiss={store.assessments.dismissError} />
@@ -205,7 +217,11 @@ export default function Page() {
           </div>
         )}
 
-        {!immersive && <BottomNav active={tab} onChange={setTab} />}
+        {!immersive && (
+          <div className="lg:hidden">
+            <BottomNav active={tab} onChange={setTab} />
+          </div>
+        )}
       </div>
     </div>
   )

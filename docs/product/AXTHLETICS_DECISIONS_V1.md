@@ -2922,6 +2922,19 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 - **Aviso «Sin conexión».** Mientras el dispositivo no tiene red, arriba de todas las pantallas sale una pastilla `axis-soft` con «Sin conexión · AXIS responde con tus datos locales» (`components/offline-badge.tsx`). Con red no se ve. No cambia nada más: AXTHLETICS ya funcionaba entera sin conexión (IndexedDB, motor local de AXIS, D-014, D-016) y el chat sigue diciendo lo suyo (D-094).
 - **La app se guarda desde la primera visita.** El service worker guardaba los archivos según se pedían, así que lo descargado antes de instalarse no quedaba guardado hasta la siguiente visita. Ahora, al registrarse, la página le pasa la lista de estáticos de Next que ya descargó (`cache-urls`) y los guarda. Solo estáticos propios; nada de `/api/`.
+
+---
+
+## D-102 — Modo ordenador: la app ocupa la ventana, pestañas arriba y sin barra lateral
+
+**Fecha:** 2026-12-05 · **Estado:** aprobada e implementada · Pedido por Alex en la fase 2 de su plan de mejoras («modo ordenador» en AXIS, Finax y AXTHLETICS). Enmienda `D-006` solo en la colocación de la navegación en pantallas anchas.
+
+- **Desde 1024 px** deja de verse el móvil dibujado con marco: la app ocupa toda la ventana sobre el lienzo `background`.
+- **Las mismas cuatro pestañas**, en el mismo orden, pasan a una barra horizontal arriba (`TopNav` en `components/bottom-nav.tsx`) con la marca a la izquierda. La barra inferior no se ve en el ordenador. **Sigue sin haber barra lateral** (`D-006`) y no hay pestañas nuevas.
+- **El contenido se lee en una columna centrada de 720 px**: misma composición, jerarquía y densidad que en el móvil. No es un dashboard (`D-006`). En Inicio, la marca de su cabecera se oculta porque ya está en la barra.
+- Los flujos inmersivos (entrenamiento, resumen, test, escáner, perfil, chat con AXIS) ocultan la barra igual que en el móvil.
+- **El móvil no cambia.**
+
 ---
 
 ## Decisiones pendientes
