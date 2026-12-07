@@ -54,20 +54,30 @@ export function useKeepScreenOn(active: boolean): void {
   }, [active])
 }
 
-/** El aviso de que se acaba el descanso. */
+/** El aviso de que se acaba el descanso: vibración + dos tonos descendentes. */
 export function alertRestEnding(): void {
-  if ('vibrate' in navigator) navigator.vibrate([200, 100, 200])
+  if ('vibrate' in navigator) navigator.vibrate([250, 100, 250])
   if (!audio || audio.state !== 'running') return
   try {
-    const oscillator = audio.createOscillator()
     const gain = audio.createGain()
     const now = audio.currentTime
-    oscillator.frequency.value = 880
-    gain.gain.setValueAtTime(0.15, now)
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25)
-    oscillator.connect(gain).connect(audio.destination)
-    oscillator.start(now)
-    oscillator.stop(now + 0.25)
+    gain.gain.setValueAtTime(0.18, now)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5)
+    gain.connect(audio.destination)
+
+    // Primer tono (900 Hz, agudo)
+    const osc1 = audio.createOscillator()
+    osc1.frequency.value = 900
+    osc1.connect(gain)
+    osc1.start(now)
+    osc1.stop(now + 0.25)
+
+    // Segundo tono (600 Hz, grave) - descendente
+    const osc2 = audio.createOscillator()
+    osc2.frequency.value = 600
+    osc2.connect(gain)
+    osc2.start(now + 0.3)
+    osc2.stop(now + 0.5)
   } catch {
     // Sin sonido queda la vibración.
   }
