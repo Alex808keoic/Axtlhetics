@@ -62,7 +62,9 @@ const PUSH_CHECK_MS = 60_000
 const EcosystemContext = createContext<EcosystemApi | null>(null)
 
 export function EcosystemProvider({ children }: { children: ReactNode }) {
-  const { status, profile, today, setEcosystemSharing } = useAxtlhetics()
+  const { status, profile, today, setEcosystemSharing, weekView } = useAxtlhetics()
+  // El entreno de cada día de esta semana, para Mentax (D-028 de AXIS).
+  const trainingDays = useMemo(() => weekView.map((d) => ({ date: d.dayKey, title: d.status === 'rest' ? null : d.title, done: d.status === 'done' })), [weekView])
   const [session, setSession] = useState<Session | null>(null)
   const [account, setAccount] = useState<EcosystemAccount>({ status: 'checking' })
   const [lastSentAt, setLastSentAt] = useState<string | null>(null)
@@ -100,7 +102,7 @@ export function EcosystemProvider({ children }: { children: ReactNode }) {
   const push = useCallback(
     async (metrics: readonly AxthleticsMetric[], force: boolean) => {
       const data = await getRepositories().backup.readAll()
-      const snapshots = buildWeeklySnapshots({ data, metrics, today, generatedAt: new Date().toISOString(), appVersion: APP_VERSION })
+      const snapshots = buildWeeklySnapshots({ data, metrics, today, generatedAt: new Date().toISOString(), appVersion: APP_VERSION, trainingDays })
       const result = await pushSnapshots(snapshots, { force })
       if (result === 'sent') {
         setLastSentAt(new Date().toISOString())
@@ -110,7 +112,7 @@ export function EcosystemProvider({ children }: { children: ReactNode }) {
       }
       return result !== 'failed'
     },
-    [today],
+    [today, trainingDays],
   )
 
   // Envío automático con sesión y consentimiento: al abrir, al volver, al salir y cada

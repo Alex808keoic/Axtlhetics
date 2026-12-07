@@ -11,7 +11,7 @@ import type { RecoveryInputs } from '../recovery/types'
 import { addDays, startOfWeek, type DayKey } from '../shared/dates'
 import { findExercise } from '../workouts/catalog'
 import { targetProgress } from '../workouts/targets'
-import { SNAPSHOT_SCHEMA, type MetricValue, type Snapshot, type SnapshotGoal } from './contract'
+import { SNAPSHOT_SCHEMA, type MetricValue, type Snapshot, type SnapshotGoal, type TrainingDay } from './contract'
 import type { AxthleticsMetric } from './sharing'
 
 export type SnapshotInput = {
@@ -20,6 +20,11 @@ export type SnapshotInput = {
   today: DayKey
   generatedAt: string
   appVersion: string
+  /**
+   * La semana en curso tal como la enseña Inicio (D-048): qué entreno toca cada día y si está hecho. Solo viaja
+   * si se comparten los entrenos (`sessions_completed`), para que Mentax lo ponga en su plan (D-028 de AXIS).
+   */
+  trainingDays?: readonly TrainingDay[]
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10
@@ -114,6 +119,7 @@ export function buildWeeklySnapshots(input: SnapshotInput): Snapshot[] {
       generatedAt: input.generatedAt,
       metrics: weekMetrics(week, input),
       goals: week === current ? currentGoals(input) : [],
+      ...(week === current && input.trainingDays && input.metrics.includes('sessions_completed') ? { trainingDays: input.trainingDays.filter((d) => inWeek(d.date, week)).slice(0, 7).map((d) => ({ date: d.date, title: d.title ? d.title.slice(0, 120) : null, done: d.done })) } : {}),
     })
   }
   return snapshots

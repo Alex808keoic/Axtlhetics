@@ -91,3 +91,11 @@ test('el consentimiento solo admite métricas conocidas', () => {
   assert.equal(isEcosystemSharing({ metrics: ['mood_avg'], since: '2026-10-30T18:00:00Z' }), false)
   assert.equal(isEcosystemSharing({ metrics: [], since: 'ayer' }), false)
 })
+
+test('la semana en curso lleva el entreno de cada día solo si se comparten los entrenos (D-028 de AXIS)', () => {
+  const trainingDays = [{ date: '2026-10-26', title: 'Torso · fuerza', done: true }, { date: '2026-10-27', title: null, done: false }, { date: '2026-10-19', title: 'Fuera de la semana', done: true }]
+  const shared = buildWeeklySnapshots({ ...input(), trainingDays })
+  assert.deepEqual(shared[shared.length - 1].trainingDays, trainingDays.slice(0, 2))
+  const notShared = buildWeeklySnapshots({ ...input({}, ['sleep_hours_avg']), trainingDays })
+  assert.equal(notShared[notShared.length - 1].trainingDays, undefined)
+})
