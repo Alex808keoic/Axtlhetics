@@ -61,7 +61,7 @@ export function alertRestEnding(): void {
   try {
     const gain = audio.createGain()
     const now = audio.currentTime
-    gain.gain.setValueAtTime(0.18, now)
+    gain.gain.setValueAtTime(0.45, now)
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5)
     gain.connect(audio.destination)
 
@@ -90,7 +90,7 @@ export function alertSetComplete(): void {
   try {
     const gain = audio.createGain()
     const now = audio.currentTime
-    gain.gain.setValueAtTime(0.2, now)
+    gain.gain.setValueAtTime(0.5, now)
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6)
     gain.connect(audio.destination)
 
