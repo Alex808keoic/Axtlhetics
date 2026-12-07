@@ -9,7 +9,7 @@ import { AxisBadge } from '@/components/axis-symbol'
 import { ExerciseFigure, hasExerciseFigure } from '@/components/exercise-figure'
 import { Confirmation } from '@/components/workout/confirmation'
 import { RestTimer } from '@/components/workout/rest-timer'
-import { useKeepScreenOn } from '@/components/workout/workout-attention'
+import { useKeepScreenOn, alertSetComplete } from '@/components/workout/workout-attention'
 import { CountdownRing } from '@/components/workout/countdown-ring'
 import { ValueStepper } from '@/components/workout/value-stepper'
 import {
@@ -115,11 +115,11 @@ export function EntrenamientoActivo() {
     if (finished && !closing) void finishWorkout(null)
   }, [finished, closing, finishWorkout])
 
-  // El cronómetro llega a cero (D-054): vibra y la serie se registra sola.
+  // El cronómetro llega a cero (D-054): vibra, suena y la serie se registra sola.
   const workDone = activeWorkout !== null && workState(activeWorkout, now)?.finished === true
   useEffect(() => {
     if (!workDone) return
-    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(300)
+    alertSetComplete()
     finishWork()
   }, [workDone, finishWork])
 
@@ -443,7 +443,10 @@ export function EntrenamientoActivo() {
               </button>
               <button
                 type="button"
-                onClick={completeSet}
+                onClick={() => {
+                  alertSetComplete()
+                  completeSet()
+                }}
                 className="ax-press mt-1 min-h-11 w-full text-footnote font-medium text-muted-foreground"
               >
                 Ya lo hice: completar serie
@@ -452,7 +455,10 @@ export function EntrenamientoActivo() {
           ) : (
             <button
               type="button"
-              onClick={completeSet}
+              onClick={() => {
+                alertSetComplete()
+                completeSet()
+              }}
               className="ax-press mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-primary text-callout font-semibold text-primary-foreground"
             >
               Completar serie

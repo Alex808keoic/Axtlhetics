@@ -72,3 +72,32 @@ export function alertRestEnding(): void {
     // Sin sonido queda la vibración.
   }
 }
+
+/** Celebración al completar una serie: vibración más fuerte y dos tonos ascendentes. */
+export function alertSetComplete(): void {
+  if ('vibrate' in navigator) navigator.vibrate([300, 150, 300, 150, 300])
+  if (!audio || audio.state !== 'running') return
+  try {
+    const gain = audio.createGain()
+    const now = audio.currentTime
+    gain.gain.setValueAtTime(0.2, now)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6)
+    gain.connect(audio.destination)
+
+    // Primer tono (más bajo, 600 Hz)
+    const osc1 = audio.createOscillator()
+    osc1.frequency.value = 600
+    osc1.connect(gain)
+    osc1.start(now)
+    osc1.stop(now + 0.3)
+
+    // Segundo tono (más alto, 900 Hz)
+    const osc2 = audio.createOscillator()
+    osc2.frequency.value = 900
+    osc2.connect(gain)
+    osc2.start(now + 0.35)
+    osc2.stop(now + 0.6)
+  } catch {
+    // Sin sonido queda la vibración.
+  }
+}
