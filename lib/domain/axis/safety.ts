@@ -370,6 +370,7 @@ const CLAIM_FAMILIES: readonly ClaimFamily[] = [
       'has entrenado',
       'entrenaste',
       'has trabajado',
+      'has cargado',
       'trabajaste',
       'hiciste',
       'has hecho',

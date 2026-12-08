@@ -26,6 +26,9 @@
 import { listNames } from '../../shared/text'
 import type { AxisActionEffect, AxisActionTarget } from '../actions'
 import { MIN_SESSION_MINUTES, RECENT_HISTORY_DAYS } from '../facts'
+
+/** Lo más largo que admite el perfil (2 horas): más no se prepara (auditoría CH5). */
+const MAX_SESSION_MINUTES = 120
 import type { AxisBriefing, BriefingAlternative } from '../briefing'
 import { describeFocus, FOCUS_MUSCLE_GROUPS, type SessionFocus } from '../knowledge/focus'
 import type { ReportedLoad } from '../memory'
@@ -539,7 +542,7 @@ function evaluateAvoid(
   // 2. Lo que ya está trabajado estos días.
   const recent = briefing.recentMuscleGroups.filter((group) => groups.includes(group))
   if (recent.length > 0) {
-    evidence.push(`ya llevas ${listNames(recent.map(muscleGroupLabel))} trabajado estos días`)
+    evidence.push(`ya has cargado ${listNames(recent.map(muscleGroupLabel))} estos días`)
   }
 
   // 3. Deporte de hoy o de mañana que carga esa zona. El que el usuario acaba de
@@ -637,8 +640,17 @@ function evaluateWant(
   const recent = briefing.recentMuscleGroups.filter((group) => groups.includes(group))
   const match = alternativeWithFocus(alternatives, focus)
 
+  // Las zonas a cuidar la dejan sin ejercicios (D-051; auditoría M2): ese es el motivo, no lo trabajado.
+  if (!match && briefing.blockedFocuses?.includes(focus)) {
+    return {
+      outcome: 'compromise',
+      text: `Con las zonas que cuidas no me quedan ejercicios suficientes de ${label} que no las carguen, así que no te preparo esa sesión. La de hoy las respeta; si quieres otra cosa, dime otra zona o algo más suave.`,
+      proposedTarget: null,
+    }
+  }
+
   if (recent.length > 0) {
-    const caveat = `Ya llevas ${listNames(recent.map(muscleGroupLabel))} trabajado estos días, así que no es lo que te propondría: repetir una zona sin recuperarla la desgasta más de lo que la hace crecer.`
+    const caveat = `Ya has cargado ${listNames(recent.map(muscleGroupLabel))} estos días, así que no es lo que te propondría: repetir una zona sin recuperarla la desgasta más de lo que la hace crecer.`
     // Los intervalos no tienen peso que bajar: se baja el ritmo (D-047).
     const easeOff =
       focus === 'acondicionamiento'
@@ -1195,6 +1207,16 @@ function evaluateMinutes(
       outcome: 'compromise',
       text: `Con ${minutes} minutos no preparo una sesión estructurada: no da para hacerla bien. O descansas hoy, o haces movilidad libre a tu aire, que no cuenta como entrenamiento.`,
       proposedTarget: asTarget(rest),
+    }
+  }
+  // Más de lo que admite el perfil (auditoría CH5): se dice, no se describe la sesión como si cupiera.
+  if (minutes > MAX_SESSION_MINUTES) {
+    const asked = minutes % 60 === 0 ? `${minutes / 60} horas` : `${minutes} minutos`
+    const today = currentMinutes !== null ? ` La de hoy dura unos ${currentMinutes} minutos;` : ''
+    return {
+      outcome: 'compromise',
+      text: `Una sesión de ${asked} no te la preparo: pasadas unas 2 horas, el entrenamiento suma cansancio, no progreso.${today} si te sobra tiempo, añade un paseo o movilidad suave al final.`,
+      proposedTarget: null,
     }
   }
   if (briefing.reorganization.statedMinutes === minutes) {

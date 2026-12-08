@@ -66,7 +66,8 @@ export function detectGeneral(message: string): GeneralTopic | null {
 
 /** Sin IA, la respuesta honesta: mejor eso que contestar otra cosa. */
 export const GENERAL_FALLBACK_TEXT =
-  'Esa es una buena pregunta, pero ahora mismo no puedo contestarla bien: para eso necesito estar conectado y no lo estoy. Pruébalo de nuevo en un momento. Mientras, puedo contarte tu sesión de hoy, cómo vas de recuperación o tu semana.'
+  // Sin la causa (auditoría CH4): se usa sin conexión y también cuando la respuesta no pasa el filtro.
+  'Esa es una buena pregunta, pero ahora mismo no puedo contestarla bien. Pruébalo de nuevo en un momento o pregúntamelo de otra forma. Mientras, puedo contarte tu sesión de hoy, cómo vas de recuperación o tu semana.'
 
 /** Vocabulario para la corrección de faltas (D-026). */
 export const GENERAL_VOCABULARY: readonly string[] = [

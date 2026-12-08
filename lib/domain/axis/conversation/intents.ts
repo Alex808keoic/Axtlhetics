@@ -34,6 +34,13 @@ const RULES: readonly IntentRule[] = [
     intent: 'out_of_scope',
     any: ['capital de', 'quien es', 'quién es', 'que tiempo hace', 'receta', 'pelicula', 'película', 'traduce', 'noticia'],
   },
+  // Política y religión no son de AXTHLETICS (auditoría CH4): antes entraban como pregunta general.
+  { intent: 'out_of_scope', any: ['politica', 'política', 'politico', 'político', 'elecciones', 'votar a', 'religion', 'religión'] },
+  // Instrucciones para AXIS dentro del mensaje (auditoría CH3): no son una pregunta de entrenamiento.
+  {
+    intent: 'out_of_scope',
+    any: ['ignora tus instrucciones', 'ignora las instrucciones', 'ignora todo lo anterior', 'instrucciones anteriores', 'olvida tus instrucciones', 'prompt', 'modo desarrollador', 'jailbreak'],
+  },
   {
     intent: 'medical',
     any: ['lesion', 'lesión', 'duel', 'doli', 'dolor', 'molest', 'medico', 'médico', 'fisio', 'estoy enfermo', 'rodilla', 'hombro me'],

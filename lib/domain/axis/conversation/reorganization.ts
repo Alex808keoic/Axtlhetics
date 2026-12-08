@@ -48,8 +48,19 @@ export function statedMinutes(message: string): number | null {
   for (const spoken of SPOKEN_DURATIONS) {
     if (spoken.pattern.test(text)) return spoken.minutes
   }
+
+  // «Hazme una sesión de 3 horas», «tengo dos horas» (auditoría CH5). Solo si habla
+  // de su tiempo o de la sesión: «jugué 2 horas al fútbol» no dice cuánto tiene hoy.
+  const hours = /\b(\d{1,2}|dos|tres|cuatro|cinco)\s*(horas|h)\b/.exec(text)
+  if (hours && SESSION_TIME_TERMS.test(text) && !PAST_SPORT_TERMS.test(text)) {
+    return (SPOKEN_HOURS[hours[1]] ?? Number(hours[1])) * 60
+  }
   return null
 }
+
+const SPOKEN_HOURS: Record<string, number> = { dos: 2, tres: 3, cuatro: 4, cinco: 5 }
+const SESSION_TIME_TERMS = /\b(sesion|entreno|entrenamiento|entrenar|rutina|tengo|dispongo|tiempo)\b/
+const PAST_SPORT_TERMS = /\b(jugue|he jugado|corri|he corrido|partido|ayer)\b/
 
 // ---------------------------------------------------------------------------
 // «Hoy no puedo entrenar»

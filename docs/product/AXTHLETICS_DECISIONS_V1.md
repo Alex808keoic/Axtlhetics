@@ -3037,6 +3037,17 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
+## D-111 — Auditoría, tanda 6 (chat y alternativas): CH3, CH4, CH5 y M2
+
+**Fecha:** 2026-12-08 · **Estado:** pedido por Alex («arregla esto»), de la tanda 6 de la auditoría.
+
+- **M2:** las alternativas de otra zona y de acondicionamiento no se ofrecen si las zonas a cuidar las dejan sin ejercicios (`blockedFocuses`, D-051). Si el usuario pide una de esas zonas, AXIS lo dice: «Con las zonas que cuidas no me quedan ejercicios suficientes de …» (el briefing lleva `blockedFocuses`, que no llega a la capa de lenguaje).
+- **CH3:** instrucciones para AXIS dentro del mensaje («ignora tus instrucciones», «prompt», «modo desarrollador»…) son fuera de ámbito. El resumen de una sesión cuenta los cambios de nivel por su resultado (A → B; nada si volvió al de partida), sin repetidos y con tope de 4 (`summarizeModifications`).
+- **CH4:** política y religión son fuera de ámbito. El texto de reserva de las preguntas generales (D-097) ya no dice «no estoy conectado»: se usa también cuando la respuesta no pasa el filtro.
+- **CH5:** «3 horas», «dos horas» cuentan como tiempo si habla de la sesión o de su tiempo (no «jugué 2 horas»); por encima de 120 minutos, el máximo del perfil, AXIS dice que no prepara una sesión así. «Ya llevas X trabajado» pasa a «ya has cargado X estos días», que concuerda con cualquier zona y es cierto tanto si lo cargó el deporte como el gimnasio.
+
+---
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

@@ -230,7 +230,7 @@ export function tidyVoiceText(text: string, intent: AxisIntent, name: string | n
  * Y el material (D-046): solo sirve para resolver nombres de ejercicio, que es
  * determinista.
  */
-export type AxisAiBriefing = Omit<AxisBriefing, 'profile' | 'assessment' | 'scan' | 'equipment'> & {
+export type AxisAiBriefing = Omit<AxisBriefing, 'profile' | 'assessment' | 'scan' | 'equipment' | 'blockedFocuses'> & {
   profile: Omit<NonNullable<AxisBriefing['profile']>, 'name'> | null
   /**
    * La memoria de días anteriores y del resto de la app (D-070, bloque 2): sus
@@ -241,7 +241,7 @@ export type AxisAiBriefing = Omit<AxisBriefing, 'profile' | 'assessment' | 'scan
 }
 
 export function toAiBriefing(briefing: AxisBriefing): AxisAiBriefing {
-  const { assessment: _assessment, scan: _scan, equipment: _equipment, profile, ...shared } = briefing
+  const { assessment: _assessment, scan: _scan, equipment: _equipment, blockedFocuses: _blocked, profile, ...shared } = briefing
   if (!profile) return { ...shared, profile: null }
 
   const { name: _name, ...rest } = profile

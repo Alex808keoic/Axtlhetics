@@ -41,7 +41,9 @@ import { EXERCISE_CATALOG, findExercise } from '../workouts/catalog'
 import { targetProgress, type TargetStatus } from '../workouts/targets'
 import { physiquePlan, planSummary } from '../scanner/physique'
 import { laggingGroup, weeklyVolume } from '../workouts/weekly-volume'
+import { blockedFocuses } from './engine'
 import { deriveFacts } from './facts'
+import { summarizeModifications } from '../workouts/modification-summary'
 import type { ReportedLoadMemory } from './memory'
 import type { AxisContext, AxisDecision, AxisFacts, AxisProposal, AxisRecommendationType } from './types'
 import { isTrainingRecommendation } from './types'
@@ -228,6 +230,12 @@ export type AxisBriefing = {
    * capa de lenguaje (`toAiBriefing` lo quita).
    */
   equipment: Equipment[]
+  /**
+   * Las zonas que las zonas a cuidar dejan sin ejercicios suficientes (D-051;
+   * auditoría M2). Si las pide, AXIS dice por qué no hay sesión. Como el
+   * material, no se envía a la capa de lenguaje.
+   */
+  blockedFocuses?: SessionFocus[]
 }
 
 export type BriefingScan = {
@@ -418,6 +426,7 @@ export function buildBriefing(
     assessment: briefingAssessment(context, facts, decision),
     scan: briefingScan(context, sessions),
     equipment: availableEquipment(gearToday(context)),
+    blockedFocuses: blockedFocuses(context),
   }
 }
 
@@ -570,7 +579,8 @@ function briefingSession(session: WorkoutSession): BriefingSession {
     durationSeconds: session.durationSeconds,
     totalVolumeKg: session.totalVolumeKg,
     exerciseCount: session.exercises.filter(isMainExercise).length,
-    modifications: session.modifications.map((modification) => modification.detail),
+    // Sin los cambios de nivel que se deshicieron ni repeticiones (auditoría CH3).
+    modifications: summarizeModifications(session.modifications),
   }
 }
 

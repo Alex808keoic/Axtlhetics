@@ -304,7 +304,7 @@ const MIN_FOCUS_EXERCISES = 3
  * Los focos que, con el material de hoy y sin lo que carga una zona a cuidar,
  * se quedan con menos de 3 ejercicios (D-051). AXIS no los elige.
  */
-function blockedFocuses(context: AxisContext): SessionFocus[] {
+export function blockedFocuses(context: AxisContext): SessionFocus[] {
   const zones = context.profile?.careZones ?? []
   if (zones.length === 0) return []
   const catalog = context.catalog.length > 0 ? context.catalog : EXERCISE_CATALOG
@@ -545,7 +545,7 @@ function buildAlternatives(
       )
     }
 
-    for (const otherFocus of otherFocuses(primaryFocus)) {
+    for (const otherFocus of otherFocuses(primaryFocus, plan.blocked)) {
       alternatives.push(
         buildProposal(
           context,
@@ -563,7 +563,7 @@ function buildAlternatives(
     if (primaryFocus !== 'core_movilidad') alternatives.push(mobility(context, facts, plan))
 
     // Siempre se puede pedir cardio (D-047).
-    if (primaryFocus !== 'acondicionamiento') {
+    if (primaryFocus !== 'acondicionamiento' && !plan.blocked.includes('acondicionamiento')) {
       alternatives.push(
         buildProposal(
           context,
@@ -595,7 +595,7 @@ function buildAlternatives(
       ),
     )
     // Sesiones cortas de las otras zonas, para quien quiere moverse con una zona en mente.
-    for (const otherFocus of otherFocuses(primaryFocus)) {
+    for (const otherFocus of otherFocuses(primaryFocus, plan.blocked)) {
       alternatives.push(
         buildProposal(
           context,
@@ -631,8 +631,9 @@ function mobility(context: AxisContext, facts: AxisFacts, plan: DayPlan): AxisPr
 /** Las zonas de fuerza que no son la de hoy. Movilidad va aparte. */
 const STRENGTH_FOCUSES: readonly SessionFocus[] = ['tren_superior', 'tren_inferior', 'cuerpo_completo']
 
-function otherFocuses(focus: SessionFocus): SessionFocus[] {
-  return STRENGTH_FOCUSES.filter((other) => other !== focus)
+/** Las otras zonas de fuerza, sin las que una zona a cuidar deja sin sesión (D-051; auditoría M2). */
+function otherFocuses(focus: SessionFocus, blocked: readonly SessionFocus[]): SessionFocus[] {
+  return STRENGTH_FOCUSES.filter((other) => other !== focus && !blocked.includes(other))
 }
 
 // ---------------------------------------------------------------------------
