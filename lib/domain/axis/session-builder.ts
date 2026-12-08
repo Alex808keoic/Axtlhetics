@@ -316,6 +316,11 @@ export type SessionBuildOptions = {
    */
   jumpSport?: boolean
   /**
+   * Mayor de `BALANCE_WARMUP_AGE` (D-106): el mismo equilibrio en el calentamiento
+   * que quien salta, porque es lo que previene caídas.
+   */
+  balanceWarmup?: boolean
+  /**
    * Ejercicios de objetivos medibles abiertos (D-035): si son de la zona y se
    * pueden hacer hoy, entran en la sesión en lugar del último elegido.
    */
@@ -504,6 +509,9 @@ function withUnilateral(selected: readonly Exercise[], pool: readonly Exercise[]
 
 /** El calentamiento de quien salta lleva equilibrio: prevención de tobillo y rodilla. */
 export const JUMP_SPORT_WARMUP = 'equilibrio-una-pierna'
+
+/** Desde esta edad el calentamiento lleva equilibrio aunque no haya deporte de salto (D-106; OMS 2020). */
+export const BALANCE_WARMUP_AGE = 65
 
 /** Las sesiones que cargan piernas: donde entra el salto. */
 export const JUMP_FOCUSES: readonly SessionFocus[] = ['tren_inferior', 'cuerpo_completo']
@@ -1281,6 +1289,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
     today,
     deload = false,
     jumpSport = false,
+    balanceWarmup = false,
     priorityExerciseIds = [],
     anchorExerciseIds = [],
     dislikedExerciseIds = [],
@@ -1325,7 +1334,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
   const warmsUp = warmsUpFor(focus)
   // Lo que sí se prescribe: el equilibrio de quien salta (D-033) y los correctivos del escaneo (D-041).
   const targetedIds = warmsUp
-    ? [...new Set([...(jumpSport ? [JUMP_SPORT_WARMUP] : []), ...warmupExtras.slice(0, MAX_WARMUP_EXTRAS), ...sportWarmup.slice(0, 1)])].filter((id) =>
+    ? [...new Set([...(jumpSport || balanceWarmup ? [JUMP_SPORT_WARMUP] : []), ...warmupExtras.slice(0, MAX_WARMUP_EXTRAS), ...sportWarmup.slice(0, 1)])].filter((id) =>
         cares({ id }),
       )
     : []

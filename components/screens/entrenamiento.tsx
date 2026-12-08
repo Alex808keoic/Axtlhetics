@@ -15,6 +15,7 @@ import { WeeklyVolume } from '@/components/weekly-volume'
 import { ProgressSection } from '@/components/progress/progress-section'
 import { EXERCISE_CATALOG } from '@/lib/domain/workouts/catalog'
 import { weeklyVolume } from '@/lib/domain/workouts/weekly-volume'
+import { laggingGroupLine } from '@/lib/domain/axis/week-view'
 import { describeQuota, weekIndexOf, weeklyQuota } from '@/lib/domain/workouts/weekly-plan'
 import { currentBlock, describeBlock } from '@/lib/domain/workouts/blocks'
 import { isTrainingRecommendation } from '@/lib/domain/axis/types'
@@ -55,6 +56,8 @@ export function EntrenamientoScreen({
   const lastSession = sessions.find((item) => item.status === 'completed') ?? null
   // Series de la semana por grupo frente al objetivo (D-034).
   const volumes = weeklyVolume(sessions, today, EXERCISE_CATALOG, profile?.experience ?? 'intermedio')
+  // El grupo que más falta y qué día se prevé (D-106).
+  const lagging = laggingGroupLine(volumes, weekView)
   // El reparto de la semana entre los objetivos (D-047), en una frase.
   const quota = profile ? weeklyQuota(profile.goals, plannedSessions, weekIndexOf(today)) : []
   const hard = session?.intensity === 'alta'
@@ -236,6 +239,7 @@ export function EntrenamientoScreen({
 
       <p className="mt-8 mb-3 text-subhead font-semibold">Series por músculo</p>
       <WeeklyVolume volumes={volumes} />
+      {lagging && <p className="mt-2 text-footnote text-muted-foreground">{lagging}</p>}
 
       {/* La revisión de la semana pasada (D-059). */}
       <WeeklyReviewSection review={weeklyReview} />

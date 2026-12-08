@@ -48,7 +48,8 @@ import {
   intensityFor,
   muscleGroupsToAvoid,
 } from './rules'
-import { buildSession, DEFAULT_EXPERIENCE, DEFAULT_GOALS } from './session-builder'
+import { BALANCE_WARMUP_AGE, buildSession, DEFAULT_EXPERIENCE, DEFAULT_GOALS } from './session-builder'
+import { levelsFromAssessments } from '../workouts/levels'
 import type {
   AxisContext,
   AxisDecision,
@@ -390,6 +391,8 @@ function planSession(
     today: context.dayKey,
     deload: isDeloadWeek(context.recentSessions, context.dayKey),
     jumpSport: practicesJumpSport(context.activities),
+    // Desde los 65, equilibrio en el calentamiento (D-106).
+    balanceWarmup: (context.profile?.age ?? 0) >= BALANCE_WARMUP_AGE,
     // Los objetivos medibles abiertos tienen preferencia en su zona (D-035).
     priorityExerciseIds: (context.profile?.targets ?? [])
       .map((target) => targetProgress(target, context.recentSessions, context.dayKey, context.assessments ?? []))
@@ -412,7 +415,8 @@ function planSession(
     // Brazos y hombros también en fuerza, si lo pidió (D-092).
     strengthAccessories: context.profile?.strengthAccessories ?? false,
     // El nivel que el usuario eligió en cada familia (D-065).
-    exerciseLevels: context.profile?.exerciseLevels ?? {},
+    // El test fija desde qué variante se parte; lo elegido a mano manda (D-106, D-065).
+    exerciseLevels: { ...levelsFromAssessments(context.assessments ?? [], catalog), ...(context.profile?.exerciseLevels ?? {}) },
     // Lo que no gusta: lo dicho y lo que se salta a menudo (D-037).
     dislikedExerciseIds: [
       ...(context.profile?.dislikedExercises ?? []),

@@ -11,8 +11,9 @@
 import { activityOccursOn, isAvailableOn } from '../profile/types'
 import { bandFor } from '../recovery/weights'
 import type { RecoveryScore } from '../recovery/types'
-import { addDays, startOfWeek, weekdayOfKey, type DayKey } from '../shared/dates'
-import type { PlannedSession, WorkoutSession } from '../workouts/types'
+import { addDays, startOfWeek, WEEKDAY_LABELS, weekdayOfKey, type DayKey } from '../shared/dates'
+import { MUSCLE_GROUP_LABELS, type MuscleGroup, type PlannedSession, type WorkoutSession } from '../workouts/types'
+import { fulfilmentOf, laggingGroup, type GroupVolume } from '../workouts/weekly-volume'
 import { decide } from './engine'
 import type { AxisContext, AxisProposal } from './types'
 import { isTrainingRecommendation } from './types'
@@ -32,6 +33,8 @@ export type WeekDayView = {
   hard: boolean
   /** Deportes y partidos de ese día. */
   activities: string[]
+  /** Los grupos que trabaja lo hecho, lo de hoy o lo previsto (D-106). Vacío en un día de descanso. */
+  muscleGroups: MuscleGroup[]
 }
 
 function assumedScore(): RecoveryScore {
@@ -113,12 +116,13 @@ function projectDays(context: AxisContext, selected: AxisProposal | null, count:
     const base = { dayKey, isToday, activities: activitiesOn(dayKey) }
 
     if (done.length > 0) {
-      days.push({ ...base, status: 'done', title: done.map((session) => session.title).join(' + '), hard: false })
+      const groups = [...new Set(done.flatMap((session) => session.muscleGroups))]
+      days.push({ ...base, status: 'done', title: done.map((session) => session.title).join(' + '), hard: false, muscleGroups: groups })
       continue
     }
 
     if (dayKey < today) {
-      days.push({ ...base, status: 'rest', title: null, hard: false })
+      days.push({ ...base, status: 'rest', title: null, hard: false, muscleGroups: [] })
       continue
     }
 
@@ -129,6 +133,7 @@ function projectDays(context: AxisContext, selected: AxisProposal | null, count:
         status: session ? 'today' : 'rest',
         title: session?.title ?? null,
         hard: session?.intensity === 'alta',
+        muscleGroups: session?.muscleGroups ?? [],
       })
       if (session) simulated = [asDone(session, dayKey), ...simulated]
       continue
@@ -137,7 +142,7 @@ function projectDays(context: AxisContext, selected: AxisProposal | null, count:
     const available =
       (context.profile ? isAvailableOn(context.profile, weekdayOfKey(dayKey)) : true) || options.movedTo === dayKey
     if (!available) {
-      days.push({ ...base, status: 'rest', title: null, hard: false })
+      days.push({ ...base, status: 'rest', title: null, hard: false, muscleGroups: [] })
       continue
     }
 
@@ -154,7 +159,7 @@ function projectDays(context: AxisContext, selected: AxisProposal | null, count:
       withoutEquipmentToday: false,
     })
     const session = isTrainingRecommendation(decision.primary.type) ? decision.primary.session : null
-    days.push({ ...base, status: session ? 'planned' : 'rest', title: session?.title ?? null, hard: false })
+    days.push({ ...base, status: session ? 'planned' : 'rest', title: session?.title ?? null, hard: false, muscleGroups: session?.muscleGroups ?? [] })
     if (session) simulated = [asDone(session, dayKey), ...simulated]
   }
   return days
@@ -170,4 +175,32 @@ function projectDays(context: AxisContext, selected: AxisProposal | null, count:
 export function trainingWeekdays(nextWeek: readonly WeekDayView[], available: readonly number[]): number[] {
   const planned = nextWeek.filter((day) => day.status === 'planned').map((day) => weekdayOfKey(day.dayKey))
   return planned.length > 0 ? [...new Set(planned)].sort((a, b) => a - b) : [...available]
+}
+
+/**
+ * El primer día de hoy en adelante en que la semana prevista trabaja un grupo
+ * (D-106): para decir «piernas, el viernes» junto al volumen de la semana.
+ * `null` si esta semana no hay ninguno.
+ */
+export function nextDayForGroup(days: readonly WeekDayView[], group: MuscleGroup): WeekDayView | null {
+  return days.find((day) => (day.status === 'today' || day.status === 'planned') && day.muscleGroups.includes(group)) ?? null
+}
+
+/** Por debajo de esta parte del objetivo, el grupo que más falta se nombra (D-106). */
+export const LAGGING_LINE_SHARE = 0.5
+
+/**
+ * Una línea bajo «Series por músculo» (D-106): el grupo que más falta, si va por
+ * debajo de la mitad, y qué día de la semana prevista lo trabaja. Así se
+ * entiende que un día sin piernas no es olvido. `null` si nada va tan atrás.
+ */
+export function laggingGroupLine(volumes: readonly GroupVolume[], days: readonly WeekDayView[]): string | null {
+  const lag = laggingGroup(volumes)
+  if (!lag || fulfilmentOf(lag) >= LAGGING_LINE_SHARE) return null
+  const count = `${lag.sets.toLocaleString('es-ES', { maximumFractionDigits: 1 })} de ${lag.target}`
+  const what = `Lo que más falta esta semana: ${MUSCLE_GROUP_LABELS[lag.group].toLowerCase()}, ${count} series.`
+  const day = nextDayForGroup(days, lag.group)
+  if (!day) return `${what} No queda un día previsto para ello esta semana.`
+  if (day.isToday) return `${what} Toca hoy.`
+  return `${what} Previsto el ${WEEKDAY_LABELS[weekdayOfKey(day.dayKey)].toLowerCase()}.`
 }

@@ -14,7 +14,9 @@
  *    ella, sesiones, series y la zona más atrasada.
  * 3. El primer día de una semana de descarga (D-031): avisarla.
  * 4. Un objetivo medible (D-035) que va por detrás.
- * 5. La recuperación de hoy sin registrar.
+ * 5. Los martes, si tus pesas más pesadas ya se quedan cortas en varios
+ *    ejercicios (D-106): decirlo una vez por semana.
+ * 6. La recuperación de hoy sin registrar.
  */
 
 import type { Assessment } from '../assessment/types'
@@ -23,11 +25,12 @@ import { needsMedicalClearance } from '../profile/screening'
 import { monthlyCheckDue, monthlyCheckText } from '../body/goal-measures'
 import type { BodyMeasurement } from '../body/measurements'
 import { reviewHeadline, type WeeklyReview } from './weekly-review'
-import { addDays, startOfWeek, type DayKey } from '../shared/dates'
+import { addDays, startOfWeek, weekdayOfKey, type DayKey } from '../shared/dates'
 import { findExercise } from '../workouts/catalog'
+import { equipmentOf, loadsFor } from '../workouts/equipment'
 import { isDeloadWeek } from '../workouts/deload'
 import { targetProgress } from '../workouts/targets'
-import { MUSCLE_GROUP_LABELS, type Exercise, type WorkoutSession } from '../workouts/types'
+import { isMainExercise, MUSCLE_GROUP_LABELS, type Exercise, type WorkoutSession } from '../workouts/types'
 import { laggingGroup, weeklyVolume } from '../workouts/weekly-volume'
 import { weeklySetTotals } from '../workouts/progress'
 
@@ -38,6 +41,7 @@ export type ProactiveKind =
   | 'deload'
   | 'monthly_check'
   | 'goal_behind'
+  | 'light_weights'
   | 'register_recovery'
 
 export type ProactiveNote = { kind: ProactiveKind; text: string }
@@ -140,6 +144,17 @@ export function proactiveNote(input: ProactiveInput): ProactiveNote | null {
     }
   }
 
+  // Una vez por semana, el martes (D-106).
+  if (weekdayOfKey(dayKey) === LIGHT_WEIGHTS_WEEKDAY) {
+    const outgrown = outgrownLoads(sessions, profile, catalog, dayKey)
+    if (outgrown.length >= LIGHT_WEIGHTS_MIN_EXERCISES) {
+      return {
+        kind: 'light_weights',
+        text: `Con tus pesas más pesadas ya pasas de ${LIGHT_WEIGHTS_REPS} repeticiones en ${listOf(outgrown)}. Te iré pasando a variantes más difíciles; si consigues pesas más pesadas, añádelas en «Tu material».`,
+      }
+    }
+  }
+
   if (!input.recoveryRegistered) {
     return {
       kind: 'register_recovery',
@@ -158,4 +173,52 @@ function withArticle(zone: string): string {
 
 function formatNumber(value: number): string {
   return value.toLocaleString('es-ES', { maximumFractionDigits: 1 })
+}
+
+/** El día de la semana del aviso de pesas cortas: martes (lunes = 0). */
+export const LIGHT_WEIGHTS_WEEKDAY = 1
+/** Pasar de estas repeticiones con la pesa más pesada es que se queda corta (D-106). */
+export const LIGHT_WEIGHTS_REPS = 15
+/** En cuántos ejercicios tiene que pasar para decirlo. */
+export const LIGHT_WEIGHTS_MIN_EXERCISES = 3
+/** Hasta cuántos días atrás se mira. */
+const LIGHT_WEIGHTS_WINDOW_DAYS = 21
+
+/**
+ * Los ejercicios con carga cuya última vez (en las tres últimas semanas) se hizo
+ * con la pesa más pesada que tiene el usuario para ellos y pasando de 15
+ * repeticiones en todas las series hechas.
+ */
+export function outgrownLoads(
+  sessions: readonly WorkoutSession[],
+  profile: UserProfile | null,
+  catalog: readonly Exercise[],
+  dayKey: DayKey,
+): string[] {
+  const gear = equipmentOf(profile)
+  const since = addDays(dayKey, -LIGHT_WEIGHTS_WINDOW_DAYS)
+  const recent = sessions
+    .filter((session) => session.status === 'completed' && session.dayKey >= since && session.dayKey <= dayKey)
+    .sort((a, b) => b.dayKey.localeCompare(a.dayKey))
+  const seen = new Set<string>()
+  const outgrown: string[] = []
+  for (const session of recent) {
+    for (const performed of session.exercises) {
+      if (!isMainExercise(performed) || seen.has(performed.exerciseId)) continue
+      const exercise = catalog.find((item) => item.id === performed.exerciseId)
+      const loads = exercise ? loadsFor(exercise, gear) : []
+      const done = performed.sets.filter((set) => set.completed)
+      if (!exercise || exercise.work.isTimed || loads.length === 0 || done.length === 0) continue
+      seen.add(performed.exerciseId)
+      const heaviest = Math.max(...loads)
+      if (done.every((set) => set.weightKg === heaviest && set.reps > LIGHT_WEIGHTS_REPS)) outgrown.push(exercise.name.toLowerCase())
+    }
+  }
+  return outgrown
+}
+
+/** «remo, curl y press». */
+function listOf(names: readonly string[]): string {
+  const shown = names.slice(0, 3)
+  return shown.length === 1 ? shown[0] : `${shown.slice(0, -1).join(', ')} y ${shown[shown.length - 1]}`
 }

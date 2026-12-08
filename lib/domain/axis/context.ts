@@ -13,6 +13,7 @@ import type { RecoveryInputs, RecoveryScore } from '../recovery/types'
 import { todayKey, type DayKey } from '../shared/dates'
 import { EXERCISE_CATALOG } from '../workouts/catalog'
 import { equipmentOf, NO_EQUIPMENT, type UserEquipment } from '../workouts/equipment'
+import { plausibleSessions } from '../workouts/plausibility'
 import type { Exercise, WorkoutSession } from '../workouts/types'
 import type { AxisContext } from './types'
 
@@ -59,6 +60,7 @@ export function buildAxisContext(input: AxisContextInput): AxisContext {
       : input.recoveryInputs
         ? computeRecoveryScore(input.recoveryInputs, { age: input.profile?.age })
         : null
+  const catalog = input.catalog ?? EXERCISE_CATALOG
 
   return {
     dayKey,
@@ -66,7 +68,8 @@ export function buildAxisContext(input: AxisContextInput): AxisContext {
     profile: input.profile,
     recoveryInputs: input.recoveryInputs,
     recoveryScore,
-    recentSessions: input.recentSessions,
+    // Las series imposibles no cuentan para decidir (D-106); lo guardado no cambia.
+    recentSessions: plausibleSessions(input.recentSessions, catalog),
     activities: input.activities,
     cancelledToday: input.cancelledToday ?? [],
     cancelledYesterday: input.cancelledYesterday ?? [],
@@ -78,7 +81,7 @@ export function buildAxisContext(input: AxisContextInput): AxisContext {
     assessments: input.assessments ?? [],
     scans: input.scans ?? [],
     weightKg: input.weightKg ?? input.profile?.weightKg ?? null,
-    catalog: input.catalog ?? EXERCISE_CATALOG,
+    catalog,
   }
 }
 

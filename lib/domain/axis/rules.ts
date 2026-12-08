@@ -454,6 +454,8 @@ const unknownRecovery: Rule = {
       facts.trainingLoadBand === 'alta' ||
       facts.tomorrowActivity?.intensity === 'alta'
     if (cautious) {
+      // Si lo que la hace ligera es el deporte de mañana, se dice cuál (D-106): sin eso no se entiende por qué.
+      const tomorrow = facts.tomorrowActivity?.intensity === 'alta' ? facts.tomorrowActivity : null
       return {
         type: 'LIGHT_TRAINING',
         rule: 'unknown_recovery',
@@ -463,7 +465,9 @@ const unknownRecovery: Rule = {
             label: 'Sin datos de recuperación',
             detail: facts.recentLowRecovery
               ? 'No sé cómo llegas hoy y los últimos días no llegabas bien.'
-              : 'Todavía no sé cómo llegas hoy.',
+              : tomorrow
+                ? `Todavía no sé cómo llegas hoy y mañana tienes ${tomorrow.name.toLowerCase()}, así que hoy conviene no vaciarse${loadsNote(tomorrow, ' ni cargar ')}.`
+                : 'Todavía no sé cómo llegas hoy.',
             direction: 'neutral',
           },
         ],

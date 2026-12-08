@@ -2975,6 +2975,22 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
+## D-106 — Auditoría del entrenador, tanda 1: series imposibles, el porqué y la semana
+
+**Fecha:** 2026-12-08 · **Estado:** aprobada e implementada · Pedido por Alex tras la auditoría QA y del entrenador (`auditoria/INFORME.md`, «Propuestas de implementación», grupo 1: lo que no cambia ninguna decisión aprobada).
+
+- **Series imposibles** (`lib/domain/workouts/plausibility.ts`). Una sesión que duró menos que su trabajo mínimo (1,5 s por repetición, el doble en unilaterales, y los segundos de los ejercicios por tiempo; sin contar descansos) no cuenta ninguna serie de entrenamiento; una serie por tiempo de menos de 5 s tampoco. **Lo guardado no cambia**: el historial enseña lo apuntado. Solo deja de contar al decidir (`buildAxisContext`: progresión, semana, bloques) y en el volumen semanal (`weeklySets`). Sin duración guardada no se juzga. Caso real: 2 × 10 flexiones en 14 s.
+- **El porqué del día nombra el deporte.** Sin recuperación registrada y con un deporte fuerte mañana, el factor `recovery_unknown` dice «…y mañana tienes baloncesto, así que hoy conviene no vaciarse ni cargar piernas, glúteos y core» en vez de solo «Todavía no sé cómo llegas hoy».
+- **«¿Por qué tren superior otra vez?»** Si el foco preguntado es el de hoy y ayer fue el mismo, AXIS lo reconoce («Sí, repites tren superior, pero en versión ligera…»), dice por qué no piernas si hay un deporte fuerte mañana y añade la razón del día. Antes respondía «Justo eso es lo que te propongo hoy».
+- **La semana dice qué falta y cuándo.** Bajo «Series por músculo», si el grupo más atrasado no llega a la mitad de su objetivo (`LAGGING_LINE_SHARE`): «Lo que más falta esta semana: piernas, 0 de 8 series. Previsto el viernes.» (o «Toca hoy», o «No queda un día previsto para ello esta semana»). `WeekDayView` lleva `muscleGroups`; `nextDayForGroup` y `laggingGroupLine` en `week-view.ts`.
+- **Equilibrio desde los 65** (`BALANCE_WARMUP_AGE`): el calentamiento de fuerza lleva el mismo equilibrio a una pierna que el de quien practica un deporte de salto (D-033). OMS 2020: equilibrio para prevenir caídas.
+- **El test fija la variante de flexiones** (`levelsFromAssessments`): con 8 o más flexiones en el último test completado, esa variante es el nivel de partida de la familia, como si se hubiera elegido en «Nivel» (D-065); lo elegido a mano manda. Quien hace 12 flexiones estándar ya no empieza por negativas o inclinadas.
+- **Pesas que se quedan cortas** (nota de AXIS `light_weights`, D-038): los martes, si en 3 ejercicios con carga la última vez (3 últimas semanas) se hizo con la pesa más pesada que tiene y pasando de 15 repeticiones, AXIS lo dice una vez: pasará a variantes más difíciles y, si consigue pesas más pesadas, que las añada en «Tu material». Va después de los objetivos atrasados y antes de «apunta tu recuperación».
+- **Descanso tras el fallo:** ya existía (D-086, +30 s al contestar «0»); no se cambia.
+- **El test del entrenador** (`lib/domain/axis/coach-simulation.test.ts`): cuatro semanas del motor real para cuatro perfiles (menor con baloncesto, adulto principiante, mayor de 70, rodilla a cuidar) y reglas que nunca deben romperse (material, pesos, zonas, tope semanal, días disponibles, menores sin pocas repeticiones con carga, equilibrio desde 65, entreno cada semana). Las reglas que esperan la tanda 2 están como `todo`.
+
+---
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

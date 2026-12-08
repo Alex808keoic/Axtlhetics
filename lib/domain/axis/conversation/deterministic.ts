@@ -338,7 +338,7 @@ function answerWhyNot(briefing: AxisBriefing, focus: SessionFocus | null): AxisA
   const asked = describeFocus(focus)
 
   if (proposal.session && proposal.session.focus === focus) {
-    return say('why_not', [`Justo eso es lo que te propongo hoy: ${proposal.session.title}.`, proposal.reason])
+    return answerSameFocusAgain(briefing, focus, proposal.session.title, proposal.reason)
   }
 
   const parts: string[] = []
@@ -363,6 +363,27 @@ function answerWhyNot(briefing: AxisBriefing, focus: SessionFocus | null): AxisA
 
   // La razón completa solo se añade si no repite lo que ya se ha dicho.
   parts.push(withoutOverlap(proposal.reason, parts))
+  return say('why_not', parts)
+}
+
+/**
+ * «¿Por qué tren superior otra vez?» (D-106). Si el foco que pregunta es el de
+ * hoy, se reconoce que se repite cuando ayer fue el mismo, se dice qué evita el
+ * otro foco (un deporte exigente mañana) y luego la razón del día.
+ */
+function answerSameFocusAgain(briefing: AxisBriefing, focus: SessionFocus, title: string, reason: string): AxisAnswer {
+  const last = briefing.lastSession
+  const repeated = last !== null && last.focus === focus && last.dayKey === addDays(briefing.dayKey, -1)
+  const parts: string[] = [
+    repeated
+      ? `Sí, repites ${describeFocus(focus)}, pero ${/ligera/i.test(title) ? 'en versión ligera' : 'con otro trabajo'}: ${title}.`
+      : `Justo eso es lo que te propongo hoy: ${title}.`,
+  ]
+  const demanding = briefing.activitiesTomorrow.find((activity) => activity.intensity === 'alta')
+  if (demanding && focus !== 'tren_inferior') {
+    parts.push(`Las piernas las guardo porque mañana tienes ${demanding.name.toLowerCase()} y quiero que llegues fresco.`)
+  }
+  parts.push(withoutOverlap(reason, parts))
   return say('why_not', parts)
 }
 

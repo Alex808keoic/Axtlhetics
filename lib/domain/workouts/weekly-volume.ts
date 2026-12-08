@@ -8,13 +8,14 @@
  * Una serie cuenta entera para los músculos principales del ejercicio y media
  * para los secundarios. Solo las series hechas de sesiones completadas o
  * interrumpidas, y solo el entrenamiento: ni el calentamiento ni la vuelta a la
- * calma (D-032) ni la movilidad, que no cargan.
+ * calma (D-032) ni la movilidad, que no cargan. Tampoco las series imposibles (D-106).
  */
 
 import type { ExperienceLevel } from '../profile/types'
 import { daysBetween, startOfWeek, type DayKey } from '../shared/dates'
 import type { Exercise, MuscleGroup, WorkoutSession } from './types'
 import { isMainExercise } from './types'
+import { plausibleSession } from './plausibility'
 
 /** Series por grupo y semana que se buscan, según la experiencia. */
 export const WEEKLY_SET_TARGET: Record<ExperienceLevel, number> = {
@@ -43,8 +44,10 @@ export function weeklySets(
   const totals = Object.fromEntries(TRACKED_GROUPS.map((group) => [group, 0])) as Record<MuscleGroup, number>
   const byId = new Map(catalog.map((exercise) => [exercise.id, exercise]))
 
-  for (const session of sessions) {
-    if (session.dayKey < monday || daysBetween(session.dayKey, today) < 0) continue
+  for (const stored of sessions) {
+    if (stored.dayKey < monday || daysBetween(stored.dayKey, today) < 0) continue
+    // Las series imposibles no suman a la semana (D-106).
+    const session = plausibleSession(stored, catalog)
     for (const performed of session.exercises) {
       if (!isMainExercise(performed)) continue
       const exercise = byId.get(performed.exerciseId)

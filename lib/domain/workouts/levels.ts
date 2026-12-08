@@ -9,6 +9,7 @@
  * sesiones; desde ahí AXIS sigue subiendo cuando se domina.
  */
 
+import type { Assessment } from '../assessment/types'
 import type { CareZone } from '../profile/types'
 import { EXERCISE_CATALOG, findExercise, isAvailable } from './catalog'
 import { loadsCareZone } from './joints'
@@ -61,4 +62,26 @@ export function chosenLevel(
   const chosen = findExercise(id, filter.catalog ?? EXERCISE_CATALOG)
   if (!chosen || chosen.family !== exercise.family || chosen.category !== exercise.category) return null
   return doable(chosen, filter) ? chosen : null
+}
+
+/** Con al menos estas flexiones en el test, esa variante es tu punto de partida (D-106). */
+export const TEST_LEVEL_MIN_REPS = 8
+
+/**
+ * El nivel que dice el último test completado (D-106): quien hace 12 flexiones
+ * estándar no empieza por las negativas. Solo flexiones, porque es la única
+ * prueba con variante. Lo que el usuario eligió a mano (D-065) manda sobre esto:
+ * se mezcla debajo de `UserProfile.exerciseLevels`.
+ */
+export function levelsFromAssessments(
+  assessments: readonly Assessment[],
+  catalog: readonly Exercise[] = EXERCISE_CATALOG,
+): ExerciseLevels {
+  const latest = [...assessments]
+    .filter((assessment) => assessment.status === 'completed')
+    .sort((a, b) => b.dayKey.localeCompare(a.dayKey))[0]
+  const push = latest?.results.find((result) => result.testKey === 'push')
+  if (!push || push.values.kind !== 'single' || push.values.value < TEST_LEVEL_MIN_REPS) return {}
+  const exercise = findExercise(push.exerciseId, catalog)
+  return exercise?.family ? { [exercise.family]: exercise.id } : {}
 }
