@@ -3016,6 +3016,15 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
+## D-109 — Un día ligero no frena la progresión
+
+**Fecha:** 2026-12-08 · **Estado:** aprobada e implementada · Aprobada por Alex tras verlo en la simulación de la auditoría. Enmienda D-019/D-046/D-056 (de dónde parte la progresión) y D-089/D-108 (dominar y escalera).
+
+- **El problema:** un día ligero hace menos a propósito (menos series, más reserva y a veces menos repeticiones). Como era la última vez del ejercicio, el siguiente día normal partía de ahí: en la simulación, unas flexiones negativas se quedaron en 3 × 6 tres semanas, alternando con 2 × 4 los días ligeros.
+- **Ahora:** en un día normal, la referencia para progresar es la última vez que el ejercicio se hizo en una sesión que no fue ligera ni de descarga (`progressionHistory`; la descarga, por `proposal.deload`). Si solo se ha hecho en días ligeros, cuentan esos. Vale para las repeticiones y el peso (`suggestWorkFor`), para dominar y subir de variante (`adaptDifficulty`, el nivel elegido) y para la escalera contra el estancamiento (`stallStage`). Un día ligero o de descarga sigue partiendo de lo último que se hizo, sea lo que sea (D-099). Nada de lo guardado cambia.
+
+---
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

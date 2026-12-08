@@ -774,6 +774,14 @@ export function repCapFor(exercise: Exercise, goal: TrainingGoal = DEFAULT_GOAL)
   return ceiling === undefined ? cap : Math.max(base, Math.min(cap, ceiling))
 }
 
+/**
+ * Las sesiones que sirven de referencia para progresar en un día normal (D-109):
+ * sin las ligeras ni las de descarga, que hacen menos a propósito.
+ */
+export function progressionHistory(history: readonly WorkoutSession[]): WorkoutSession[] {
+  return history.filter((session) => session.intensity !== 'ligera' && session.proposal?.deload !== true)
+}
+
 /** Series a las que llega la escalera contra el estancamiento (D-108). */
 export const STALL_MAX_SETS = 4
 /** Bajar despacio con una pausa abajo: el tercer peldaño de la escalera (D-108). */
@@ -897,7 +905,10 @@ export function suggestWorkFor(
     (sex === 'mujer' && upperBody ? FEMALE_UPPER_START_FACTOR : 1) * (LOW_REP_GOALS.includes(goal) ? LOW_REP_START_FACTOR : 1) * bodyStartFactor
   const baseWeight = startingLoad(exercise, loads, experience, startFactor)
 
-  const last = lastPerformanceOf(exercise.id, history)
+  // Un día ligero o de descarga no es la referencia de uno normal (D-109): si no, sus
+  // repeticiones de menos frenaban la progresión. Sin otra vez anterior, sí cuenta.
+  const easyDay = intensity === 'ligera' || deload
+  const last = (easyDay ? null : lastPerformanceOf(exercise.id, progressionHistory(history))) ?? lastPerformanceOf(exercise.id, history)
   if (!last) {
     return { sets, reps: baseReps, weightKg: baseWeight }
   }
@@ -1452,6 +1463,8 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
       ? jumpExerciseFor(phaseCatalog, equipment, target, usage, dislikedExerciseIds, careZones)
       : null
   /** La sesión con `count` ejercicios de entrenamiento (sin contar el salto). */
+  // Lo que cuenta para dominar y subir: en un día normal, sin los ligeros ni las descargas (D-109).
+  const progress = intensity === 'ligera' || deload ? history : progressionHistory(history)
   // En descarga no se pasa a una variante más difícil: sin historial no hay «dominado».
   const adapt = (exercise: Exercise) => {
     // El nivel que eligió el usuario manda sobre la dificultad objetivo (D-065): se parte de él
@@ -1459,7 +1472,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
     const chosen = chosenLevel(exercise, exerciseLevels, { catalog, equipment, careZones })
     if (chosen) {
       let level = chosen
-      while (!deload && hasMastered(level, history, gear, goal, youth)) {
+      while (!deload && hasMastered(level, progress, gear, goal, youth)) {
         const harder = variantOf(level, 'harder', catalog, equipment)
         if (harder === level || !cares(harder) || heavy(harder)) break
         level = harder
@@ -1467,7 +1480,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
       return level
     }
     const variant = adaptDifficulty(exercise, target, {
-      history,
+      history: progress,
       catalog,
       gear,
       goal,
@@ -1484,7 +1497,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
   const exhausted = (exercise: Exercise): boolean => {
     if (deload) return false
     const variant = adapt(exercise)
-    return atTop(variant) && stallStage(variant, history, gear, goal, youth) > STALL_STEPS
+    return atTop(variant) && stallStage(variant, progress, gear, goal, youth) > STALL_STEPS
   }
   // Los principales del bloque que se pueden hacer hoy, en su variante del día (D-057).
   const anchors = anchorExerciseIds
@@ -1522,7 +1535,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
       const workGoal = workGoalFor(exercise, goal, gear, youth)
       const slow = workGoal !== goal && !isIsolation(exercise)
       // La escalera contra el estancamiento (D-108): solo en días normales y sin variante más difícil.
-      const stage = !deload && intensity !== 'ligera' && atTop(exercise) ? stallStage(exercise, history, gear, goal, youth) : 0
+      const stage = !deload && intensity !== 'ligera' && atTop(exercise) ? stallStage(exercise, progress, gear, goal, youth) : 0
       const stallTempo = exercise.work.isTimed ? null : stage >= 3 ? PAUSE_TEMPO : stage === 2 ? SLOW_TEMPO : null
       return {
         exerciseId: exercise.id,
