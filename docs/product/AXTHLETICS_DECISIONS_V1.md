@@ -3003,6 +3003,19 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
+## D-108 — Auditoría del entrenador, tanda 3: piernas con deporte, tope por grupo, techo de repeticiones, estancamiento e isquios
+
+**Fecha:** 2026-12-08 · **Estado:** aprobada e implementada · Pedida por Alex («sigue con el grupo 3»; auditoría, puntos 3, 5, 10, 11 y 13). Amplía D-034, D-046/D-073, D-087/D-089 y D-037/D-053. Los puntos 1, 2, 4 y 9 de la tanda 2 (reglas de menores) **no se aprobaron** y no se aplican.
+
+- **Piernas con deporte de pierna** (`facts.legDayDue`, `chooseFocus`). Caso real: con baloncesto miércoles y domingo y 3 sesiones, las piernas no tocaban nunca (lunes tras el partido, martes antes, jueves tras el partido, viernes sin sesiones libres, sábado antes). Ahora, con un deporte fuerte de pierna en el calendario y las piernas por debajo de la mitad de su objetivo semanal **contando solo el entrenamiento** (`gymFulfilment`: el deporte cansa pero no hace las series de fuerza), hoy es día de piernas si: hoy no hay deporte de pierna, mañana no hay uno fuerte (nunca el día antes, D-050), ayer no se entrenaron piernas y, si ayer hubo partido, no queda en la semana un día limpio (disponible, sin deporte ni partido antes o después) o esta es la última sesión de la semana. Se explica con el factor `leg_day`. Con ≤ 2 días disponibles sigue el cuerpo completo (D-089). La parte de «piernas ligeras el día antes del partido» de la propuesta no se aplica.
+- **Tope semanal por grupo** (`WEEKLY_GROUP_CAP` = 1,5 × el objetivo de D-034, solo entrenamiento): al elegir zona, cada grupo pasado de tope suma `OVER_CAP_WEIGHT` = 20 a su penalización; la zona se evita mientras haya otra sin grupos pasados.
+- **Techo de repeticiones** (`MAX_REPS_BY_GOAL`): el techo de doble progresión (1,6 × las de partida, D-046/D-073) no pasa de 15 en fuerza y rendimiento ni de 20 en hipertrofia, nunca por debajo de las de partida. Los ejercicios por tiempo no cambian. Llegar al techo lleva, como siempre, a más peso o a la variante más difícil.
+- **Escalera contra el estancamiento** (`stallStage`, enmienda de D-089). Un ejercicio sin variante más difícil hecho entero en su techo, y con la pesa más pesada si lleva carga, sube un peldaño por sesión seguida así: 1 → una serie más (`STALL_MAX_SETS` = 4); 2 → además cadencia lenta 3-1-1; 3 → además pausa abajo (`PAUSE_TEMPO` 3-2-1). A partir de la cuarta deja su hueco a otro de su patrón (antes, a la primera). No en días ligeros ni en descarga; en los de tiempo solo la serie más.
+- **Isquios protegidos** (`HAMSTRING_EXERCISES`, `protectHamstrings`). Con un deporte de salto o cambio de dirección (D-033) y ningún ejercicio de isquios de verdad hecho esta semana, la sesión que los admite lleva uno (puente con talones en silla, peso muerto a una pierna, rumano, kettlebell o nórdico, el primero que se pueda hacer), mejor uno que guste pero aunque no guste ninguno (como un objetivo, D-035). Se explica con el factor `hamstrings`. El nórdico asistido nuevo de la propuesta no se ha añadido al catálogo.
+- **Test del entrenador**: las reglas `todo` se sustituyen por reales (piernas e isquios cada semana con deporte, nunca piernas el día antes del partido, ≤ 20 repeticiones en hipertrofia/fuerza, no elegir una zona pasada de tope si había otra). Las de menores se retiran.
+
+---
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

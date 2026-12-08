@@ -324,6 +324,11 @@ export type SessionBuildOptions = {
    */
   balanceWarmup?: boolean
   /**
+   * Con un deporte de salto o carrera y sin isquios esta semana (D-108): la
+   * sesión de pierna lleva uno, aunque no guste, para proteger el tirón.
+   */
+  protectHamstrings?: boolean
+  /**
    * Ejercicios de objetivos medibles abiertos (D-035): si son de la zona y se
    * pueden hacer hoy, entran en la sesión en lugar del último elegido.
    */
@@ -437,6 +442,26 @@ function warmsUpFor(focus: SessionFocus): boolean {
  * no sea prioritario; si comparte familia con otro elegido, sustituye a ese,
  * para no juntar dos variantes del mismo patrón (D-020.1).
  */
+/**
+ * Los de isquios de verdad (D-108), del más suave al más exigente. El puente de
+ * glúteos y el hip thrust también los tocan, pero no protegen el tirón.
+ */
+export const HAMSTRING_EXERCISES: readonly string[] = [
+  'puente-talones-silla',
+  'peso-muerto-unilateral',
+  'peso-muerto-rumano-mancuernas',
+  'peso-muerto-kettlebell',
+  'curl-nordico',
+]
+
+/** El primero de isquios que se puede hacer hoy; mejor uno que guste. */
+function hamstringFor(pool: readonly Exercise[], disliked: readonly string[]): Exercise | null {
+  const doable = HAMSTRING_EXERCISES.map((id) => pool.find((exercise) => exercise.id === id)).filter(
+    (exercise): exercise is Exercise => exercise !== undefined,
+  )
+  return doable.find((exercise) => !disliked.includes(exercise.id)) ?? doable[0] ?? null
+}
+
 function withPriority(
   selected: readonly Exercise[],
   pool: readonly Exercise[],
@@ -731,8 +756,60 @@ export { lastPerformanceOf, type LastPerformance }
  * Repeticiones a partir de las cuales el ejercicio se considera dominado: 1,6 ×
  * las de partida de esa sesión (D-047). En fuerza se llega antes.
  */
+/**
+ * Techo absoluto de repeticiones por objetivo (D-108): pasadas 15 en fuerza o
+ * potencia, o 20 en hipertrofia, más repeticiones ya no entrenan lo que se busca;
+ * toca una variante más difícil, más peso o la escalera de `stallStage`.
+ */
+export const MAX_REPS_BY_GOAL: Partial<Record<TrainingGoal, number>> = {
+  fuerza: 15,
+  rendimiento_deportivo: 15,
+  hipertrofia: 20,
+}
+
 export function repCapFor(exercise: Exercise, goal: TrainingGoal = DEFAULT_GOAL): number {
-  return Math.round(baseRepsFor(exercise, goal) * REP_PROGRESSION_CAP_FACTOR)
+  const base = baseRepsFor(exercise, goal)
+  const cap = Math.round(base * REP_PROGRESSION_CAP_FACTOR)
+  const ceiling = exercise.work.isTimed ? undefined : MAX_REPS_BY_GOAL[goal]
+  return ceiling === undefined ? cap : Math.max(base, Math.min(cap, ceiling))
+}
+
+/** Series a las que llega la escalera contra el estancamiento (D-108). */
+export const STALL_MAX_SETS = 4
+/** Bajar despacio con una pausa abajo: el tercer peldaño de la escalera (D-108). */
+export const PAUSE_TEMPO = '3-2-1'
+/** Peldaños: +1 serie, cadencia lenta, pausa abajo; después, otro ejercicio del patrón. */
+export const STALL_STEPS = 3
+
+/**
+ * Cuántas sesiones seguidas, de la última hacia atrás, se hizo el ejercicio
+ * entero en su techo y sin un peso mayor que coger (D-108). Es el peldaño de la
+ * escalera: 1 → una serie más, 2 → además despacio, 3 → además con pausa abajo;
+ * a partir de 4 ya no da más de sí y deja su hueco a otro de su patrón (D-089).
+ */
+export function stallStage(
+  exercise: Exercise,
+  history: readonly WorkoutSession[],
+  gear: UserEquipment = LEGACY_EQUIPMENT,
+  goal: TrainingGoal = DEFAULT_GOAL,
+  youth = false,
+): number {
+  const cap = repCapFor(exercise, workGoalFor(exercise, goal, gear, youth))
+  const heaviest = usesLoad(exercise) ? Math.max(0, ...loadsFor(exercise, gear)) : null
+  const done = [...history]
+    .filter((session) => session.status === 'completed')
+    .sort((a, b) => b.dayKey.localeCompare(a.dayKey))
+    .map((session) => session.exercises.find((performed) => performed.exerciseId === exercise.id && isMainExercise(performed)))
+    .filter((performed) => performed !== undefined)
+  let stage = 0
+  for (const performed of done) {
+    const sets = performed.sets.filter((set) => set.completed)
+    const atCap = sets.length > 0 && performed.sets.every((set) => set.completed) && sets.every((set) => set.reps >= cap)
+    const noHeavier = heaviest === null || sets.every((set) => (set.weightKg ?? 0) >= heaviest)
+    if (!atCap || !noHeavier) break
+    stage++
+  }
+  return stage
 }
 
 /**
@@ -1298,6 +1375,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
     deload = false,
     jumpSport = false,
     balanceWarmup = false,
+    protectHamstrings = false,
     priorityExerciseIds = [],
     anchorExerciseIds = [],
     dislikedExerciseIds = [],
@@ -1400,11 +1478,13 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
     // ni una que pide más peso del que se puede empezar (D-091).
     return cares(variant) && !heavy(variant) ? variant : exercise
   }
-  // Dominado y sin variante más difícil: ya no da más de sí, mejor otro de su patrón si lo hay (D-089).
+  // Dominado y sin variante más difícil (D-089): primero la escalera (D-108) y, cuando
+  // ya no da más de sí, mejor otro de su patrón si lo hay.
+  const atTop = (variant: Exercise): boolean => variantOf(variant, 'harder', catalog, equipment) === variant
   const exhausted = (exercise: Exercise): boolean => {
     if (deload) return false
     const variant = adapt(exercise)
-    return hasMastered(variant, history, gear, goal, youth) && variantOf(variant, 'harder', catalog, equipment) === variant
+    return atTop(variant) && stallStage(variant, history, gear, goal, youth) > STALL_STEPS
   }
   // Los principales del bloque que se pueden hacer hoy, en su variante del día (D-057).
   const anchors = anchorExerciseIds
@@ -1424,7 +1504,11 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
 
     // Un objetivo medible gana su hueco: se entrena lo que se quiere mejorar (D-035).
     // Un objetivo lo pidió el usuario: entra aunque el ejercicio esté entre los que no gustan.
-    const withGoals = withPriority(selected, usable, priorityExerciseIds)
+    // Los isquios de quien salta, igual (D-108): si la sesión no lleva ninguno, entra uno.
+    const hamstring = protectHamstrings && !selected.some((exercise) => HAMSTRING_EXERCISES.includes(exercise.id))
+      ? hamstringFor(usable, dislikedExerciseIds)
+      : null
+    const withGoals = withPriority(selected, usable, [...priorityExerciseIds, ...(hamstring ? [hamstring.id] : [])])
     // Con diferencia entre lados, al menos un ejercicio a una mano o una pierna (D-041).
     const prioritized = preferUnilateral && !conditioning ? withUnilateral(withGoals, pool, priorityExerciseIds) : withGoals
 
@@ -1437,16 +1521,19 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
       // plancha no descansa 2 minutos y, con una pesa corta, la fuerza se busca bajando despacio.
       const workGoal = workGoalFor(exercise, goal, gear, youth)
       const slow = workGoal !== goal && !isIsolation(exercise)
+      // La escalera contra el estancamiento (D-108): solo en días normales y sin variante más difícil.
+      const stage = !deload && intensity !== 'ligera' && atTop(exercise) ? stallStage(exercise, history, gear, goal, youth) : 0
+      const stallTempo = exercise.work.isTimed ? null : stage >= 3 ? PAUSE_TEMPO : stage === 2 ? SLOW_TEMPO : null
       return {
         exerciseId: exercise.id,
         name: exercise.name,
-        sets: work.sets,
+        sets: stage >= 1 && stage <= STALL_STEPS ? Math.max(work.sets, Math.min(work.sets + 1, STALL_MAX_SETS)) : work.sets,
         reps: work.reps,
         isTimed: exercise.work.isTimed,
         suggestedWeightKg: work.weightKg,
         restSeconds: restFor(exercise, workGoal),
         unilateral: exercise.unilateral,
-        tempo: exercise.work.tempo ?? (exercise.work.isTimed ? null : slow ? SLOW_TEMPO : GOAL_PARAMS[workGoal].tempo),
+        tempo: stallTempo ?? exercise.work.tempo ?? (exercise.work.isTimed ? null : slow ? SLOW_TEMPO : GOAL_PARAMS[workGoal].tempo),
         imageUrl: exercise.imageUrl,
       }
     })

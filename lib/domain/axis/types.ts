@@ -75,6 +75,8 @@ export type AxisFactorKey =
   | 'weekly_cap'
   /** Peso para la altura y la edad (D-096). */
   | 'body_build'
+  | 'leg_day'
+  | 'hamstrings'
   /** Lo que cambia por la edad (D-096). */
   | 'youth'
 
@@ -249,6 +251,19 @@ export type AxisFacts = {
    * (1 = cumplido). Ordena qué zona toca (D-034).
    */
   weeklyFulfilment: Record<MuscleGroup, number>
+  /**
+   * Lo mismo contando solo el entrenamiento, sin el deporte (D-108): el deporte
+   * cansa, pero no hace las series de fuerza. Mide el tope semanal por grupo y
+   * si las piernas van atrasadas.
+   */
+  gymFulfilment?: Record<MuscleGroup, number>
+  /**
+   * Con un deporte fuerte de pierna en el calendario (D-108): las piernas no
+   * llegan a la mitad de su objetivo semanal en el entrenamiento, hoy no hay
+   * deporte de pierna, mañana tampoco uno fuerte (≥ 48 h) y ayer no se
+   * entrenaron. Entonces hoy es el día de piernas.
+   */
+  legDayDue?: boolean
   /** Banda de la Carga de los últimos 7 días (D-008), o `null` sin sesiones en la ventana. */
   trainingLoadBand: TrainingLoadBand | null
   /** Lo que el último escaneo pide a las sesiones (D-041), o `null` sin escaneo reciente. */

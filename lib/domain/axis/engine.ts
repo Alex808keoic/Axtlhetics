@@ -38,7 +38,8 @@ import { availableEquipment } from '../workouts/equipment'
 import { hasGentleOptions, loadsCareZone } from '../workouts/joints'
 import { listNames } from '../shared/text'
 import type { PlannedSession, SessionFocus, SessionIntensity } from '../workouts/types'
-import { FOCUS_MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, SESSION_FOCUS_LABELS } from '../workouts/types'
+import { FOCUS_MUSCLE_GROUPS, isMainExercise, MUSCLE_GROUP_LABELS, SESSION_FOCUS_LABELS } from '../workouts/types'
+import { startOfWeek } from '../shared/dates'
 import { deriveFacts, MIN_SESSION_MINUTES } from './facts'
 import { isMuscleGroup } from './knowledge/muscles'
 import {
@@ -48,7 +49,7 @@ import {
   intensityFor,
   muscleGroupsToAvoid,
 } from './rules'
-import { BALANCE_WARMUP_AGE, buildSession, DEFAULT_EXPERIENCE, DEFAULT_GOALS } from './session-builder'
+import { BALANCE_WARMUP_AGE, buildSession, DEFAULT_EXPERIENCE, DEFAULT_GOALS, HAMSTRING_EXERCISES } from './session-builder'
 import { levelsFromAssessments } from '../workouts/levels'
 import type {
   AxisContext,
@@ -105,6 +106,7 @@ export function decide(context: AxisContext): AxisDecision {
   const careFactor = training ? careZonesFactor(context.profile?.careZones ?? []) : null
   const screeningFactor = training ? (clearance ? healthFactor() : rampUp ? rampUpFactor() : null) : null
   const sportFactor = training ? yesterdaySportFactor(facts, plan) : null
+  const legFactor = training && facts.legDayDue && (focusForGoal(plan.goal) ?? chooseFocus(facts, plan.blocked)) === 'tren_inferior' ? legDayFactor() : null
   const bodyFactor = training ? bodyBuildFactor(facts) : null
   const ageFactor = training ? youthFactor(facts, goal) : null
   const [firstRule, ...otherRules] = outcome.factors
@@ -113,6 +115,7 @@ export function decide(context: AxisContext): AxisDecision {
     ...(firstRule ? [firstRule] : []),
     ...(screeningFactor ? [screeningFactor] : []),
     ...(sportFactor ? [sportFactor] : []),
+    ...(legFactor ? [legFactor] : []),
     // Por qué hoy se aprieta (D-048), antes que el reparto de la semana.
     ...(hard ? [hardDayFactor()] : []),
     // Qué toca hoy de la semana (D-047), justo después de por qué se entrena así.
@@ -138,9 +141,46 @@ export function decide(context: AxisContext): AxisDecision {
     // Quien empieza o vuelve: una sesión normal se hace con margen, ligera (D-058).
     hard ? { intensity: 'alta' } : rampUp && outcome.type === 'TRAINING' ? { intensity: 'ligera' } : {},
   )
+  // Los isquios de quien salta (D-108): se explica solo si de verdad entran hoy.
+  const hamstring = primary.session?.exercises.find((item) => isMainExercise(item) && HAMSTRING_EXERCISES.includes(item.exerciseId))
+  if (hamstring && protectsHamstrings(context)) primary.factors.push(hamstringFactor(hamstring.name))
   const alternatives = buildAlternatives(context, facts, plan, outcome.type, primary)
 
   return { primary, alternatives }
+}
+
+/** Con deporte de pierna, el día de piernas que no se queda sin hacer (D-108). */
+function legDayFactor(): AxisFactor {
+  return {
+    key: 'leg_day',
+    label: 'Día de piernas',
+    detail: 'Las piernas van por debajo de la mitad de lo que toca esta semana y hoy tienes al menos 48 horas hasta el próximo partido: es el día para hacerlas.',
+    direction: 'supports',
+  }
+}
+
+function hamstringFactor(name: string): AxisFactor {
+  return {
+    key: 'hamstrings',
+    label: 'Isquios',
+    detail: `Con tu deporte, unos isquios fuertes protegen de tirones; esta semana aún no los has trabajado, así que hoy va ${name.toLowerCase()}.`,
+    direction: 'supports',
+  }
+}
+
+/**
+ * Con un deporte de salto o carrera y sin ningún ejercicio de isquios de verdad
+ * en la semana (D-108), la sesión de pierna lleva uno.
+ */
+function protectsHamstrings(context: AxisContext): boolean {
+  if (!practicesJumpSport(context.activities)) return false
+  const monday = startOfWeek(context.dayKey)
+  return !context.recentSessions.some(
+    (session) =>
+      session.status === 'completed' &&
+      session.dayKey >= monday &&
+      session.exercises.some((item) => isMainExercise(item) && HAMSTRING_EXERCISES.includes(item.exerciseId) && item.sets.some((set) => set.completed)),
+  )
 }
 
 /**
@@ -394,6 +434,7 @@ function planSession(
     jumpSport: practicesJumpSport(context.activities),
     // Desde los 65, equilibrio en el calentamiento (D-106).
     balanceWarmup: (context.profile?.age ?? 0) >= BALANCE_WARMUP_AGE,
+    protectHamstrings: protectsHamstrings(context),
     // Los objetivos medibles abiertos tienen preferencia en su zona (D-035).
     priorityExerciseIds: (context.profile?.targets ?? [])
       .map((target) => targetProgress(target, context.recentSessions, context.dayKey, context.assessments ?? []))

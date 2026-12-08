@@ -631,6 +631,10 @@ const FOCUS_ROTATION: readonly SessionFocus[] = [
 
 /** Cuánto pesa ir por delante del objetivo semanal frente a haber trabajado la zona hace poco (D-034). */
 const WEEKLY_WEIGHT = 1.5
+/** Tope semanal de un grupo (D-108): 1,5 × su objetivo de series (D-034). */
+export const WEEKLY_GROUP_CAP = 1.5
+/** Lo que pesa cada grupo pasado de tope: más que el reparto de la semana, menos que una zona inalcanzable. */
+const OVER_CAP_WEIGHT = 20
 
 /**
  * Cuánto pesa repetir una zona que se trabajó ayer entera (D-087). Va por encima
@@ -666,6 +670,11 @@ export function chooseFocus(
   blocked: readonly SessionFocus[] = [],
 ): SessionFocus {
   const avoid = muscleGroupsToAvoid(facts)
+  const fewDays = facts.availableDaysPerWeek !== null && facts.availableDaysPerWeek <= FULL_BODY_MAX_DAYS
+
+  // Con deporte de pierna, las piernas no se quedan sin día (D-108): el primero con
+  // 48 h hasta el próximo partido, si van por debajo de la mitad de su objetivo.
+  if (facts.legDayDue && !fewDays && !blocked.includes('tren_inferior') && !avoid.includes('piernas')) return 'tren_inferior'
 
   const scored = FOCUS_ROTATION.map((focus) => {
     const groups = FOCUS_MUSCLE_GROUPS[focus]
@@ -679,7 +688,8 @@ export function chooseFocus(
     const sport = facts.yesterdayActivity?.intensity === 'alta' ? facts.yesterdayActivity.loadsMuscleGroups : []
     const tired = groups.filter((group) => sport.includes(group)).length * INTENSE_SPORT_YESTERDAY_WEIGHT
     const repeated = facts.lastStrengthFocus === focus ? LAST_FOCUS_WEIGHT : 0
-    const fewDays = facts.availableDaysPerWeek !== null && facts.availableDaysPerWeek <= FULL_BODY_MAX_DAYS
+    // Pasado el tope semanal de un grupo, más series no suman: se busca otra zona (D-108).
+    const overCap = groups.filter((group) => (facts.gymFulfilment?.[group] ?? 0) >= WEEKLY_GROUP_CAP).length * OVER_CAP_WEIGHT
     const split =
       focus === 'cuerpo_completo'
         ? fewDays ? 0 : FULL_BODY_WITH_MANY_DAYS_WEIGHT
@@ -693,6 +703,7 @@ export function chooseFocus(
         repeated +
         split +
         conflict * 10 +
+        overCap +
         weekly * WEEKLY_WEIGHT +
         unreachable,
     }

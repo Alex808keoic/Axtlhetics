@@ -158,6 +158,34 @@ export function deriveFacts(context: AxisContext): AxisFacts {
     if (available && !activities.some((activity) => activityOccursOn(activity, day))) freeTrainingDaysAhead++
   }
 
+  // El entrenamiento solo, sin el deporte (D-108).
+  const gymFulfilment = Object.fromEntries(
+    weeklyVolume(recentSessions, dayKey, context.catalog.length > 0 ? context.catalog : EXERCISE_CATALOG, profile?.experience ?? 'intermedio').map(
+      (volume) => [volume.group, fulfilmentOf(volume)],
+    ),
+  ) as Record<MuscleGroup, number>
+  const loadsLegs = (activity: ScheduledActivity) => activity.loadsMuscleGroups.includes('piernas')
+  const legSport = (activity: ScheduledActivity) => activity.intensity === 'alta' && loadsLegs(activity)
+  // Un día limpio para piernas: disponible, sin deporte y sin uno fuerte de pierna ni antes ni después.
+  const legSportOn = (day: DayKey) => vigentes.some((activity) => activityOccursOn(activity, day) && legSport(activity))
+  const cleanLegDay = (day: DayKey) =>
+    (profile ? isAvailableOn(profile, weekdayOfKey(day)) : true) &&
+    !activities.some((activity) => activityOccursOn(activity, day)) &&
+    !legSportOn(addDays(day, -1)) &&
+    !legSportOn(addDays(day, 1))
+  let cleanDayAhead = false
+  for (let day = addDays(dayKey, 1); day < addDays(monday, 7); day = addDays(day, 1)) if (cleanLegDay(day)) cleanDayAhead = true
+  const weeklySessionCap = plannedSessionsPerWeek(profile, activities, dayKey)
+  const lastSessionOfWeek = weeklySessionCap - sessionsThisWeek <= 1
+  // Hoy, si es limpio; el día después de un partido, solo si no queda otro mejor (D-108).
+  const legDayDue =
+    vigentes.some(legSport) &&
+    gymFulfilment.piernas < LEG_DAY_SHARE &&
+    !todayActivities.some((activity) => activity.intensity !== 'baja' && loadsLegs(activity)) &&
+    !tomorrowActivities.some(legSport) &&
+    !completedSessions.some((session) => session.dayKey === yesterdayKey && session.muscleGroups.includes('piernas')) &&
+    (!yesterdayDemanding.some(legSport) || !cleanDayAhead || lastSessionOfWeek)
+
   return {
     recoveryValue,
     recoveryKnown: recoveryValue !== null,
@@ -198,10 +226,12 @@ export function deriveFacts(context: AxisContext): AxisFacts {
         ]
       }),
     ) as Record<MuscleGroup, number>,
+    gymFulfilment,
+    legDayDue,
     physique,
     activeStreak,
     sessionsThisWeek,
-    weeklySessionCap: plannedSessionsPerWeek(profile, activities, dayKey),
+    weeklySessionCap,
     freeTrainingDaysAhead,
     age: profile?.age ?? null,
     bodyBuild: profile
@@ -213,6 +243,9 @@ export function deriveFacts(context: AxisContext): AxisFacts {
     })(),
   }
 }
+
+/** Por debajo de esta parte del objetivo semanal, las piernas van atrasadas (D-108). */
+export const LEG_DAY_SHARE = 0.5
 
 /**
  * Cuántas series equivale una sesión de deporte para cada grupo que carga

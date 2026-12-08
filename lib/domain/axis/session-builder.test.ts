@@ -31,7 +31,9 @@ import {
   exerciseCountFor,
   hasMastered,
   lastPerformanceOf,
+  PAUSE_TEMPO,
   repCapFor,
+  SLOW_TEMPO,
   ROTATION_DIFFICULTY_BAND,
   suggestWorkFor,
   targetDifficultyFor,
@@ -762,13 +764,21 @@ test('D-089: una sesión ligera baja a la variante accesible, y la descarga no s
   assert.equal(adaptDifficulty(exercise('remo-unilateral'), 1, { history, goal: 'hipertrofia', mode: 'deload' }).id, 'remo-unilateral')
 })
 
-test('D-089: lo dominado sin variante más difícil deja su hueco a otro del patrón', () => {
-  const base = { focus: 'tren_superior' as const, intensity: 'moderada' as const, availableMinutes: 45, goals: ['hipertrofia' as const], goal: 'hipertrofia' as const, experience: 'principiante' as const, today: TODAY }
+test('D-089, D-108: lo dominado sin variante más difícil sube la escalera y después deja su hueco a otro del patrón', () => {
+  const base = { focus: 'tren_superior' as const, intensity: 'moderada' as const, availableMinutes: 60, goals: ['hipertrofia' as const], goal: 'hipertrofia' as const, experience: 'principiante' as const, today: TODAY }
   const press = exercise('press-hombro-unilateral')
   assert.ok(ids(buildSession(base)).includes('press-hombro-unilateral'), 'de partida, sale')
-  const history = [
-    performed('press-hombro-unilateral', Array.from({ length: 3 }, () => ({ reps: repCapFor(press, 'hipertrofia'), weightKg: 5, completed: true })), { dayKey: '2026-09-18' }),
-  ]
+  const atCap = (dayKey: string, sets: number) =>
+    performed('press-hombro-unilateral', Array.from({ length: sets }, () => ({ reps: repCapFor(press, 'hipertrofia'), weightKg: 5, completed: true })), { id: `s-${dayKey}`, dayKey })
+  const planned = (history: WorkoutSession[]) => buildSession({ ...base, history }).exercises.find((item) => item.exerciseId === 'press-hombro-unilateral' && isMainExercise(item))
+  // Peldaño 1: una serie más; 2: además despacio; 3: además con pausa abajo.
+  const one = [atCap('2026-09-12', 3)]
+  assert.equal(planned(one)?.sets, 4)
+  const two = [atCap('2026-09-14', 4), ...one]
+  assert.equal(planned(two)?.tempo, SLOW_TEMPO)
+  const three = [atCap('2026-09-16', 4), ...two]
+  assert.equal(planned(three)?.tempo, PAUSE_TEMPO)
+  const history = [atCap('2026-09-18', 4), ...three]
   const after = ids(buildSession({ ...base, history }))
   assert.ok(!after.includes('press-hombro-unilateral'), after.join(', '))
   assert.ok(after.some((id) => patternOf(exercise(id)) === 'empuje_vertical'), `sigue habiendo empuje vertical: ${after.join(', ')}`)

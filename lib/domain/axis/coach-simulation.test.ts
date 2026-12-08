@@ -3,8 +3,8 @@
  * varios perfiles, haciendo cada día lo que AXIS propone, y reglas que un buen
  * entrenador nunca rompería. Si un cambio futuro rompe una, este test falla.
  *
- * Las que todavía no se cumplen esperan una decisión de Alex (tanda 2 de la
- * auditoría) y están como `todo`: cuando se aprueben, pasan a ser obligatorias.
+ * Incluye las reglas de la tanda 3 (D-108). Las de menores de la tanda 2 no se
+ * aprobaron y no están.
  */
 
 import assert from 'node:assert/strict'
@@ -20,7 +20,10 @@ import type { PlannedSession, WorkoutSession } from '../workouts/types'
 import { isMainExercise } from '../workouts/types'
 import { buildAxisContext } from './context'
 import { decide } from './engine'
-import { JUMP_SPORT_WARMUP } from './session-builder'
+import { HAMSTRING_EXERCISES, JUMP_SPORT_WARMUP } from './session-builder'
+import { weeklyVolume } from '../workouts/weekly-volume'
+import { FOCUS_MUSCLE_GROUPS } from '../workouts/types'
+import { WEEKLY_GROUP_CAP } from './rules'
 import { isTrainingRecommendation } from './types'
 
 const START = new Date(2027, 0, 4, 10, 0) // lunes
@@ -189,9 +192,55 @@ test('cuatro semanas: todas las semanas se entrena algo', () => {
   }
 })
 
-// Pendientes de la tanda 2 (decisiones de Alex). Se activan cuando se aprueben.
-test.todo('un menor no entrena fuerza dos días seguidos (A1)')
-test.todo('un menor no pasa de 5 días activos seguidos entre entreno y deporte (A4)')
-test.todo('con deporte de pierna, las piernas llegan a la mitad del objetivo semanal (A3)')
-test.todo('ningún grupo pasa de 1,5 × su objetivo semanal (A5)')
+// Tanda 3 (D-108). Las reglas de menores de la tanda 2 (A1, A4) no se aprobaron.
+const withLegSport = RESULTS.filter((result) => result.scenario.activities.length > 0)
+
+test('cuatro semanas: con deporte de pierna, cada semana hay piernas y un ejercicio de isquios (D-108)', () => {
+  for (const { scenario, days } of withLegSport) {
+    for (let week = 0; week < WEEKS; week += 1) {
+      const sessions = days.slice(week * 7, week * 7 + 7).flatMap((day) => (day.session ? [day.session] : []))
+      assert.ok(sessions.some((session) => session.muscleGroups.includes('piernas')), `${scenario.name}: semana ${week + 1} sin piernas`)
+      assert.ok(
+        sessions.some((session) => session.exercises.some((item) => isMainExercise(item) && HAMSTRING_EXERCISES.includes(item.exerciseId))),
+        `${scenario.name}: semana ${week + 1} sin isquios`,
+      )
+    }
+  }
+})
+
+test('cuatro semanas: las piernas nunca van el día antes de un partido fuerte (D-050, D-108)', () => {
+  for (const { scenario, days } of withLegSport) {
+    for (const [i, day] of days.entries()) {
+      const tomorrow = (i + 1) % 7
+      const match = scenario.activities.some((activity) => activity.weekday === tomorrow && activity.intensity === 'alta')
+      if (match && day.session) assert.ok(!day.session.muscleGroups.includes('piernas'), `${scenario.name}: piernas el ${day.dayKey}`)
+    }
+  }
+})
+
+test('cuatro semanas: en hipertrofia y fuerza, nunca más de 20 repeticiones (D-108)', () => {
+  for (const { scenario, days } of RESULTS.filter((result) => result.scenario.profile.goals.some((goal) => goal === 'hipertrofia' || goal === 'fuerza'))) {
+    for (const { dayKey, session } of days) {
+      for (const item of (session?.exercises ?? []).filter(isMainExercise)) {
+        if (!item.isTimed) assert.ok(item.reps <= 20, `${scenario.name} ${dayKey}: ${item.exerciseId} ${item.reps}`)
+      }
+    }
+  }
+})
+
+test('cuatro semanas: no se elige una zona con un grupo pasado de tope si había otra sin pasar (D-108)', () => {
+  const strength = ['tren_superior', 'tren_inferior', 'cuerpo_completo'] as const
+  for (const { scenario, days } of RESULTS) {
+    for (const [i, { dayKey, session }] of days.entries()) {
+      if (!session || !(strength as readonly string[]).includes(session.focus)) continue
+      const monday = i - (i % 7)
+      const before = days.slice(monday, i).flatMap((day) => (day.session ? [asDone(day.session, day.dayKey)] : []))
+      const share = new Map(weeklyVolume(before, dayKey, EXERCISE_CATALOG, scenario.profile.experience).map((v) => [v.group, v.sets / v.target]))
+      const over = (focus: (typeof strength)[number]) => FOCUS_MUSCLE_GROUPS[focus].some((group) => (share.get(group) ?? 0) >= WEEKLY_GROUP_CAP)
+      if (over(session.focus as (typeof strength)[number])) {
+        assert.ok(strength.every(over), `${scenario.name} ${dayKey}: ${session.focus} pasado de tope`)
+      }
+    }
+  }
+})
 
