@@ -11,7 +11,7 @@
 import { RECOVERY_BAND_THRESHOLDS } from '../recovery/weights'
 import { formatMinutesOfDay } from '../shared/dates'
 import type { MuscleGroup, SessionFocus, SessionIntensity } from '../workouts/types'
-import { MIN_SESSION_MINUTES } from './facts'
+import { ACTIVITY_BUFFER_MINUTES, MIN_SESSION_MINUTES } from './facts'
 import { describeFocus, FOCUS_MUSCLE_GROUPS } from './knowledge/focus'
 import { isMuscleGroup } from './knowledge/muscles'
 import { describeSportMuscles } from './knowledge/sport-profiles'
@@ -375,6 +375,24 @@ const demandingActivityTomorrow: Rule = {
 const notEnoughTime: Rule = {
   id: 'not_enough_time',
   evaluate(facts) {
+    // Una actividad de hoy, con hora, que no deja ni la sesión mínima antes (más su
+    // margen): la tarjeta proponía 20 minutos que no caben (auditoría M1).
+    const activity = facts.todayActivity
+    const until = facts.minutesUntilActivity
+    if (activity && until !== null && until >= 0 && until - ACTIVITY_BUFFER_MINUTES < MIN_SESSION_MINUTES) {
+      return {
+        type: 'RECOVERY',
+        rule: 'no_time_before_activity',
+        factors: [
+          {
+            key: 'scheduled_activity',
+            label: activity.name,
+            detail: `Antes de ${activity.name.toLowerCase()} no queda tiempo para una sesión con su margen, así que no te propongo entrenar antes. Si después te apetece, algo de movilidad suave.`,
+            direction: 'limits',
+          },
+        ],
+      }
+    }
     if (facts.availableMinutes > MIN_SESSION_MINUTES) return null
     return {
       type: 'MODIFIED_TRAINING',

@@ -3025,6 +3025,18 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
+## D-110 — Auditoría, tandas 1 (resto), 7 y 4
+
+**Fecha:** 2026-12-08 · **Estado:** pedido por Alex («haz la tanda 1 7 y 4»), del plan por tandas de la auditoría.
+
+- **M1:** con una actividad hoy y menos tiempo hasta ella (menos el margen `ACTIVITY_BUFFER_MINUTES`) que `MIN_SESSION_MINUTES`, el día es RECOVERY (`no_time_before_activity`): no se propone entrenar antes. Las reglas anteriores (actividad alta cerca, día de deporte con margen) siguen delante.
+- **B4:** la edad del onboarding empieza vacía («—», «Toca − o + para elegirla») y no deja continuar hasta elegirla.
+- **CH2:** en modo cambio, «vale», un emoji o algo sin petición nueva no vuelve a juzgar el cambio pendiente (perdía los minutos y salía Movilidad): recuerda pulsar «Confirmar cambio» o decir otra cosa.
+- **B2/B3:** la XP/nivel (D-071) y las estadísticas del Historial usan todas las sesiones; AXIS y las pantallas del día siguen con las 200 últimas (`SESSION_HISTORY_LIMIT`).
+- **Plataforma:** Next 16.4.6; `shadcn` a devDependencies (4.19.0); CI con `typecheck` y `test` (`.github/workflows/ci.yml`, Node de `.nvmrc` = 24; no se añade `engines` porque cambiaría el Node de Vercel); `/api/push` y `/api/push/test` con límite por persona (`PUSH_RATE_LIMIT`, 20 / 10 min) y solo suscripciones a servicios de avisos de navegador (`PUSH_SERVICE_HOSTS`); service worker v5 con caché aparte y tope (250) para estáticos con hash y actualización en segundo plano de los archivos sin hash.
+
+---
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.
@@ -3089,3 +3101,4 @@ Decidido por Alex: se guarda **una miniatura por pose, solo en el dispositivo**,
 
 **`P-017` — Reglas del motor con el escaneo. CERRADO (2026-10-09); revocado por D-041 (2026-10-18): el motor sí usa el escaneo.**
 Decidido por Alex: **AXIS informa y ofrece opciones; el usuario decide.** El motor no lee el escaneo y la decisión del día no cambia sola. Cuando el usuario pregunta por su escaneo, AXIS explica el resultado y enumera sus opciones; si hoy hay una sesión ya preparada por el motor que trabaja una zona que el usuario quiere desarrollar, la propone con su botón de confirmar, como cualquier otro cambio (D-012). Ningún resultado del escáner se trata como una lesión o una molestia.
+

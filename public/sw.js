@@ -17,11 +17,23 @@
  * cada build. Se guarda lo que se va usando, que además evita descargar de golpe
  * cosas que quizá no hagan falta.
  *
+ * Limpieza (auditoría B11): los estáticos con hash van a su propia caché, con un
+ * tope de entradas; al llenarse se borran los que hace más tiempo que no se usan
+ * (cada uso los pone al final). Así los de despliegues viejos no se acumulan en
+ * el mismo almacenamiento que IndexedDB. Los archivos sin hash (iconos,
+ * imágenes) se sirven de caché pero se actualizan por detrás, para que un
+ * cambio llegue sin subir la versión. El modelo de MediaPipe, que pesa, no: va
+ * con caché primero y se renueva subiendo CACHE_VERSION.
+ *
  * Al subir CACHE_VERSION se borran las cachés anteriores.
  */
 
 // v4 (D-029): los iconos tienen siempre el mismo nombre y aquí se sirven de caché; v3 trajo un logo que se retiró, así que v4 obliga a recargar los de D-029.
-const CACHE_VERSION = 'axtlhetics-v4'
+// v5 (auditoría B11): caché aparte y con tope para los estáticos con hash; la v4 acumulaba los de todos los despliegues.
+const CACHE_VERSION = 'axtlhetics-v5'
+const STATIC_CACHE = `${CACHE_VERSION}-static`
+/** Un despliegue usa del orden de 100 estáticos: caben los de un par de versiones. */
+const MAX_STATIC_ENTRIES = 250
 const OFFLINE_URL = '/'
 
 self.addEventListener('install', (event) => {
@@ -36,18 +48,26 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE_VERSION).map((key) => caches.delete(key))),
+        Promise.all(keys.filter((key) => key !== CACHE_VERSION && key !== STATIC_CACHE).map((key) => caches.delete(key))),
       )
       .then(() => self.clients.claim()),
   )
 })
 
 /** Guarda una respuesta buena. Las opacas y los errores no se guardan. */
-async function store(request, response) {
+async function store(request, response, cacheName = CACHE_VERSION) {
   if (!response || response.status !== 200 || response.type !== 'basic') return response
-  const cache = await caches.open(CACHE_VERSION)
+  const cache = await caches.open(cacheName)
   await cache.put(request, response.clone())
+  if (cacheName === STATIC_CACHE) await trim(cache)
   return response
+}
+
+/** Deja la caché de estáticos en su tope, borrando primero lo que hace más que no se usa. */
+async function trim(cache) {
+  const keys = await cache.keys()
+  const excess = keys.length - MAX_STATIC_ENTRIES
+  if (excess > 0) await Promise.all(keys.slice(0, excess).map((key) => cache.delete(key)))
 }
 
 /** HTML: red primero, y lo guardado como red de seguridad. */
@@ -60,15 +80,33 @@ async function networkFirst(request) {
   }
 }
 
-/** Estáticos con hash: lo guardado primero, porque nunca cambian. */
-async function cacheFirst(request) {
-  const cached = await caches.match(request)
-  if (cached) return cached
+/** Estáticos con hash: lo guardado primero, porque nunca cambian. Cada uso lo marca como reciente. */
+async function cacheFirst(request, cacheName = CACHE_VERSION, event = null) {
+  const cache = await caches.open(cacheName)
+  const cached = await cache.match(request)
+  if (cached) {
+    // Volver a guardarlo lo pone al final: es lo que hace que `trim` borre lo que no se usa.
+    if (cacheName === STATIC_CACHE && event) event.waitUntil(cache.put(request, cached.clone()).catch(() => {}))
+    return cached
+  }
   try {
-    return await store(request, await fetch(request))
+    return await store(request, await fetch(request), cacheName)
   } catch {
     return Response.error()
   }
+}
+
+/** Sin hash: lo guardado ya, y se pide por detrás para la próxima vez. */
+async function staleWhileRevalidate(request, event) {
+  const cached = await caches.match(request)
+  const refresh = fetch(request)
+    .then((response) => store(request, response))
+    .catch(() => null)
+  if (cached) {
+    event.waitUntil(refresh)
+    return cached
+  }
+  return (await refresh) ?? Response.error()
 }
 
 /**
@@ -80,9 +118,9 @@ self.addEventListener('message', (event) => {
   if (!data || data.type !== 'cache-urls' || !Array.isArray(data.urls)) return
   const urls = data.urls.filter((u) => typeof u === 'string' && u.startsWith(`${self.location.origin}/_next/static/`))
   event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) =>
-      Promise.all(urls.map((u) => cache.match(u).then((hit) => hit ?? cache.add(u).catch(() => {})))),
-    ),
+    caches
+      .open(STATIC_CACHE)
+      .then((cache) => Promise.all(urls.map((u) => cache.match(u).then((hit) => hit ?? cache.add(u).catch(() => {})))).then(() => trim(cache))),
   )
 })
 
@@ -102,7 +140,15 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  event.respondWith(cacheFirst(request))
+  if (url.pathname.startsWith('/_next/static/')) {
+    event.respondWith(cacheFirst(request, STATIC_CACHE, event))
+    return
+  }
+  if (url.pathname.startsWith('/mediapipe/')) {
+    event.respondWith(cacheFirst(request))
+    return
+  }
+  event.respondWith(staleWhileRevalidate(request, event))
 })
 
 // ---------------------------------------------------------------------------

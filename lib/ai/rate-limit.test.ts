@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { AXIS_RATE_LIMIT, clientKeyOf, createRateLimiter } from './rate-limit'
+import { AXIS_RATE_LIMIT, clientKeyOf, createRateLimiter, PUSH_RATE_LIMIT } from './rate-limit'
 
 const CONFIG = { url: 'https://redis.example', token: 't' }
 
@@ -20,7 +20,7 @@ function fakeRedis() {
 }
 
 test('D-070: 40 peticiones cada 10 minutos por persona; la 41 no pasa y la ventana siguiente vuelve a empezar', async () => {
-  assert.deepEqual(AXIS_RATE_LIMIT, { requests: 40, windowSeconds: 600 })
+  assert.deepEqual(AXIS_RATE_LIMIT, { prefix: 'axis-ai', requests: 40, windowSeconds: 600 })
   const { fetchImpl, calls } = fakeRedis()
   let now = 0
   const limit = createRateLimiter(CONFIG, fetchImpl, () => now)
@@ -49,4 +49,14 @@ test('D-070: la persona es un resumen de su IP, que no se guarda', () => {
   assert.equal(key?.includes('203.0.113.7'), false)
   assert.equal(key, clientKeyOf(new Headers({ 'x-real-ip': '203.0.113.7' })))
   assert.equal(clientKeyOf(new Headers()), null)
+})
+
+test('auditoría S1: los avisos tienen su propio límite y su propia cuenta', async () => {
+  const { fetchImpl, calls } = fakeRedis()
+  const limit = createRateLimiter(CONFIG, fetchImpl, () => 0, PUSH_RATE_LIMIT)
+  for (let i = 0; i < PUSH_RATE_LIMIT.requests; i++) assert.equal(await limit('persona'), true)
+  assert.equal(await limit('persona'), false)
+  assert.deepEqual(calls[0].body, [['INCR', 'push:rl:persona:0'], ['EXPIRE', 'push:rl:persona:0', 600]])
+  const headers = new Headers({ 'x-forwarded-for': '203.0.113.7' })
+  assert.notEqual(clientKeyOf(headers, 'push'), clientKeyOf(headers))
 })

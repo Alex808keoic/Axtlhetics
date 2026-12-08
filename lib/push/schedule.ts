@@ -99,6 +99,18 @@ export function parseSchedule(value: unknown): PushSchedule | null {
 const BASE64URL = /^[A-Za-z0-9_-]+={0,2}$/
 
 /** Una suscripción de la Push API, comprobada: endpoint https y las dos claves. */
+/**
+ * Los servicios de avisos de los navegadores (auditoría S1): Chrome y Edge
+ * (FCM), Firefox (Mozilla), Safari (Apple) y Edge antiguo (WNS). Una suscripción
+ * a otro sitio no es de un navegador, y el servidor no debe enviar peticiones allí.
+ */
+export const PUSH_SERVICE_HOSTS: readonly string[] = ['fcm.googleapis.com', 'push.services.mozilla.com', 'push.apple.com', 'notify.windows.com']
+
+export function isPushService(hostname: string): boolean {
+  const host = hostname.toLowerCase()
+  return PUSH_SERVICE_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`))
+}
+
 export function parseSubscription(value: unknown): PushSubscriptionData | null {
   if (typeof value !== 'object' || value === null) return null
   const raw = value as Record<string, unknown>
@@ -109,7 +121,7 @@ export function parseSubscription(value: unknown): PushSubscriptionData | null {
   } catch {
     return null
   }
-  if (url.protocol !== 'https:') return null
+  if (url.protocol !== 'https:' || !isPushService(url.hostname)) return null
   const keys = raw.keys as Record<string, unknown> | undefined
   if (!keys || typeof keys.p256dh !== 'string' || typeof keys.auth !== 'string') return null
   if (!BASE64URL.test(keys.p256dh) || !BASE64URL.test(keys.auth) || keys.p256dh.length > 200 || keys.auth.length > 100) return null

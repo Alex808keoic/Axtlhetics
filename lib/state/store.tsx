@@ -157,7 +157,11 @@ import { useAssessments, type AssessmentsApi } from './use-assessment'
 import { useScans, type ScansApi } from './use-scans'
 import type { Exercise, HoldReserve, RepsInReserve, WorkoutSession } from '../domain/workouts/types'
 
-/** Cuántas sesiones carga la aplicación. Suficiente para historial y para AXIS. */
+/**
+ * Cuántas sesiones ven AXIS y las pantallas del día. Se cargan todas (auditoría
+ * B2/B3): la XP y el año del Historial necesitan el historial entero, y con 200
+ * se congelaba el nivel y la comparación anual salía falsa.
+ */
 const SESSION_HISTORY_LIMIT = 200
 
 /** Cuántos días de recuperación se leen: los que mira AXIS (D-049) y los de la semana que se revisa (D-059). */
@@ -426,7 +430,9 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
   /** La recuperación de días anteriores: sin la de hoy, decide si el día es normal o ligero (D-049). */
   const [recentRecovery, setRecentRecovery] = useState<RecoveryInputs[]>([])
   const [measurements, setMeasurements] = useState<BodyMeasurement[]>([])
-  const [sessions, setSessions] = useState<WorkoutSession[]>([])
+  const [allSessions, setSessions] = useState<WorkoutSession[]>([])
+  // Las recientes, para AXIS y las pantallas del día; el historial entero, para la XP y el Historial.
+  const sessions = useMemo(() => allSessions.slice(0, SESSION_HISTORY_LIMIT), [allSessions])
 
   /**
    * La memoria de AXIS para hoy: la elección confirmada, lo que el usuario ha
@@ -515,7 +521,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
           repositories.profile.get(),
           repositories.activities.list(),
           repositories.recovery.getByDay(dayKey),
-          repositories.workouts.list(SESSION_HISTORY_LIMIT),
+          repositories.workouts.list(),
           repositories.axisMemory.getByDay(dayKey),
           repositories.activeWorkout.get(),
           // De ayer solo se mira si movió el entrenamiento a hoy (D-022, D-011).
@@ -796,13 +802,13 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
   const progression = useMemo(
     () =>
       computeProgression({
-        sessions,
+        sessions: allSessions,
         assessments: assessments.assessments,
         scans: scans.scans,
         measurements,
         plannedDaysPerWeek: plannedSessions,
       }),
-    [sessions, assessments.assessments, scans.scans, measurements, plannedSessions],
+    [allSessions, assessments.assessments, scans.scans, measurements, plannedSessions],
   )
 
   const axisSuggestions = useMemo(
@@ -831,8 +837,8 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
   )
 
   const historyStats = useCallback(
-    (range: HistoryRange) => computeHistoryStats(sessions, range, today),
-    [sessions, today],
+    (range: HistoryRange) => computeHistoryStats(allSessions, range, today),
+    [allSessions, today],
   )
 
   // -------------------------------------------------------------------------

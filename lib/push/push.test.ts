@@ -217,3 +217,29 @@ test('D-044: la pasada exige el secreto, avisa a quien le toca, lo apunta y limp
   assert.equal(store.items.has('muerta'), false)
   assert.equal(store.items.get('sabado')!.lastSentDay, null)
 })
+
+test('auditoría S1: solo se aceptan suscripciones de los servicios de avisos de los navegadores', () => {
+  for (const endpoint of [
+    'https://fcm.googleapis.com/fcm/send/abc',
+    'https://updates.push.services.mozilla.com/wpush/v2/abc',
+    'https://web.push.apple.com/abc',
+    'https://db5p.notify.windows.com/w/?token=abc',
+  ]) {
+    assert.ok(parseSubscription({ ...SUB, endpoint }), endpoint)
+  }
+  for (const endpoint of ['https://ejemplo.com/push', 'https://fcm.googleapis.com.evil.example/x', 'https://169.254.169.254/latest']) {
+    assert.equal(parseSubscription({ ...SUB, endpoint }), null, endpoint)
+  }
+})
+
+test('auditoría S1: pasado el límite por persona, 429 y no se toca el almacén', async () => {
+  const store = memoryStore()
+  const headers = { origin: 'https://axtlhetics.vercel.app', 'x-forwarded-for': '203.0.113.9' }
+  const limited = deps({ store, limit: async () => false })
+  const response = await subscribe(request('POST', { subscription: SUB, schedule: SCHEDULE }, headers), limited)
+  assert.equal(response.status, 429)
+  assert.equal(store.items.size, 0)
+  // Con margen, todo igual.
+  const ok = await subscribe(request('POST', { subscription: SUB, schedule: SCHEDULE }, headers), deps({ store, limit: async () => true }))
+  assert.equal(ok.status, 200)
+})

@@ -174,8 +174,11 @@ test('Cloudflare tiene su propio tope y un cuelgue suyo acaba en Groq', async ()
   const impl = (async (input: RequestInfo | URL, init?: RequestInit) => {
     if (!String(input).includes('api.cloudflare.com')) return chat(GOOD)
     // Cloudflare no responde nunca: solo lo corta la señal de la cadena.
+    // `AbortSignal.timeout` no mantiene vivo el proceso: sin este temporizador, en
+    // Node 22 el runner se quedaba sin nada pendiente y cancelaba el resto (auditoría).
     return new Promise<Response>((_, reject) => {
-      init?.signal?.addEventListener('abort', () => reject(init.signal!.reason), { once: true })
+      const keepAlive = setTimeout(() => {}, 5000)
+      init?.signal?.addEventListener('abort', () => { clearTimeout(keepAlive); reject(init.signal!.reason) }, { once: true })
     })
   }) as typeof fetch
 

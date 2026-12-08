@@ -12,6 +12,7 @@
  */
 
 import { checkRequestOrigin, type TrustedOrigins } from '../ai/provider-contract'
+import { clientKeyOf, PUSH_RATE_LIMIT, type RateLimiter } from '../ai/rate-limit'
 import { isDue, localTime, parseSchedule, parseSubscription, type StoredSubscription } from './schedule'
 import { sendPush, type SendResult, type VapidKeys } from './send'
 import { subscriptionId, type PushStore } from './store'
@@ -23,6 +24,8 @@ export type PushDeps = {
   cronSecret: string | null
   now?: () => Date
   send?: (stored: StoredSubscription, keys: VapidKeys) => Promise<SendResult>
+  /** Límite por persona de lo que llama el navegador (auditoría S1). Sin él, no se limita. */
+  limit?: RateLimiter
 }
 
 const HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
@@ -43,9 +46,11 @@ async function readBody(request: Request): Promise<unknown> {
   }
 }
 
-/** Lo común de lo que llama el navegador: origen y configuración. */
-function guard(request: Request, deps: PushDeps): Response | null {
+/** Lo común de lo que llama el navegador: origen, límite por persona y configuración. */
+async function guard(request: Request, deps: PushDeps): Promise<Response | null> {
   if (!checkRequestOrigin(request.headers, deps.trusted).ok) return json({ ok: false, code: 'FORBIDDEN' }, 403)
+  const clientKey = clientKeyOf(request.headers, PUSH_RATE_LIMIT.prefix)
+  if (deps.limit && clientKey && !(await deps.limit(clientKey))) return json({ ok: false, code: 'RATE_LIMITED' }, 429)
   if (!deps.store || !deps.keys) return json({ ok: false, code: 'PUSH_NOT_CONFIGURED' }, 503)
   return null
 }
@@ -55,7 +60,7 @@ export function publicKey(deps: PushDeps): Response {
 }
 
 export async function subscribe(request: Request, deps: PushDeps): Promise<Response> {
-  const blocked = guard(request, deps)
+  const blocked = await guard(request, deps)
   if (blocked) return blocked
   const body = (await readBody(request)) as Record<string, unknown> | null
   const subscription = parseSubscription(body?.subscription)
@@ -75,7 +80,7 @@ export async function subscribe(request: Request, deps: PushDeps): Promise<Respo
 }
 
 export async function unsubscribe(request: Request, deps: PushDeps): Promise<Response> {
-  const blocked = guard(request, deps)
+  const blocked = await guard(request, deps)
   if (blocked) return blocked
   const body = (await readBody(request)) as Record<string, unknown> | null
   if (typeof body?.endpoint !== 'string') return json({ ok: false, code: 'INVALID_REQUEST' }, 400)
@@ -85,7 +90,7 @@ export async function unsubscribe(request: Request, deps: PushDeps): Promise<Res
 
 /** Un aviso ya, solo a una suscripción guardada: no sirve para avisar a cualquiera. */
 export async function test(request: Request, deps: PushDeps): Promise<Response> {
-  const blocked = guard(request, deps)
+  const blocked = await guard(request, deps)
   if (blocked) return blocked
   const body = (await readBody(request)) as Record<string, unknown> | null
   if (typeof body?.endpoint !== 'string') return json({ ok: false, code: 'INVALID_REQUEST' }, 400)

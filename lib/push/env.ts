@@ -4,6 +4,7 @@
  */
 
 import { trustedOriginsFromEnv } from '../ai/provider-contract'
+import { createRateLimiter, PUSH_RATE_LIMIT } from '../ai/rate-limit'
 import type { PushDeps } from './handlers'
 import { vapidKeysFromEnv } from './send'
 import { createRedisStore, storeConfigFromEnv } from './store'
@@ -23,6 +24,8 @@ export function pushDepsFromEnv(request: Request): PushDeps {
     host = new URL(request.url).host
   } catch {}
   return {
+    // El mismo Redis, con su propio límite (auditoría S1).
+    limit: createRateLimiter(config, fetch, Date.now, PUSH_RATE_LIMIT),
     store: config ? createRedisStore(config) : null,
     keys: vapidKeysFromEnv(env),
     trusted: trustedOriginsFromEnv(process.env, host),

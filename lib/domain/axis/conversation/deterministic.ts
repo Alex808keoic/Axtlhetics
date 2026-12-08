@@ -650,6 +650,24 @@ function negotiate(
     }
   }
 
+  /*
+   * Un «vale», un emoji o algo que no pide nada, tras una propuesta (auditoría CH2):
+   * no es otra petición. Volver a juzgar la anterior sin sus datos (los minutos que
+   * dijo, por ejemplo) sacaba una propuesta distinta. Se pregunta.
+   */
+  if (insisting) {
+    return {
+      text: 'Si te vale lo que te he propuesto, pulsa «Confirmar cambio». Si quieres otra cosa, dime qué: menos tiempo, otra zona, algo más suave o más exigente.',
+      intent: 'change',
+      unknown: true,
+      verdict: 'need_info',
+      proposedTarget: null,
+      changeRequest: { kind: request.kind, focus: request.focus },
+      cancelledActivities: request.cancelledActivities,
+      reportedLoad: request.reportedLoad,
+    }
+  }
+
   return answerVerdict(verdict, request)
 }
 

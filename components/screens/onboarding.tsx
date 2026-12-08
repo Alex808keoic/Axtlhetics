@@ -245,6 +245,8 @@ function OnboardingQuestions({ onBackToIntro }: { onBackToIntro: () => void }) {
   const [sports, setSports] = useState<SportDraft[]>([])
   const [sportName, setSportName] = useState('')
   const [index, setIndex] = useState(0)
+  // La edad no se da por buena sin tocarla: antes se guardaban 15 años a quien pulsaba «Continuar» (auditoría B4).
+  const [ageChosen, setAgeChosen] = useState(false)
   const [saving, setSaving] = useState(false)
   // Una nota de salud escrita y aún sin leer no deja avanzar (D-064).
   const [healthPending, setHealthPending] = useState(false)
@@ -270,7 +272,7 @@ function OnboardingQuestions({ onBackToIntro }: { onBackToIntro: () => void }) {
         id: 'age',
         question: '¿Cuántos años tienes?',
         hint: 'AXIS la usa para interpretar tu descanso: la referencia de sueño no es la misma a los 15 que a los 40.',
-        canContinue: true,
+        canContinue: ageChosen,
       },
       {
         key: 'goals',
@@ -382,7 +384,7 @@ function OnboardingQuestions({ onBackToIntro }: { onBackToIntro: () => void }) {
     }
 
     return [...base, ...perSport, axis]
-  }, [draft.name, draft.goals, draft.availableWeekdays, draft.background, draft.health, healthPending, measures, tape, sports])
+  }, [draft.name, ageChosen, draft.goals, draft.availableWeekdays, draft.background, draft.health, healthPending, measures, tape, sports])
 
   const safeIndex = Math.min(index, steps.length - 1)
   const step = steps[safeIndex]
@@ -554,7 +556,20 @@ function OnboardingQuestions({ onBackToIntro }: { onBackToIntro: () => void }) {
           )}
 
           {step.id === 'age' && (
-            <BigStepper label="Edad" value={draft.age} unit="años" min={10} max={99} onChange={(age) => patch({ age })} />
+            <BigStepper
+              label="Edad"
+              value={draft.age}
+              unit="años"
+              min={10}
+              max={99}
+              empty={!ageChosen}
+              emptyHint="Toca − o + para elegirla"
+              onChange={(age) => {
+                // El primer toque solo descubre el número; después ya cambia.
+                if (!ageChosen) setAgeChosen(true)
+                else patch({ age })
+              }}
+            />
           )}
 
           {step.id === 'goals' && (
@@ -892,6 +907,8 @@ function BigStepper({
   step = 1,
   min,
   max,
+  empty = false,
+  emptyHint,
   onChange,
 }: {
   label: string
@@ -900,6 +917,9 @@ function BigStepper({
   step?: number
   min: number
   max: number
+  /** Sin elegir todavía: se ve «—» y el primer toque descubre el valor. */
+  empty?: boolean
+  emptyHint?: string
   onChange: (next: number) => void
 }) {
   const clampTo = (next: number) => Math.min(Math.max(next, min), max)
@@ -919,9 +939,9 @@ function BigStepper({
       </button>
       <div className="min-w-0 text-center">
         <p className="text-hero font-bold tabular-nums">
-          {value}
+          {empty ? '—' : value}
         </p>
-        <p className="mt-1 text-callout text-muted-foreground">{unit}</p>
+        <p className="mt-1 text-callout text-muted-foreground">{empty && emptyHint ? emptyHint : unit}</p>
       </div>
       <button
         type="button"
