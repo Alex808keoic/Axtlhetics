@@ -85,10 +85,10 @@ test('empezar con margen: quien nunca entrenó o vuelve de un parón largo, en s
   assert.equal(isRampUp(profile(), []), false, 'sin contestar no se supone nada')
 })
 
-test('sin visto bueno del médico no hay día fuerte, y AXIS lo dice', () => {
+test('sin visto bueno del médico no hay día fuerte, solo sesiones suaves (D-107), y AXIS lo dice', () => {
   assert.equal(decideFor(profile()).primary.session?.intensity, 'alta', 'el mismo día, sin el «sí», es fuerte')
   const primary = decideFor(profile({ health: { flags: ['corazon'], cleared: false } })).primary
-  assert.equal(primary.session?.intensity, 'moderada')
+  assert.equal(primary.session?.intensity, 'ligera')
   assert.ok(primary.factors.some((factor) => factor.key === 'health_check'))
   assert.ok(!primary.factors.some((factor) => factor.key === 'hard_day'))
 })

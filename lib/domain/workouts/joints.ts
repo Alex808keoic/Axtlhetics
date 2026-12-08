@@ -124,13 +124,34 @@ export const EXERCISE_JOINTS: Readonly<Record<string, readonly CareZone[]>> = {
   'curl-nordico': ['rodilla'],
 }
 
+/**
+ * Los que cargan una zona pero de forma suave y controlada, sin impacto ni
+ * flexión profunda con peso, y por eso sirven para fortalecerla cuando hay que
+ * cuidarla (D-107): con la rodilla marcada, el cuádriceps se sigue trabajando
+ * con la isométrica en pared y los isquios con el puente, en vez de quedarse
+ * sin ejercicios de pierna.
+ */
+export const GENTLE_FOR_ZONE: Readonly<Record<string, readonly CareZone[]>> = {
+  'sentadilla-isometrica-pared': ['rodilla'],
+  'puente-talones-silla': ['rodilla'],
+}
+
+/** `true` si alguna de las zonas tiene ejercicios suaves que la trabajan. */
+export function hasGentleOptions(zones: readonly CareZone[]): boolean {
+  return Object.values(GENTLE_FOR_ZONE).some((gentle) => gentle.some((zone) => zones.includes(zone)))
+}
+
 /** Las articulaciones que carga un ejercicio. Uno que no está en la tabla, ninguna. */
 export function jointsOf(exerciseId: string): readonly CareZone[] {
   return EXERCISE_JOINTS[exerciseId] ?? []
 }
 
-/** `true` si el ejercicio carga alguna de las zonas que hay que cuidar. */
+/**
+ * `true` si el ejercicio carga alguna de las zonas que hay que cuidar. Lo que
+ * la trabaja de forma suave (`GENTLE_FOR_ZONE`) no cuenta como cargarla.
+ */
 export function loadsCareZone(exerciseId: string, zones: readonly CareZone[]): boolean {
   if (zones.length === 0) return false
-  return jointsOf(exerciseId).some((joint) => zones.includes(joint))
+  const gentle = GENTLE_FOR_ZONE[exerciseId] ?? []
+  return jointsOf(exerciseId).some((joint) => zones.includes(joint) && !gentle.includes(joint))
 }

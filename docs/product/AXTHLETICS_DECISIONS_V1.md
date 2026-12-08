@@ -2991,6 +2991,18 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
+## D-107 — Auditoría del entrenador, tanda 2: salud, descansos, calentamiento y rodilla
+
+**Fecha:** 2026-12-08 · **Estado:** aprobada e implementada · Aprobada por Alex punto a punto (auditoría, grupo 2: puntos 6, 8, 14, 16 y 21). Los puntos 1, 2, 4 y 9 (menores y semana) siguen pendientes de su respuesta. Enmienda D-047, D-051, D-058 y D-086.
+
+- **Sin visto bueno médico, solo suave** (enmienda D-058). Con una señal de salud marcada (dolor de pecho, mareos, corazón…) y sin el visto bueno, **todas** las sesiones son `ligera` (`planSession`), no hay alternativa «Más intensa» y el factor `health_check` dice «solo te propongo sesiones suaves». En la conversación (`briefing.healthHold`), pedir más intensidad recibe un no fijo, como la recuperación baja: «primero necesitas el visto bueno de tu médico… márcalo en Perfil». Antes solo se quitaban los días fuertes.
+- **Descanso por tipo de ejercicio en hipertrofia** (enmienda D-047). `GOAL_PARAMS.compoundRest`: en hipertrofia, los compuestos (patrón que no es de un músculo, `isIsolation`) descansan 90–120 s; los de un músculo siguen en 60–90 s. Los demás objetivos no cambian.
+- **El mismo descanso para hombres y mujeres** (enmienda D-051). Se retira el 15 % menos de descanso con «mujer» (`FEMALE_REST_FACTOR`, `FEMALE_MIN_REST_SECONDS`): no tiene base suficiente. El peso de partida del tren superior (70 %) no cambia.
+- **Calentamiento corto hasta 45 min** (enmienda D-086/D-045). `SHORT_SESSION_MINUTES` pasa de 30 a 45: activación 30 s cada una, 1 min de movilidad y una aproximación. Lo prescrito (equilibrio, correctivos, movilidad del objetivo) se queda.
+- **La rodilla se trabaja, no se quita** (enmienda D-051). `GENTLE_FOR_ZONE` en `joints.ts`: la sentadilla isométrica en pared y el puente con talones en silla cargan la rodilla de forma suave y controlada, y con la rodilla marcada ya no quedan fuera. El factor dice «…y la trabajo con ejercicios suaves, sin impacto». La sentadilla a caja de la propuesta no existe en el catálogo (necesitaría ejercicio y figura nuevos): queda para otra vez.
+
+---
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

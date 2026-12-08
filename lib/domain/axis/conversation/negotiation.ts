@@ -808,6 +808,7 @@ function evaluateHarder(
   briefing: AxisBriefing,
   alternatives: readonly BriefingAlternative[],
 ): ChangeVerdict {
+  if (briefing.healthHold) return healthHoldRefusal()
   if (briefing.recovery.known && briefing.recovery.band === 'low') {
     return {
       outcome: 'decline',
@@ -829,6 +830,18 @@ function evaluateHarder(
         ? `${caveat}${how} Si a mitad notas que no tira, vuelve a la versión de hoy.`
         : `Hoy sí: tu recuperación está en ${briefing.recovery.value}${loadAllowsClause(briefing)}.${how}`,
     proposedTarget: asTarget(harder),
+  }
+}
+
+/**
+ * Lo que me contaste de tu salud pide el visto bueno del médico antes de apretar
+ * (D-058, D-107). Es un límite de riesgo, como la recuperación baja: no se cede.
+ */
+function healthHoldRefusal(): ChangeVerdict {
+  return {
+    outcome: 'decline',
+    text: 'Hoy no subo la intensidad. Por lo que me contaste de tu salud, primero necesitas el visto bueno de tu médico; hasta entonces, sesiones suaves. Cuando te lo dé, márcalo en Perfil y apretamos.',
+    proposedTarget: null,
   }
 }
 

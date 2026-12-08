@@ -94,7 +94,8 @@ const MAX_SETS_BY_EXPERIENCE: Record<ExperienceLevel, number> = {
  * - `repFactor` multiplica las repeticiones del catálogo, no las sustituye:
  *   una sentadilla y una flexión diamante no comparten rango.
  * - `setShift` suma series; `difficultyShift`, dificultad objetivo.
- * - `minRest`/`maxRest` acotan el descanso del catálogo.
+ * - `minRest`/`maxRest` acotan el descanso del catálogo; `compoundRest`, si
+ *   existe, lo sustituye en los ejercicios de varias articulaciones (D-107).
  */
 type GoalParams = {
   repFactor: number
@@ -102,20 +103,23 @@ type GoalParams = {
   difficultyShift: number
   minRest: number | null
   maxRest: number | null
+  /** Descanso [mínimo, máximo] de los compuestos, cuando el objetivo los separa. */
+  compoundRest: readonly [number, number] | null
   /** Cadencia cuando el ejercicio no trae una. */
   tempo: string | null
 }
 
 export const GOAL_PARAMS: Record<TrainingGoal, GoalParams> = {
   // Los compuestos de fuerza descansan al menos 2 min 30 s (D-091): con menos no se recupera la serie.
-  fuerza: { repFactor: 0.6, setShift: 1, difficultyShift: 1, minRest: 150, maxRest: null, tempo: null },
-  hipertrofia: { repFactor: 1, setShift: 0, difficultyShift: 0, minRest: 60, maxRest: 90, tempo: null },
-  rendimiento_deportivo: { repFactor: 0.7, setShift: 0, difficultyShift: 0, minRest: 90, maxRest: null, tempo: null },
-  tecnica: { repFactor: 0.8, setShift: 1, difficultyShift: -1, minRest: null, maxRest: null, tempo: '3-1-1' },
-  salud_general: { repFactor: 1, setShift: 0, difficultyShift: 0, minRest: null, maxRest: null, tempo: null },
+  fuerza: { repFactor: 0.6, setShift: 1, difficultyShift: 1, minRest: 150, maxRest: null, compoundRest: null, tempo: null },
+  // En hipertrofia, los compuestos 90–120 s y los de un músculo 60–90 s (D-107).
+  hipertrofia: { repFactor: 1, setShift: 0, difficultyShift: 0, minRest: 60, maxRest: 90, compoundRest: [90, 120], tempo: null },
+  rendimiento_deportivo: { repFactor: 0.7, setShift: 0, difficultyShift: 0, minRest: 90, maxRest: null, compoundRest: null, tempo: null },
+  tecnica: { repFactor: 0.8, setShift: 1, difficultyShift: -1, minRest: null, maxRest: null, compoundRest: null, tempo: '3-1-1' },
+  salud_general: { repFactor: 1, setShift: 0, difficultyShift: 0, minRest: null, maxRest: null, compoundRest: null, tempo: null },
   // Resistencia y movilidad tienen sesión propia; si una de fuerza les sirve, es fuerza general.
-  resistencia: { repFactor: 1, setShift: 0, difficultyShift: 0, minRest: null, maxRest: null, tempo: null },
-  movilidad: { repFactor: 1, setShift: 0, difficultyShift: 0, minRest: null, maxRest: null, tempo: null },
+  resistencia: { repFactor: 1, setShift: 0, difficultyShift: 0, minRest: null, maxRest: null, compoundRest: null, tempo: null },
+  movilidad: { repFactor: 1, setShift: 0, difficultyShift: 0, minRest: null, maxRest: null, compoundRest: null, tempo: null },
 }
 
 /** Los objetivos de repeticiones bajas (D-047): fuerza y potencia. */
@@ -225,21 +229,20 @@ export function tooHeavyToStart(
   return loads[0] > reference * MAX_START_OVERLOAD
 }
 
-/** Con «mujer» (D-051), los descansos de fuerza son un 15 % más cortos, nunca menos de 45 s. */
-export const FEMALE_REST_FACTOR = 0.85
-export const FEMALE_MIN_REST_SECONDS = 45
 /** Con «mujer» (D-051), el peso de partida del tren superior es el 70 % de la referencia. */
 export const FEMALE_UPPER_START_FACTOR = 0.7
 
-/** El descanso del catálogo, acotado por el objetivo y, en fuerza, ajustado por sexo. Los intervalos no se tocan. */
-export function restFor(exercise: Exercise, goal: TrainingGoal = DEFAULT_GOAL, sex: Sex | null = null): number {
+/**
+ * El descanso del catálogo, acotado por el objetivo. Los intervalos no se tocan.
+ * Igual para hombres y mujeres (D-107 retira el 15 % menos de D-051).
+ */
+export function restFor(exercise: Exercise, goal: TrainingGoal = DEFAULT_GOAL): number {
   if (exercise.category === 'acondicionamiento') return exercise.work.restSeconds
-  const { minRest, maxRest } = GOAL_PARAMS[goal]
+  const { minRest, maxRest, compoundRest } = GOAL_PARAMS[goal]
+  const [low, high] = compoundRest && !isIsolation(exercise) ? compoundRest : [minRest, maxRest]
   let rest = exercise.work.restSeconds
-  if (minRest !== null) rest = Math.max(rest, minRest)
-  if (maxRest !== null) rest = Math.min(rest, maxRest)
-  // Redondeado a 5 s (D-098): «2:08» en el cronómetro parece un error.
-  if (sex === 'mujer') rest = Math.max(FEMALE_MIN_REST_SECONDS, Math.round((rest * FEMALE_REST_FACTOR) / 5) * 5)
+  if (low !== null) rest = Math.max(rest, low)
+  if (high !== null) rest = Math.min(rest, high)
   return rest
 }
 
@@ -389,8 +392,13 @@ export const APPROACH_SKIP_MIN_REPS = 10
 /** Lo que prepara las piernas antes de un salto, que abre la sesión sin aproximación propia (D-086). */
 export const JUMP_APPROACH_EXERCISE = 'sentadilla'
 
-/** Hasta aquí, el calentamiento se recorta antes de quitar series (D-086). */
-export const SHORT_SESSION_MINUTES = 30
+/**
+ * Hasta aquí, el calentamiento se recorta antes de quitar series (D-086): 30 s de
+ * cada activación, 1 min de movilidad y una sola aproximación. Desde D-107, en
+ * sesiones de 45 min o menos (antes 30): un calentamiento de 10 min se comía una
+ * cuarta parte de la sesión.
+ */
+export const SHORT_SESSION_MINUTES = 45
 export const SHORT_ACTIVATION_SECONDS = 30
 export const SHORT_JOINT_MOBILITY_SECONDS = 60
 export const SHORT_APPROACH_EXERCISES = 1
@@ -1436,7 +1444,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
         reps: work.reps,
         isTimed: exercise.work.isTimed,
         suggestedWeightKg: work.weightKg,
-        restSeconds: restFor(exercise, workGoal, sex),
+        restSeconds: restFor(exercise, workGoal),
         unilateral: exercise.unilateral,
         tempo: exercise.work.tempo ?? (exercise.work.isTimed ? null : slow ? SLOW_TEMPO : GOAL_PARAMS[workGoal].tempo),
         imageUrl: exercise.imageUrl,

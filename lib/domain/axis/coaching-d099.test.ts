@@ -95,7 +95,7 @@ test('la zona a cuidar no repite cada día «si la molestia sigue» ni abre el m
   const { primary } = decide(context)
   const factor = primary.factors.find((item) => item.key === 'care_zones')
   assert.ok(factor)
-  assert.equal(factor.detail, 'Cuido tu rodilla: dejo fuera los ejercicios que la cargan.')
+  assert.equal(factor.detail, 'Cuido tu rodilla: dejo fuera los ejercicios que la cargan y la trabajo con ejercicios suaves, sin impacto.')
   assert.doesNotMatch(primary.reason, /molestia sigue/)
 })
 

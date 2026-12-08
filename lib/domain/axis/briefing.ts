@@ -24,6 +24,7 @@ import { sortScans } from '../scanner/types'
 import { recommendedPushUpVariant } from '../assessment/protocol'
 import { assessmentStatusFor, type AxisAssessmentStatus } from './assessment'
 import type { TrainingGoal } from '../profile/types'
+import { needsMedicalClearance } from '../profile/screening'
 import type { ScheduledActivity } from '../profile/types'
 import { isDatedActivity, sportsFromActivities } from '../profile/types'
 import type { RecoveryBand } from '../recovery/types'
@@ -172,6 +173,11 @@ export type AxisBriefing = {
   } | null
   recovery: BriefingRecovery
   load: BriefingLoad
+  /**
+   * Contó algo de su salud y aún no tiene el visto bueno del médico (D-058,
+   * D-107): solo sesiones suaves, y AXIS no sube la intensidad aunque se lo pidan.
+   */
+  healthHold: boolean
   proposal: BriefingProposal | null
   lastSession: BriefingSession | null
   week: BriefingWeek
@@ -371,6 +377,7 @@ export function buildBriefing(
             windowDays: load.windowDays,
           }
         : { known: false },
+    healthHold: needsMedicalClearance(context.profile),
     proposal: decision ? briefingProposal(decision, selected ?? null, override ?? null) : null,
     lastSession: lastCompleted ? briefingSession(lastCompleted) : null,
     week: {

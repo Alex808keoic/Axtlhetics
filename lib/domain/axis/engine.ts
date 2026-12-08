@@ -35,7 +35,7 @@ import { isHardDay } from './hard-day'
 import { isRampUp, needsMedicalClearance, RAMP_UP_SESSIONS } from '../profile/screening'
 import { CARE_ZONE_LABELS, type CareZone } from '../profile/types'
 import { availableEquipment } from '../workouts/equipment'
-import { loadsCareZone } from '../workouts/joints'
+import { hasGentleOptions, loadsCareZone } from '../workouts/joints'
 import { listNames } from '../shared/text'
 import type { PlannedSession, SessionFocus, SessionIntensity } from '../workouts/types'
 import { FOCUS_MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, SESSION_FOCUS_LABELS } from '../workouts/types'
@@ -193,7 +193,7 @@ function healthFactor(): AxisFactor {
   return {
     key: 'health_check',
     label: 'Visto bueno médico',
-    detail: 'Por lo que me contaste de tu salud, consulta con tu médico antes de apretar. Hasta que me digas que te ha dado el visto bueno, no te propongo días fuertes.',
+    detail: 'Por lo que me contaste de tu salud, consulta con tu médico antes de apretar. Hasta que me digas que te ha dado el visto bueno, solo te propongo sesiones suaves.',
     direction: 'limits',
   }
 }
@@ -289,7 +289,7 @@ function careZonesFactor(zones: readonly CareZone[]): AxisFactor | null {
   return {
     key: 'care_zones',
     label: 'Zonas a cuidar',
-    detail: `Cuido tu ${names}: dejo fuera los ejercicios que ${plural ? 'las' : 'la'} cargan.`,
+    detail: `Cuido tu ${names}: dejo fuera los ejercicios que ${plural ? 'las' : 'la'} cargan${hasGentleOptions(zones) ? ` y ${plural ? 'las' : 'la'} trabajo con ejercicios suaves, sin impacto` : ''}.`,
     direction: 'limits',
   }
 }
@@ -366,7 +366,8 @@ function planSession(
   // El objetivo decide el tipo de sesión (D-047); la fuerza elige su zona como siempre.
   const focus = overrides.focus ?? focusForGoal(plan.goal) ?? chooseFocus(facts, plan.blocked)
   const goal = overrides.focus ? goalForFocus(overrides.focus, plan, context) : plan.goal
-  const intensity = overrides.intensity ?? intensityFor(type)
+  // Sin visto bueno del médico, solo sesiones suaves (D-107).
+  const intensity = needsMedicalClearance(context.profile) ? 'ligera' : (overrides.intensity ?? intensityFor(type))
 
   const catalog = context.catalog.length > 0 ? context.catalog : EXERCISE_CATALOG
   const baseMinutes = overrides.minutes ?? facts.availableMinutes
@@ -496,7 +497,8 @@ function buildAlternatives(
         buildProposal(context, facts, plan, 'LIGHT_TRAINING', lighterFactors(), 'Más ligera', 'alternative_lighter'),
       )
     }
-    if (primaryType !== 'TRAINING') {
+    // Sin visto bueno del médico no hay versión más intensa (D-107).
+    if (primaryType !== 'TRAINING' && !needsMedicalClearance(context.profile)) {
       alternatives.push(
         buildProposal(context, facts, plan, 'TRAINING', harderFactors(), 'Más intensa', 'alternative_harder'),
       )

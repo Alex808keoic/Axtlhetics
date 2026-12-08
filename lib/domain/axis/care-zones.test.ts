@@ -92,15 +92,17 @@ test('sin zonas a cuidar, nada cambia', () => {
   assert.ok(!decide(context).primary.factors.some((item) => item.key === 'care_zones'))
 })
 
-test('con «mujer», descansos de fuerza un 15 % más cortos (mínimo 45 s) y los intervalos igual', () => {
-  const flexiones = findExercise('flexiones')! // 90 s
-  assert.equal(restFor(flexiones, 'salud_general', 'mujer'), 75) // 76,5 → redondeado a 5 s (D-098)
-  assert.equal(restFor(flexiones, 'salud_general', 'hombre'), 90)
-  assert.equal(restFor(flexiones, 'salud_general', null), 90)
-  const gemelos = findExercise('elevacion-gemelos')! // 45 s
-  assert.equal(restFor(gemelos, 'salud_general', 'mujer'), 45)
-  const intervalos = findExercise('burpees')!
-  assert.equal(restFor(intervalos, 'resistencia', 'mujer'), intervalos.work.restSeconds)
+test('el descanso es el mismo para hombres y mujeres (D-107)', () => {
+  const rests = (sex: 'mujer' | 'hombre') => {
+    const context = buildAxisContext({ profile: profile({ sex }), recoveryInputs: GOOD, recentSessions: [], activities: [], now: MONDAY })
+    return new Map((decide(context).primary.session?.exercises ?? []).map((e) => [`${e.exerciseId}:${e.phase ?? ''}`, e.restSeconds]))
+  }
+  const women = rests('mujer')
+  const men = rests('hombre')
+  const shared = [...women.keys()].filter((key) => men.has(key))
+  assert.ok(shared.length > 0)
+  for (const key of shared) assert.equal(women.get(key), men.get(key), key)
+  assert.equal(restFor(findExercise('flexiones')!, 'salud_general'), 90)
 })
 
 test('con «mujer», el peso de partida del tren superior es menor; el de piernas, igual', () => {

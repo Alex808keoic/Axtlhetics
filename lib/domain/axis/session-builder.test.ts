@@ -694,7 +694,8 @@ test('D-045: cada sesión de fuerza abre con el calentamiento en tres partes y y
 })
 
 test('D-045: la activación es un minuto de jumping jacks y otro de escaladores', () => {
-  const session = buildSession({ ...ROTATION, focus: 'cuerpo_completo' })
+  // Con más de 45 minutos (D-107): hasta 45, el calentamiento corto.
+  const session = buildSession({ ...ROTATION, focus: 'cuerpo_completo', availableMinutes: 60 })
   const activation = session.exercises.filter((item) => item.warmupPart === 'activacion')
   assert.deepEqual(
     activation.map((item) => [item.exerciseId, item.reps, item.isTimed]),
@@ -717,7 +718,7 @@ test('D-045: la movilidad es de la zona, una serie, sin carga ni descanso', () =
 
 test('enmienda de D-045: la movilidad articular es un solo paso libre de 2 minutos, 3 con el objetivo de movilidad', () => {
   for (const focus of ['tren_superior', 'tren_inferior', 'cuerpo_completo', 'acondicionamiento'] as const) {
-    const mobility = buildSession({ ...ROTATION, focus }).exercises.filter((item) => item.warmupPart === 'movilidad')
+    const mobility = buildSession({ ...ROTATION, focus, availableMinutes: 60 }).exercises.filter((item) => item.warmupPart === 'movilidad')
     assert.deepEqual(mobility.map((item) => [item.exerciseId, item.reps, item.isTimed]), [['movilidad-articular', 120, true]], focus)
   }
   const withGoal = buildSession({ ...ROTATION, focus: 'tren_inferior', goals: ['fuerza', 'movilidad'] })
@@ -870,7 +871,7 @@ test('D-086: un salto que abre la sesión lleva antes unas sentadillas, salvo qu
   assert.equal(exercise(exercises[firstApproach + 1].exerciseId).category, 'pliometria')
 })
 
-test('D-086: con 30 minutos o menos el calentamiento se recorta antes que las series', () => {
+test('D-086 (D-107): con 45 minutos o menos el calentamiento se recorta antes que las series', () => {
   const short = buildSession({ ...ROTATION, focus: 'tren_superior', goals: ['hipertrofia'], availableMinutes: 30 })
   assert.deepEqual(short.exercises.filter((item) => item.warmupPart === 'activacion').map((item) => item.reps), [30, 30])
   assert.equal(short.exercises.find((item) => item.exerciseId === 'movilidad-articular')?.reps, 60)
@@ -879,8 +880,10 @@ test('D-086: con 30 minutos o menos el calentamiento se recorta antes que las se
   assert.ok(short.estimatedMinutes <= 30)
   assert.ok(short.exercises.filter(isMainExercise).every((item) => item.sets >= 3), 'caben las 3 series')
 
-  // Con 31 minutos, el calentamiento completo.
-  const full = buildSession({ ...ROTATION, focus: 'tren_superior', goals: ['hipertrofia'], availableMinutes: 31 })
+  // Con 45 todavía el corto; con 46, el completo.
+  const at45 = buildSession({ ...ROTATION, focus: 'tren_superior', goals: ['hipertrofia'], availableMinutes: 45 })
+  assert.equal(at45.exercises.find((item) => item.exerciseId === 'movilidad-articular')?.reps, 60)
+  const full = buildSession({ ...ROTATION, focus: 'tren_superior', goals: ['hipertrofia'], availableMinutes: 46 })
   assert.equal(full.exercises.find((item) => item.exerciseId === 'movilidad-articular')?.reps, 120)
   // Quien busca movilidad la conserva aunque haya poco tiempo.
   const mobility = buildSession({ ...ROTATION, focus: 'tren_superior', goals: ['fuerza', 'movilidad'], availableMinutes: 30 })
