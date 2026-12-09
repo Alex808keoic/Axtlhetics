@@ -64,6 +64,7 @@ import {
   type UserProfileDraft,
 } from '../domain/profile/types'
 import { CARE_ZONE_LABELS, PRIMARY_PROFILE_ID, type CareZone } from '../domain/profile/types'
+import { withSkippedDay } from '../domain/profile/skips'
 import { withSportKnowledge } from '../domain/profile/sport-knowledge'
 import { createHealthNoteReader, type HealthReading } from '../domain/profile/health-note'
 import { computeRecoveryScore } from '../domain/recovery/score'
@@ -289,6 +290,8 @@ type AxtlheticsStore = {
   addActivity(draft: ActivityDraft): Promise<void>
   updateActivity(id: string, changes: ActivityChanges): Promise<void>
   removeActivity(id: string): Promise<void>
+  /** «Ese día no hay» (D-112): marca o desmarca un día de una actividad semanal, de hoy a la semana que viene. */
+  setActivitySkipped(id: string, day: DayKey, skipped: boolean): Promise<void>
 
   updateRecovery(patch: Partial<Omit<RecoveryInputs, 'dayKey' | 'updatedAt'>>): Promise<void>
   toggleHydrationGlass(index: number): Promise<void>
@@ -1014,6 +1017,22 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
     [activities],
   )
 
+  const setActivitySkipped = useCallback(
+    async (id: string, day: DayKey, skipped: boolean) => {
+      const current = activities.find((activity) => activity.id === id)
+      if (!current) return
+      const updated = withSkippedDay(current, day, skipped, today, nowIso())
+      if (!updated) return
+      setActivities((list) => sortActivities(list.map((activity) => (activity.id === id ? updated : activity))))
+      try {
+        await getRepositories().activities.save(updated)
+      } catch {
+        setError('No se pudo guardar la actividad.')
+      }
+    },
+    [activities, today],
+  )
+
   const removeActivity = useCallback(async (id: string) => {
     setActivities((current) => current.filter((activity) => activity.id !== id))
     try {
@@ -1619,6 +1638,11 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
         await getRepositories().activities.remove(id)
         setActivities((current) => current.filter((item) => item.id !== id))
       },
+      // «Esta semana no hay» desde la conversación (D-112), y su vuelta atrás.
+      async saveActivity(changed) {
+        await getRepositories().activities.save(changed)
+        setActivities((current) => sortActivities(current.map((item) => (item.id === changed.id ? changed : item))))
+      },
     }),
     [],
   )
@@ -1943,6 +1967,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       addActivity,
       updateActivity,
       removeActivity,
+      setActivitySkipped,
       updateRecovery,
       toggleHydrationGlass,
       openChangeConversation,
@@ -2038,6 +2063,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       addActivity,
       updateActivity,
       removeActivity,
+      setActivitySkipped,
       updateRecovery,
       toggleHydrationGlass,
       openChangeConversation,

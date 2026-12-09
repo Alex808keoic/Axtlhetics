@@ -2,6 +2,9 @@
 
 import { useState } from 'react'
 import type { WeekDayView } from '@/lib/domain/axis/week-view'
+import type { ScheduledActivity } from '@/lib/domain/profile/types'
+import { isSkippedOn, skippableDays } from '@/lib/domain/profile/skips'
+import type { DayKey } from '@/lib/domain/shared/dates'
 import { Check } from 'lucide-react'
 import { fromDayKey, WEEKDAY_INITIALS, WEEKDAY_LABELS, weekdayOfKey } from '@/lib/domain/shared/dates'
 import { cn } from '@/lib/utils'
@@ -14,7 +17,20 @@ import { cn } from '@/lib/utils'
  * hecho, un check; hoy, azul lleno; previsto, un punto azul debajo; descanso,
  * el número en gris.
  */
-export function WeekPlan({ days, className }: { days: readonly WeekDayView[]; className?: string }) {
+export function WeekPlan({
+  days,
+  activities = [],
+  today,
+  onSkip,
+  className,
+}: {
+  days: readonly WeekDayView[]
+  /** Las actividades del calendario, para decir «esta semana no hay» (D-112). */
+  activities?: readonly ScheduledActivity[]
+  today?: DayKey
+  onSkip?: (activityId: string, day: DayKey, skipped: boolean) => void
+  className?: string
+}) {
   const todayKey = days.find((day) => day.isToday)?.dayKey ?? days[0]?.dayKey
   const [selectedKey, setSelectedKey] = useState(todayKey)
   const selected = days.find((day) => day.dayKey === selectedKey) ?? days.find((day) => day.isToday) ?? null
@@ -85,7 +101,56 @@ export function WeekPlan({ days, className }: { days: readonly WeekDayView[]; cl
               AXIS lo vuelve a decidir ese día con tu recuperación.
             </p>
           )}
+          {today && onSkip && (
+            <SkipControls activities={activities} day={selected.dayKey} today={today} onSkip={onSkip} />
+          )}
         </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * «Esta semana no hay Baloncesto» y su vuelta atrás (D-112): solo para las
+ * actividades semanales de ese día, de hoy en adelante.
+ */
+function SkipControls({
+  activities,
+  day,
+  today,
+  onSkip,
+}: {
+  activities: readonly ScheduledActivity[]
+  day: DayKey
+  today: DayKey
+  onSkip: (activityId: string, day: DayKey, skipped: boolean) => void
+}) {
+  const weekly = activities.filter((activity) => skippableDays(activity, today).includes(day))
+  if (weekly.length === 0) return null
+  return (
+    <div className="mt-2 flex flex-col items-start">
+      {weekly.map((activity) =>
+        isSkippedOn(activity, day) ? (
+          <div key={activity.id} className="flex flex-wrap items-center gap-x-3">
+            <span className="text-caption text-muted-foreground">Esta semana no hay {activity.name.toLowerCase()}.</span>
+            <button
+              type="button"
+              onClick={() => onSkip(activity.id, day, false)}
+              className="ax-press min-h-11 text-subhead font-medium text-primary"
+            >
+              Sí que hay
+            </button>
+          </div>
+        ) : (
+          <button
+            key={activity.id}
+            type="button"
+            onClick={() => onSkip(activity.id, day, true)}
+            className="ax-press min-h-11 text-subhead font-medium text-primary"
+          >
+            Esta semana no hay {activity.name.toLowerCase()}
+          </button>
+        ),
       )}
     </div>
   )

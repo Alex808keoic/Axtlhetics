@@ -32,6 +32,7 @@ import {
   type ActivityIntensity,
   type ScheduledActivity,
 } from '../profile/types'
+import { isSkippedOn, skippableDayIn, skippableDays, withSkippedDay, type SkipWeek } from '../profile/skips'
 import { EXERCISE_CATALOG } from '../workouts/catalog'
 import { equipmentOf, heaviestLoad, LEGACY_EQUIPMENT, type UserEquipment } from '../workouts/equipment'
 import { gearToday } from './context'
@@ -55,6 +56,7 @@ import type { AxisContext, AxisDecision, AxisProposal, AxisRecommendationType } 
  * - `move_to_tomorrow`: hoy recuperación, mañana disponible. No copia la sesión.
  * - `add_dated_activity`: registrar el partido de mañana.
  * - `train_without_equipment`: hoy, solo con el cuerpo y una silla (D-046).
+ * - `skip_activity`: esta semana (o la que viene) no hay una actividad semanal (D-112).
  */
 export type AxisActionType =
   | 'change_training'
@@ -62,6 +64,7 @@ export type AxisActionType =
   | 'move_to_tomorrow'
   | 'add_dated_activity'
   | 'train_without_equipment'
+  | 'skip_activity'
 
 /** La opción concreta a la que se quiere cambiar, en términos estables. */
 export type AxisActionTarget = {
@@ -111,6 +114,14 @@ export type AddDatedActivityAction = AxisActionBase & {
   activity: DatedActivityDraft
 }
 export type WithoutEquipmentAction = AxisActionBase & { type: 'train_without_equipment' }
+/** Los días que se marcan como «no hay» (D-112), ya resueltos contra el calendario. */
+export type SkippedActivityDay = { activityId: string; day: DayKey }
+export type SkipActivityAction = AxisActionBase & {
+  type: 'skip_activity'
+  activityName: string
+  week: SkipWeek
+  days: SkippedActivityDay[]
+}
 
 export type AxisActionProposal =
   | ChangeTrainingAction
@@ -118,6 +129,7 @@ export type AxisActionProposal =
   | SetMinutesAction
   | AddDatedActivityAction
   | WithoutEquipmentAction
+  | SkipActivityAction
 
 /** Las acciones que eligen una alternativa del motor: siempre tienen destino. */
 export type TargetedAction = ChangeTrainingAction | MoveToTomorrowAction
@@ -132,6 +144,7 @@ export type AxisActionEffect =
   | { kind: 'move_to_tomorrow' }
   | { kind: 'add_dated_activity'; intensity: ActivityIntensity }
   | { kind: 'train_without_equipment' }
+  | { kind: 'skip_activity'; activityName: string; week: SkipWeek }
 
 /**
  * Estado de una acción dentro de la conversación. Vive en la memoria del día.
@@ -290,7 +303,30 @@ export function validateAction(
       return validateDatedActivity(action.activity, context)
     case 'train_without_equipment':
       return validateWithoutEquipment(context)
+    case 'skip_activity':
+      return validateSkipActivity(action, context)
   }
+}
+
+/** «Esta semana no hay» (D-112): cada día sigue siendo de esa actividad, marcable y sin marcar. */
+function validateSkipActivity(action: SkipActivityAction, context: AxisContext): AxisActionValidation {
+  if (action.days.length === 0) {
+    return { ok: false, reason: 'sin_efecto', message: `No te queda ${action.activityName.toLowerCase()} esa semana.` }
+  }
+  for (const { activityId, day } of action.days) {
+    const activity = context.activities.find((item) => item.id === activityId)
+    if (!activity || !skippableDays(activity, context.dayKey).includes(day)) {
+      return { ok: false, reason: 'no_permitida', message: 'Tu calendario ha cambiado desde que te lo propuse. Vuelve a pedírmelo.' }
+    }
+  }
+  const pending = action.days.filter(({ activityId, day }) => {
+    const activity = context.activities.find((item) => item.id === activityId)
+    return activity && !isSkippedOn(activity, day)
+  })
+  if (pending.length === 0) {
+    return { ok: false, reason: 'sin_efecto', message: `Ya lo tengo: esa semana no hay ${action.activityName.toLowerCase()}.` }
+  }
+  return { ok: true, target: null }
 }
 
 /** Hoy sin material (D-046): solo si hoy había material que quitar. */
@@ -593,6 +629,56 @@ export function buildWithoutEquipmentAction(params: {
   }
 }
 
+/**
+ * Los días de esa semana en que caen las actividades semanales con ese nombre
+ * (D-112), de hoy en adelante. Se resuelven ya, para que la acción diga qué cambia.
+ */
+export function skipDaysFor(context: AxisContext, activityName: string, week: SkipWeek): SkippedActivityDay[] {
+  const name = activityName.toLowerCase()
+  return context.activities.flatMap((activity) => {
+    if (activity.name.toLowerCase() !== name) return []
+    const day = skippableDayIn(activity, week, context.dayKey)
+    return day ? [{ activityId: activity.id, day }] : []
+  })
+}
+
+export function buildSkipActivityAction(params: {
+  context: AxisContext
+  origin: AxisProposal
+  activityName: string
+  week: SkipWeek
+  reason: string
+}): AxisActionProposal {
+  const { context, origin, activityName, week, reason } = params
+  const when = week === 'this' ? 'esta semana' : 'la semana que viene'
+  return {
+    ...baseOf(context, origin, reason),
+    type: 'skip_activity',
+    summary: `Quitar ${activityName.toLowerCase()} ${when}`,
+    activityName,
+    week,
+    days: skipDaysFor(context, activityName, week),
+  }
+}
+
+/**
+ * Las actividades tal como quedan con la acción (D-112): cada una con su día
+ * marcado. Las que ya lo tenían marcado no cambian.
+ */
+export function activitiesChangedBy(
+  action: AxisActionProposal,
+  context: AxisContext,
+  now: string = nowIso(),
+): ScheduledActivity[] {
+  if (action.type !== 'skip_activity') return []
+  return action.days.flatMap(({ activityId, day }) => {
+    const activity = context.activities.find((item) => item.id === activityId)
+    if (!activity || isSkippedOn(activity, day)) return []
+    const updated = withSkippedDay(activity, day, true, context.dayKey, now)
+    return updated ? [updated] : []
+  })
+}
+
 export function buildAddDatedActivityAction(params: {
   context: AxisContext
   origin: AxisProposal
@@ -661,6 +747,9 @@ export function dayChangesFor(
     case 'train_without_equipment':
       // Con otro material, la elección anterior puede no existir: manda la decisión nueva.
       return { withoutEquipment: true, override: null }
+    case 'skip_activity':
+      // Sin ese deporte el día puede cambiar: la elección anterior se retira y manda la decisión nueva.
+      return { override: null }
   }
 }
 

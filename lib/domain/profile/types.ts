@@ -171,6 +171,12 @@ export type ScheduledActivity = {
    * Ausente: no lo conoce, o la actividad es anterior y aún no se ha puesto al día.
    */
   sportId?: string
+  /**
+   * Días (`YYYY-MM-DD`) en que una actividad semanal no ocurre (D-112): «esta
+   * semana no hay baloncesto». Solo en las recurrentes; ausente, no se salta
+   * ninguno. Se marcan para esta semana y la siguiente.
+   */
+  skippedDates?: DayKey[]
   createdAt: string
   updatedAt: string
 }
@@ -338,10 +344,12 @@ export function isDatedActivity(
  * contar sin que nadie lo borre. Una recurrente, cada semana en su `weekday`.
  */
 export function activityOccursOn(
-  activity: Pick<ScheduledActivity, 'weekday' | 'date'>,
+  activity: Pick<ScheduledActivity, 'weekday' | 'date' | 'skippedDates'>,
   dayKey: DayKey,
 ): boolean {
   if (isDatedActivity(activity)) return activity.date === dayKey
+  // Esa semana no hay (D-112).
+  if (activity.skippedDates?.includes(dayKey)) return false
   return activity.weekday === weekdayOfKey(dayKey)
 }
 
@@ -442,5 +450,6 @@ export function isScheduledActivity(value: unknown): value is ScheduledActivity 
     return false
   }
   if (value.sportId !== undefined && typeof value.sportId !== 'string') return false
+  if (value.skippedDates !== undefined && !isArrayOf(value.skippedDates, isDayKey)) return false
   return isIsoDate(value.createdAt) && isIsoDate(value.updatedAt)
 }

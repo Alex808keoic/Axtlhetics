@@ -42,6 +42,7 @@ import { targetProgress, type TargetStatus } from '../workouts/targets'
 import { physiquePlan, planSummary } from '../scanner/physique'
 import { laggingGroup, weeklyVolume } from '../workouts/weekly-volume'
 import { blockedFocuses } from './engine'
+import { isSkippedOn, skippableDayIn, type SkipWeek } from '../profile/skips'
 import { deriveFacts } from './facts'
 import { summarizeModifications } from '../workouts/modification-summary'
 import type { ReportedLoadMemory } from './memory'
@@ -236,7 +237,16 @@ export type AxisBriefing = {
    * material, no se envía a la capa de lenguaje.
    */
   blockedFocuses?: SessionFocus[]
+  /**
+   * Los deportes semanales y si esta semana y la siguiente hay (D-112): para
+   * contestar «esta semana no tengo baloncesto». No va a la capa de lenguaje.
+   */
+  weeklySports?: BriefingWeeklySport[]
 }
+
+/** `none`: esa semana ya no queda ningún día; `skipped`: todos los que quedan están quitados. */
+export type BriefingSkipState = 'on' | 'skipped' | 'none'
+export type BriefingWeeklySport = { name: string; thisWeek: BriefingSkipState; nextWeek: BriefingSkipState }
 
 export type BriefingScan = {
   dayKey: DayKey
@@ -427,6 +437,7 @@ export function buildBriefing(
     scan: briefingScan(context, sessions),
     equipment: availableEquipment(gearToday(context)),
     blockedFocuses: blockedFocuses(context),
+    weeklySports: weeklySportsOf(context),
   }
 }
 
@@ -569,6 +580,24 @@ function briefingProposal(
       ? { headline: override.originHeadline, reason: override.reason }
       : null,
   }
+}
+
+/** Cada deporte semanal, con lo que queda de él esta semana y la siguiente (D-112). */
+function weeklySportsOf(context: AxisContext): BriefingWeeklySport[] {
+  const stateIn = (name: string, week: SkipWeek): BriefingSkipState => {
+    const days = context.activities.flatMap((activity) => {
+      if (activity.name !== name) return []
+      const day = skippableDayIn(activity, week, context.dayKey)
+      return day ? [isSkippedOn(activity, day)] : []
+    })
+    if (days.length === 0) return 'none'
+    return days.every(Boolean) ? 'skipped' : 'on'
+  }
+  return sportsFromActivities(context.activities).map((sport) => ({
+    name: sport.name,
+    thisWeek: stateIn(sport.name, 'this'),
+    nextWeek: stateIn(sport.name, 'next'),
+  }))
 }
 
 function briefingSession(session: WorkoutSession): BriefingSession {

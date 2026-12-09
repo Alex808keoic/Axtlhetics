@@ -3048,6 +3048,20 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
+## D-112 — «Esta semana no hay baloncesto»
+
+**Fecha:** 2026-12-09 · **Estado:** aprobado por Alex («que si una semana justamente no lo tienes… que axthletics lo sepa»; eligió hacerlo desde la semana de Entrenamiento, Perfil y el chat, para esta semana y la siguiente).
+
+- **Qué:** una actividad semanal se puede quitar de un día concreto de esta semana o de la siguiente, sin borrarla: las demás semanas sigue igual. Se puede deshacer.
+- **Cómo:** `ScheduledActivity.skippedDates` (días `YYYY-MM-DD`, solo en las recurrentes; `lib/domain/profile/skips.ts`). `activityOccursOn` los respeta, así que el motor, la semana prevista, el tope semanal, las reglas de deporte y los avisos (D-100) lo saben sin más cambios. Al guardar se olvidan los días de semanas anteriores. Sin migración: el campo es opcional; la copia de seguridad lo valida.
+- **Dónde:**
+  - **Entrenamiento:** al tocar un día de la semana con esa actividad, «Esta semana no hay …» y, si ya está quitada, «Sí que hay».
+  - **Perfil:** en cada actividad semanal, «No hay esta semana» y «No hay la que viene» (se activan y desactivan).
+  - **Chat:** «esta semana no tengo baloncesto», «la semana que viene no hay baloncesto», «esta semana se cancela el partido» (con un solo deporte) proponen la acción `skip_activity` con su botón de confirmar; se deshace como las demás (`LastApplied.replacedActivities`). Si ya está quitada o esa semana no queda ninguna, AXIS lo dice sin botón. «Hoy no hay baloncesto» sigue contando solo para hoy (D-022).
+- Los datos de qué semanas se quitan no van a la capa de lenguaje (`weeklySports` se quita en `toAiBriefing`).
+
+---
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

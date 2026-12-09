@@ -26,7 +26,9 @@
 import type { ScheduledActivity } from '../profile/types'
 import {
   activityCreatedBy,
+  activitiesChangedBy,
   buildAddDatedActivityAction,
+  buildSkipActivityAction,
   buildChangeTrainingAction,
   buildMoveToTomorrowAction,
   buildSetMinutesAction,
@@ -93,6 +95,9 @@ export function proposeAction(
   }
   if (effect?.kind === 'train_without_equipment') {
     return buildWithoutEquipmentAction(base)
+  }
+  if (effect?.kind === 'skip_activity') {
+    return buildSkipActivityAction({ ...base, activityName: effect.activityName, week: effect.week })
   }
   if (effect?.kind === 'add_dated_activity') {
     return buildAddDatedActivityAction({ ...base, activity: datedActivityDraft(day.context, effect.intensity) })
@@ -197,6 +202,8 @@ export type ApplyResult =
       override: DayPlanOverride | null
       /** La actividad que hay que guardar, si la acción crea una (D-022). */
       createdActivity: ScheduledActivity | null
+      /** Las actividades que hay que guardar cambiadas (D-112). */
+      changedActivities: ScheduledActivity[]
     }
   | { ok: false; memory: AxisDayMemory; reason: ActionCheckRejection; message: string }
 
@@ -231,12 +238,15 @@ export function applyAction(
 
   const changes = dayChangesFor(action, check.target, now)
   const createdActivity = activityCreatedBy(action, now)
-  const applied = applyDayChanges(memory, action.id, changes, createdActivity, now)
+  const changedActivities = activitiesChangedBy(action, day.context, now)
+  const replaced = changedActivities.flatMap((changed) => day.context.activities.filter((item) => item.id === changed.id))
+  const applied = applyDayChanges(memory, action.id, changes, createdActivity, now, replaced)
   return {
     ok: true,
     memory: supersedeOtherActions(applied, action.id, now),
     override: applied.override,
     createdActivity,
+    changedActivities,
   }
 }
 
@@ -309,6 +319,13 @@ function hasTypeFields(value: Record<string, unknown>): boolean {
       return isDatedActivityDraft(value.activity)
     case 'train_without_equipment':
       return true
+    case 'skip_activity':
+      return (
+        typeof value.activityName === 'string' &&
+        (value.week === 'this' || value.week === 'next') &&
+        Array.isArray(value.days) &&
+        value.days.every((item) => isRecord(item) && typeof item.activityId === 'string' && typeof item.day === 'string')
+      )
     default:
       return false
   }
@@ -362,10 +379,18 @@ export type AxisMemoryPort = {
    */
   addActivity?(activity: ScheduledActivity): Promise<void>
   removeActivity?(id: string): Promise<void>
+  /** Guardar una actividad ya existente con cambios (D-112: «esta semana no hay»). */
+  saveActivity?(activity: ScheduledActivity): Promise<void>
 }
 
 export type ExecuteResult =
-  | { ok: true; memory: AxisDayMemory; override: DayPlanOverride | null; createdActivity: ScheduledActivity | null }
+  | {
+      ok: true
+      memory: AxisDayMemory
+      override: DayPlanOverride | null
+      createdActivity: ScheduledActivity | null
+      changedActivities: ScheduledActivity[]
+    }
   | {
       ok: false
       /** La memoria a mostrar: con el error marcado, o intacta si la acción ya estaba cerrada. */
@@ -417,10 +442,25 @@ export async function executeAction(
     }
   }
 
+  // Las actividades que cambian (D-112), también antes que la memoria; si algo falla, se dejan como estaban.
+  const changed = applied.changedActivities
+  const previous = day.context.activities.filter((item) => changed.some((next) => next.id === item.id))
+  const restore = () => Promise.all(previous.map((item) => port.saveActivity?.(item).catch(() => undefined)))
+  if (changed.length > 0) {
+    if (!port.saveActivity) return failed(null)
+    try {
+      for (const item of changed) await port.saveActivity(item)
+    } catch (cause) {
+      await restore()
+      return failed(cause)
+    }
+  }
+
   try {
     await port.save(applied.memory)
   } catch (cause) {
     if (activity) await port.removeActivity?.(activity.id).catch(() => undefined)
+    if (changed.length > 0) await restore()
     return failed(cause)
   }
 
@@ -479,6 +519,7 @@ export async function undoAction(
   }
 
   const created = memory.lastApplied.createdActivity
+  const replaced = memory.lastApplied.replacedActivities ?? []
   const next = undoLastApplied(memory, actionId, now)
   const failed = (cause: unknown): UndoResult => ({
     ok: false,
@@ -491,6 +532,16 @@ export async function undoAction(
     if (!port.removeActivity || !port.addActivity) return failed(null)
     try {
       await port.removeActivity(created.id)
+    } catch (cause) {
+      return failed(cause)
+    }
+  }
+
+  // Las actividades vuelven a como estaban antes de la acción (D-112).
+  if (replaced.length > 0) {
+    if (!port.saveActivity) return failed(null)
+    try {
+      for (const item of replaced) await port.saveActivity(item)
     } catch (cause) {
       return failed(cause)
     }

@@ -51,6 +51,8 @@ import { describeSportMuscles, sportProfileFor } from '@/lib/domain/axis/knowled
 import { SportInsight } from '@/components/profile/sport-insight'
 import { equipmentOf, NO_EQUIPMENT } from '@/lib/domain/workouts/equipment'
 import { useAxtlhetics } from '@/lib/state/store'
+import { isSkippedOn, skippableDayIn } from '@/lib/domain/profile/skips'
+import { cn } from '@/lib/utils'
 
 /**
  * Perfil y actividades.
@@ -134,7 +136,7 @@ export function PerfilScreen({
   mode: 'onboarding' | 'edit'
   onClose?: () => void
 }) {
-  const { profile, activities, today, saveProfile, readHealthNote, addActivity, updateActivity, removeActivity } =
+  const { profile, activities, today, saveProfile, readHealthNote, addActivity, updateActivity, removeActivity, setActivitySkipped } =
     useAxtlhetics()
 
   const [draft, setDraft] = useState<UserProfileDraft>(() =>
@@ -389,6 +391,30 @@ export function PerfilScreen({
                     </option>
                   ))}
                 </select>
+              )}
+              {/* «Esta semana no hay» (D-112): solo las semanales. */}
+              {!isDatedActivity(activity) && (
+                <span className="mt-2 flex flex-wrap gap-1.5">
+                  {(['this', 'next'] as const).map((week) => {
+                    const day = skippableDayIn(activity, week, today)
+                    if (!day) return null
+                    const skipped = isSkippedOn(activity, day)
+                    return (
+                      <button
+                        key={week}
+                        type="button"
+                        aria-pressed={skipped}
+                        onClick={() => void setActivitySkipped(activity.id, day, !skipped)}
+                        className={cn(
+                          'ax-press min-h-11 rounded-full px-3.5 text-footnote font-semibold transition-colors',
+                          skipped ? 'bg-secondary text-primary' : 'bg-fill text-muted-foreground',
+                        )}
+                      >
+                        {week === 'this' ? 'No hay esta semana' : 'No hay la que viene'}
+                      </button>
+                    )
+                  })}
+                </span>
               )}
             </span>
             <button

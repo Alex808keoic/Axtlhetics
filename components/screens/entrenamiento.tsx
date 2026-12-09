@@ -48,7 +48,7 @@ export function EntrenamientoScreen({
   /** Abre el perfil, para contestar la evaluación inicial (D-058). */
   onOpenPerfil: () => void
 }) {
-  const { proposal, openChangeConversation, sessions, weekView, chooseNormalVersion, today, movedToTomorrow, profile, weeklyReview, plannedSessions } =
+  const { proposal, openChangeConversation, sessions, weekView, chooseNormalVersion, today, movedToTomorrow, profile, weeklyReview, plannedSessions, activities, setActivitySkipped } =
     useAxtlhetics()
 
   const trains = proposal ? isTrainingRecommendation(proposal.type) : false
@@ -235,7 +235,14 @@ export function EntrenamientoScreen({
       {quota.length > 1 && <p className="text-footnote text-muted-foreground text-pretty">{describeQuota(quota)}</p>}
       {/* El bloque en que estás (D-057). */}
       <p className="text-footnote text-muted-foreground text-pretty">{describeBlock(currentBlock(sessions, today))}</p>
-      <WeekPlan key={today} days={weekView} className="mt-5" />
+      <WeekPlan
+        key={today}
+        days={weekView}
+        activities={activities}
+        today={today}
+        onSkip={(id, day, skipped) => void setActivitySkipped(id, day, skipped)}
+        className="mt-5"
+      />
 
       <p className="mt-8 mb-3 text-subhead font-semibold">Series por músculo</p>
       <WeeklyVolume volumes={volumes} />

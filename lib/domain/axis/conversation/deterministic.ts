@@ -39,6 +39,7 @@ import { answerAssessment, asksAboutAssessment } from './assessment-answer'
 import { answerScan, asksAboutScan } from './scan-answer'
 import { CRISIS_TEXT, detectCrisis } from './crisis'
 import { detectGeneral, GENERAL_FALLBACK_TEXT } from './general'
+import { answerWeekSkip, detectWeekSkip } from './skip-week'
 import { answerSocial, detectSocial } from './social'
 import { understandMessage } from './understand'
 import { detectDiscomfortZone, detectPreference, type ExercisePreference } from './preferences'
@@ -126,6 +127,10 @@ export function answerFromBriefing(
     // «No me gustan las zancadas»: se apunta antes de leerlo como un cambio (D-037).
     const preference = detectPreference(question, briefing.equipment)
     if (preference) return answerPreference(preference)
+
+    // «Esta semana no tengo baloncesto» (D-112): antes que «semana» o un cambio de hoy.
+    const weekSkip = detectWeekSkip(question, (briefing.weeklySports ?? []).map((sport) => sport.name))
+    if (weekSkip) return answerWeekSkip(weekSkip, briefing)
 
     const statement = answerStatement(question, briefing, memory)
     if (statement) return statement

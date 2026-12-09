@@ -127,6 +127,11 @@ export type LastApplied = {
   }
   /** La actividad que creó la acción, si creó una: deshacer la retira. */
   createdActivity: ScheduledActivity | null
+  /**
+   * Las actividades que la acción cambió, como estaban antes (D-112: «esta
+   * semana no hay»). Deshacer las vuelve a guardar así. Ausente: ninguna.
+   */
+  replacedActivities?: ScheduledActivity[]
 }
 
 export const EMPTY_THREAD: AxisThreadState = {
@@ -196,7 +201,9 @@ function isLastAppliedShape(value: unknown): boolean {
     isOptionalMinutes(previous.availableMinutes) &&
     isOptionalDay(previous.movedTo) &&
     isOptionalFlag(previous.withoutEquipment) &&
-    (value.createdActivity === null || isScheduledActivity(value.createdActivity))
+    (value.createdActivity === null || isScheduledActivity(value.createdActivity)) &&
+    (value.replacedActivities === undefined ||
+      (Array.isArray(value.replacedActivities) && value.replacedActivities.every(isScheduledActivity)))
   )
 }
 
@@ -443,6 +450,7 @@ export function applyDayChanges(
   changes: DayChanges,
   createdActivity: ScheduledActivity | null,
   now: string = nowIso(),
+  replacedActivities: readonly ScheduledActivity[] = [],
 ): AxisDayMemory {
   const state = memory.actionStatuses[actionId]?.state
   if (state === 'applied' || state === 'undone') return memory
@@ -456,6 +464,7 @@ export function applyDayChanges(
       withoutEquipment: memory.withoutEquipment ?? false,
     },
     createdActivity,
+    ...(replacedActivities.length > 0 ? { replacedActivities: [...replacedActivities] } : {}),
   }
 
   return touch(
