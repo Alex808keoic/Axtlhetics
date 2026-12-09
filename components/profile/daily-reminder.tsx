@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { CalendarPlus } from 'lucide-react'
-import { FieldLabel, SectionTitle } from '@/components/profile/controls'
+import { FieldLabel } from '@/components/profile/controls'
 import { dailyReminderIcs } from '@/lib/domain/reminders/ics'
 import { formatMinutesOfDay } from '@/lib/domain/shared/dates'
 import { useAxtlhetics } from '@/lib/state/store'
@@ -33,7 +33,6 @@ export function DailyReminder() {
 
   return (
     <>
-      <SectionTitle>Recordatorio diario</SectionTitle>
       <p className="mt-1 text-footnote leading-relaxed text-muted-foreground text-pretty">
         Un aviso cada día para registrar tu recuperación. Lo añades a tu calendario y avisa aunque la app esté cerrada.
       </p>

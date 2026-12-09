@@ -5,7 +5,25 @@ import { GoalTargets } from '@/components/profile/goal-targets'
 import { DislikedExercises } from '@/components/profile/disliked-exercises'
 import { DailyReminder } from '@/components/profile/daily-reminder'
 import { TrainingNotifications } from '@/components/profile/training-notifications'
-import { ArrowLeft, ArrowRight, Plus, Trash2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  Ban,
+  Bell,
+  CalendarClock,
+  CalendarDays,
+  Cloud,
+  Download,
+  Dumbbell,
+  Flag,
+  HeartPulse,
+  Plus,
+  Target,
+  Trash2,
+  Trophy,
+  UserRound,
+} from 'lucide-react'
+import { SettingsGroup, SettingsRow } from '@/components/profile/settings-list'
+import { useBackLayer } from '@/lib/navigation/use-back'
 import { BackupControls } from '@/components/profile/backup-controls'
 import { EcosystemSharing } from '@/components/profile/ecosystem-sharing'
 import { EquipmentPicker } from '@/components/profile/equipment-picker'
@@ -17,19 +35,20 @@ import {
   FieldLabel,
   MultiChoiceGroup,
   PrimaryButton,
-  SectionTitle,
   StepperField,
   TextField,
   WeekdayPicker,
 } from '@/components/profile/controls'
-import type { ActivityIntensity, UserProfileDraft } from '@/lib/domain/profile/types'
+import type { ActivityChanges, ActivityIntensity, ScheduledActivity, UserProfile, UserProfileDraft } from '@/lib/domain/profile/types'
 import {
   ACTIVITY_INTENSITY_LABELS,
+  CARE_ZONE_LABELS,
   EXPERIENCE_LABELS,
   isDatedActivity,
   isGoalSelectionValid,
   MAX_GOALS,
   normalizeGoals,
+  sportsFromActivities,
   TRAINING_GOAL_LABELS,
   TRAINING_GOAL_ORDER,
   type ExperienceLevel,
@@ -40,6 +59,7 @@ import {
   formatMinutesOfDay,
   formatShortDate,
   minutesFromMidnight,
+  WEEKDAY_INITIALS,
   WEEKDAY_LABELS,
   weekdayOfKey,
   type DayKey,
@@ -49,8 +69,8 @@ import { MUSCLE_GROUP_LABELS, type MuscleGroup } from '@/lib/domain/workouts/typ
 import { TRACKED_GROUPS } from '@/lib/domain/workouts/weekly-volume'
 import { describeSportMuscles, sportProfileFor } from '@/lib/domain/axis/knowledge/sport-profiles'
 import { SportInsight } from '@/components/profile/sport-insight'
-import { equipmentOf, NO_EQUIPMENT } from '@/lib/domain/workouts/equipment'
-import { useAxtlhetics } from '@/lib/state/store'
+import { equipmentOf, formatWeightKg, GEAR_ITEM_LABELS, NO_EQUIPMENT } from '@/lib/domain/workouts/equipment'
+import { useAxtlhetics, type ActivityDraft } from '@/lib/state/store'
 import { isSkippedOn, skippableDayIn } from '@/lib/domain/profile/skips'
 import { cn } from '@/lib/utils'
 
@@ -129,51 +149,100 @@ function dateLabel(key: DayKey, today: DayKey): string {
   return formatShortDate(key)
 }
 
-export function PerfilScreen({
-  mode,
-  onClose,
-}: {
-  mode: 'onboarding' | 'edit'
-  onClose?: () => void
-}) {
+/** Los apartados del perfil (D-113). `root` es la lista. */
+type PerfilView =
+  | 'root'
+  | 'about'
+  | 'goal'
+  | 'health'
+  | 'availability'
+  | 'equipment'
+  | 'sports'
+  | 'targets'
+  | 'disliked'
+  | 'notifications'
+  | 'reminder'
+  | 'ecosystem'
+  | 'backup'
+  | 'delete'
+
+const VIEW_TITLE: Record<PerfilView, string> = {
+  root: 'Tu perfil',
+  about: 'Datos personales',
+  goal: 'Objetivo y experiencia',
+  health: 'Salud y zonas a cuidar',
+  availability: 'Días y duración',
+  equipment: 'Tu material',
+  sports: 'Tus deportes',
+  targets: 'Objetivos medibles',
+  disliked: 'Ejercicios que evito',
+  notifications: 'Avisos de entreno',
+  reminder: 'Recordatorio en el calendario',
+  ecosystem: 'Ecosistema AXIS y nube',
+  backup: 'Copia de seguridad',
+  delete: 'Borrar mis datos',
+}
+
+/** Los apartados que editan el perfil: se guardan con su botón; al volver sin guardar, no cambia nada. */
+const DRAFT_VIEWS: readonly PerfilView[] = ['about', 'goal', 'health', 'availability', 'equipment']
+
+function draftFrom(profile: UserProfile | null): UserProfileDraft {
+  if (!profile) return DEFAULT_DRAFT
+  return {
+    name: profile.name,
+    age: profile.age,
+    heightCm: profile.heightCm,
+    weightKg: profile.weightKg,
+    goals: [...profile.goals],
+    experience: profile.experience,
+    availableWeekdays: [...profile.availableWeekdays],
+    typicalSessionMinutes: profile.typicalSessionMinutes,
+    // Un perfil anterior a D-046 se enseña con la pesa de 5 kg que se le supone.
+    equipment: equipmentOf(profile),
+    sex: profile.sex ?? null,
+    careZones: [...(profile.careZones ?? [])],
+    ...(profile.strengthAccessories ? { strengthAccessories: true } : {}),
+    // La evaluación inicial (D-058): sin contestar sigue sin contestar hasta que se toque.
+    ...(profile.health ? { health: { ...profile.health, flags: [...profile.health.flags] } } : {}),
+    ...(profile.background ? { background: { ...profile.background } } : {}),
+  }
+}
+
+/**
+ * Perfil (D-007), ordenado como los ajustes de Mentax (D-113): una lista por
+ * grupos y, al tocar una fila, su apartado. Cada fila resume lo que hay dentro.
+ */
+export function PerfilScreen({ onClose }: { onClose?: () => void }) {
   const { profile, activities, today, saveProfile, readHealthNote, addActivity, updateActivity, removeActivity, setActivitySkipped } =
     useAxtlhetics()
 
-  const [draft, setDraft] = useState<UserProfileDraft>(() =>
-    profile
-      ? {
-          name: profile.name,
-          age: profile.age,
-          heightCm: profile.heightCm,
-          weightKg: profile.weightKg,
-          goals: [...profile.goals],
-          experience: profile.experience,
-          availableWeekdays: [...profile.availableWeekdays],
-          typicalSessionMinutes: profile.typicalSessionMinutes,
-          // Un perfil anterior a D-046 se enseña con la pesa de 5 kg que se le supone.
-          equipment: equipmentOf(profile),
-          sex: profile.sex ?? null,
-          careZones: [...(profile.careZones ?? [])],
-          ...(profile.strengthAccessories ? { strengthAccessories: true } : {}),
-          // La evaluación inicial (D-058): sin contestar sigue sin contestar hasta que se toque.
-          ...(profile.health ? { health: { ...profile.health, flags: [...profile.health.flags] } } : {}),
-          ...(profile.background ? { background: { ...profile.background } } : {}),
-        }
-      : DEFAULT_DRAFT,
-  )
+  const [view, setView] = useState<PerfilView>('root')
+  const [draft, setDraft] = useState<UserProfileDraft>(() => draftFrom(profile))
   const [saving, setSaving] = useState(false)
   // Una nota de salud escrita y aún sin leer no se guarda (D-064).
   const [healthPending, setHealthPending] = useState(false)
 
-  const isOnboarding = mode === 'onboarding'
+  const open = (next: PerfilView) => {
+    // Cada apartado empieza de lo guardado: lo que se dejó sin guardar no se arrastra.
+    setDraft(draftFrom(profile))
+    setHealthPending(false)
+    setView(next)
+    window.scrollTo({ top: 0 })
+  }
+  const toRoot = () => {
+    setView('root')
+    window.scrollTo({ top: 0 })
+  }
+  useBackLayer(view !== 'root', toRoot)
+
   const canSave =
     draft.name.trim().length > 0 &&
     draft.availableWeekdays.length > 0 &&
     isGoalSelectionValid(draft.goals) &&
     !healthPending
+  const changed = JSON.stringify(draft) !== JSON.stringify(draftFrom(profile))
 
-  const patch = (changes: Partial<UserProfileDraft>) =>
-    setDraft((current) => ({ ...current, ...changes }))
+  const patch = (changes: Partial<UserProfileDraft>) => setDraft((current) => ({ ...current, ...changes }))
 
   const toggleGoal = (goal: TrainingGoal) =>
     setDraft((current) => ({
@@ -201,159 +270,291 @@ export function PerfilScreen({
       health: draft.health ?? NO_HEALTH_FLAGS,
     })
     setSaving(false)
-    onClose?.()
+    toRoot()
   }
 
   return (
     <div className="px-5 pb-12">
       <header className="flex items-center justify-between pt-2 pb-3">
-        {isOnboarding ? (
-          <span className="text-callout font-bold tracking-[0.18em] text-foreground">
-            AXTHLETICS
-          </span>
-        ) : (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Volver"
-            className="ax-press -ml-2 flex h-11 w-11 items-center justify-center"
-          >
-            <ArrowLeft className="h-[22px] w-[22px] text-foreground" strokeWidth={1.75} />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={view === 'root' ? onClose : toRoot}
+          aria-label="Volver"
+          className="ax-press -ml-2 flex h-11 w-11 items-center justify-center"
+        >
+          <ArrowLeft className="h-[22px] w-[22px] text-foreground" strokeWidth={1.75} />
+        </button>
       </header>
 
       {/* Título grande, como el resto de pantallas (D-075). */}
-      {!isOnboarding && <h1 className="ax-enter text-title-lg font-extrabold">Tu perfil</h1>}
+      <h1 key={view} className="ax-enter text-title-lg font-extrabold text-balance">
+        {VIEW_TITLE[view]}
+      </h1>
 
-      {isOnboarding && (
-        <>
-          <h1 className="text-title-lg font-extrabold text-balance">
-            Empecemos por ti.
-          </h1>
-          <p className="mt-3 text-callout leading-relaxed text-muted-foreground text-pretty">
-            AXIS necesita conocerte para decidir qué entrenamiento tiene sentido cada día.
-            Puedes cambiarlo cuando quieras.
-          </p>
-        </>
-      )}
+      <div key={`body-${view}`} className="ax-fade">
+        {view === 'root' && <PerfilRoot onOpen={open} />}
 
-      <SectionTitle>Sobre ti</SectionTitle>
-      <div className="mt-1 divide-y divide-border">
-        <TextField
-          label="Nombre"
-          value={draft.name}
-          placeholder="¿Cómo te llamas?"
-          onChange={(name) => patch({ name })}
-        />
-        <StepperField
-          label="Edad"
-          value={draft.age}
-          unit="años"
-          min={10}
-          max={99}
-          onChange={(age) => patch({ age })}
-        />
-        <StepperField
-          label="Altura"
-          value={draft.heightCm}
-          unit="cm"
-          min={120}
-          max={230}
-          onChange={(heightCm) => patch({ heightCm })}
-        />
-        <StepperField
-          label="Peso"
-          value={draft.weightKg}
-          unit="kg"
-          step={0.5}
-          min={30}
-          max={200}
-          onChange={(weightKg) => patch({ weightKg })}
-        />
-        <SexPicker value={draft.sex} onChange={(sex) => patch({ sex })} />
-        <CareZonesPicker value={draft.careZones} onChange={(careZones) => patch({ careZones })} />
-      </div>
-
-      <SectionTitle>Tu objetivo</SectionTitle>
-      <div className="mt-1 divide-y divide-border">
-        <MultiChoiceGroup
-          label="¿Qué buscas ahora mismo?"
-          hint={`Puedes elegir hasta ${MAX_GOALS}.`}
-          options={GOAL_OPTIONS}
-          value={draft.goals}
-          max={MAX_GOALS}
-          onToggle={toggleGoal}
-        />
-        <ChoiceGroup
-          label="Experiencia entrenando"
-          options={EXPERIENCE_OPTIONS}
-          value={draft.experience}
-          onChange={(experience) => patch({ experience })}
-        />
-        {/* Brazos y hombros en fuerza (D-092): solo con un objetivo de fuerza, que es donde faltan. */}
-        {draft.goals.some((goal) => STRENGTH_ACCESSORY_GOALS.includes(goal)) && (
-          <div>
-            <ChoiceGroup
-              label="Brazos y hombros en las sesiones de fuerza"
-              options={ACCESSORY_OPTIONS}
-              value={draft.strengthAccessories ? 'si' : 'no'}
-              onChange={(choice) => patch({ strengthAccessories: choice === 'si' })}
+        {view === 'about' && (
+          <div className="mt-3 divide-y divide-border">
+            <TextField label="Nombre" value={draft.name} placeholder="¿Cómo te llamas?" onChange={(name) => patch({ name })} />
+            <StepperField label="Edad" value={draft.age} unit="años" min={10} max={99} onChange={(age) => patch({ age })} />
+            <StepperField label="Altura" value={draft.heightCm} unit="cm" min={120} max={230} onChange={(heightCm) => patch({ heightCm })} />
+            <StepperField
+              label="Peso"
+              value={draft.weightKg}
+              unit="kg"
+              step={0.5}
+              min={30}
+              max={200}
+              onChange={(weightKg) => patch({ weightKg })}
             />
-            <p className="-mt-1 pb-3 text-footnote text-muted-foreground">
-              Para ganar fuerza y además verte mejor: las sesiones de fuerza de tren superior o de cuerpo completo terminan con brazos u hombros, si da el tiempo.
-            </p>
+            <SexPicker value={draft.sex} onChange={(sex) => patch({ sex })} />
           </div>
         )}
-        <BackgroundPicker value={draft.background} onChange={(background) => patch({ background })} />
+
+        {view === 'goal' && (
+          <div className="mt-3 divide-y divide-border">
+            <MultiChoiceGroup
+              label="¿Qué buscas ahora mismo?"
+              hint={`Puedes elegir hasta ${MAX_GOALS}.`}
+              options={GOAL_OPTIONS}
+              value={draft.goals}
+              max={MAX_GOALS}
+              onToggle={toggleGoal}
+            />
+            <ChoiceGroup
+              label="Experiencia entrenando"
+              options={EXPERIENCE_OPTIONS}
+              value={draft.experience}
+              onChange={(experience) => patch({ experience })}
+            />
+            {/* Brazos y hombros en fuerza (D-092): solo con un objetivo de fuerza, que es donde faltan. */}
+            {draft.goals.some((goal) => STRENGTH_ACCESSORY_GOALS.includes(goal)) && (
+              <div>
+                <ChoiceGroup
+                  label="Brazos y hombros en las sesiones de fuerza"
+                  options={ACCESSORY_OPTIONS}
+                  value={draft.strengthAccessories ? 'si' : 'no'}
+                  onChange={(choice) => patch({ strengthAccessories: choice === 'si' })}
+                />
+                <p className="-mt-1 pb-3 text-footnote text-muted-foreground">
+                  Para ganar fuerza y además verte mejor: las sesiones de fuerza de tren superior o de cuerpo completo terminan con brazos u hombros, si da el tiempo.
+                </p>
+              </div>
+            )}
+            <BackgroundPicker value={draft.background} onChange={(background) => patch({ background })} />
+          </div>
+        )}
+
+        {view === 'health' && (
+          <>
+            <HealthNote
+              value={draft.health}
+              onChange={(health) => patch({ health })}
+              // En Perfil las zonas también se eligen a mano: lo leído se suma, no las sustituye.
+              onZones={(zones) => setDraft((current) => ({ ...current, careZones: mergeZones(current.careZones ?? [], zones) }))}
+              onPendingChange={setHealthPending}
+              read={readHealthNote}
+              showClearance
+            />
+            <div className="mt-4">
+              <CareZonesPicker value={draft.careZones} onChange={(careZones) => patch({ careZones })} />
+            </div>
+          </>
+        )}
+
+        {view === 'availability' && (
+          <div className="mt-3 divide-y divide-border">
+            <WeekdayPicker label="Días que puedes entrenar" value={draft.availableWeekdays} onToggle={toggleWeekday} />
+            <StepperField
+              label="Duración habitual"
+              value={draft.typicalSessionMinutes}
+              unit="min"
+              step={5}
+              min={20}
+              max={120}
+              onChange={(typicalSessionMinutes) => patch({ typicalSessionMinutes })}
+            />
+          </div>
+        )}
+
+        {view === 'equipment' && (
+          <>
+            <p className="mt-2 text-footnote leading-relaxed text-muted-foreground text-pretty">
+              AXIS solo te propone ejercicios que puedes hacer con él, y con los pesos que tienes.
+            </p>
+            <div className="mt-1">
+              <EquipmentPicker value={draft.equipment ?? NO_EQUIPMENT} onChange={(equipment) => patch({ equipment })} />
+            </div>
+          </>
+        )}
+
+        {view === 'sports' && (
+          <SportsView
+            today={today}
+            activities={activities}
+            onAdd={addActivity}
+            onUpdate={updateActivity}
+            onRemove={removeActivity}
+            onSkip={setActivitySkipped}
+          />
+        )}
+
+        {view === 'targets' && <GoalTargets />}
+        {view === 'disliked' && <DislikedExercises />}
+        {view === 'notifications' && <TrainingNotifications />}
+        {view === 'reminder' && <DailyReminder />}
+        {view === 'ecosystem' && <EcosystemSharing />}
+        {view === 'backup' && <BackupControls />}
+        {view === 'delete' && <DangerZone onCancel={toRoot} />}
+
+        {DRAFT_VIEWS.includes(view) && (
+          <div className="mt-9">
+            <PrimaryButton onClick={() => void handleSave()} disabled={!canSave || !changed || saving}>
+              {saving ? 'Guardando…' : 'Guardar cambios'}
+            </PrimaryButton>
+            {!canSave && (
+              <p className="mt-3 text-center text-caption text-muted-foreground">
+                {healthPending
+                  ? 'Pulsa «Leer» en tu nota de salud antes de guardar.'
+                  : 'Hace falta tu nombre, un objetivo y al menos un día disponible.'}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** La lista: quién eres arriba y, debajo, los grupos con lo que hay en cada uno. */
+function PerfilRoot({ onOpen }: { onOpen: (view: PerfilView) => void }) {
+  const { profile, activities, progression } = useAxtlhetics()
+  if (!profile) return null
+  const body = `${profile.age} años · ${profile.heightCm} cm · ${formatWeightKg(profile.weightKg)}`
+
+  const zones = profile.careZones ?? []
+  const healthSummary =
+    zones.length > 0
+      ? `Cuido ${zones.map((zone) => CARE_ZONE_LABELS[zone].toLowerCase()).join(', ')}`
+      : (profile.health?.flags.length ?? 0) > 0
+        ? 'Lo que me contaste de tu salud'
+        : 'Sin problemas de salud'
+  const gear = equipmentOf(profile)
+  const gearParts = [
+    ...gear.items.map((item) => GEAR_ITEM_LABELS[item]),
+    ...(gear.weights.length > 0 ? [gear.weights.length === 1 ? '1 peso' : `${gear.weights.length} pesos`] : []),
+  ]
+  const sports = sportsFromActivities(activities).map((sport) => sport.name)
+  const dated = activities.filter((activity) => isDatedActivity(activity)).length
+  const sportsSummary =
+    sports.length > 0
+      ? `${sports.join(', ')}${dated > 0 ? ` · ${dated === 1 ? '1 partido' : `${dated} partidos`}` : ''}`
+      : dated > 0
+        ? dated === 1 ? '1 partido' : `${dated} partidos`
+        : 'Ninguno todavía'
+  const targets = profile.targets?.length ?? 0
+  const disliked = profile.dislikedExercises?.length ?? 0
+
+  return (
+    <>
+      <div className="mt-4 flex items-center gap-4 rounded-2xl bg-surface p-4 shadow-card">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-secondary text-headline font-bold text-primary">
+          {profile.name.trim().charAt(0).toUpperCase() || '·'}
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-headline font-bold">{profile.name}</span>
+          <span className="block text-footnote text-muted-foreground tabular-nums">
+            Nivel {progression.level} · {progression.rankLabel}
+          </span>
+        </span>
       </div>
 
-      <SectionTitle>Tu salud</SectionTitle>
-      <HealthNote
-        value={draft.health}
-        onChange={(health) => patch({ health })}
-        // En Perfil las zonas también se eligen a mano: lo leído se suma, no las sustituye.
-        onZones={(zones) => setDraft((current) => ({ ...current, careZones: mergeZones(current.careZones ?? [], zones) }))}
-        onPendingChange={setHealthPending}
-        read={readHealthNote}
-        showClearance
-      />
-
-      <SectionTitle>Tu disponibilidad</SectionTitle>
-      <div className="mt-1 divide-y divide-border">
-        <WeekdayPicker
-          label="Días que puedes entrenar"
-          value={draft.availableWeekdays}
-          onToggle={toggleWeekday}
+      <SettingsGroup title="Tú">
+        <SettingsRow
+          icon={UserRound}
+          title="Datos personales"
+          summary={body}
+          onClick={() => onOpen('about')}
         />
-        <StepperField
-          label="Duración habitual"
-          value={draft.typicalSessionMinutes}
-          unit="min"
-          step={5}
-          min={20}
-          max={120}
-          onChange={(typicalSessionMinutes) => patch({ typicalSessionMinutes })}
+        <SettingsRow
+          icon={Target}
+          title="Objetivo y experiencia"
+          summary={`${profile.goals.map((goal) => TRAINING_GOAL_LABELS[goal]).join(', ')} · ${EXPERIENCE_LABELS[profile.experience]}`}
+          onClick={() => onOpen('goal')}
         />
-      </div>
+        <SettingsRow icon={HeartPulse} title="Salud y zonas a cuidar" summary={healthSummary} onClick={() => onOpen('health')} />
+      </SettingsGroup>
 
-      <SectionTitle>Tu material</SectionTitle>
-      <p className="mt-1 text-footnote leading-relaxed text-muted-foreground text-pretty">
-        AXIS solo te propone ejercicios que puedes hacer con él, y con los pesos que tienes.
-      </p>
-      <div className="mt-1">
-        <EquipmentPicker
-          value={draft.equipment ?? NO_EQUIPMENT}
-          onChange={(equipment) => patch({ equipment })}
+      <SettingsGroup title="Tu entrenamiento">
+        <SettingsRow
+          icon={CalendarDays}
+          title="Días y duración"
+          summary={`${profile.availableWeekdays.map((day) => WEEKDAY_INITIALS[day]).join(' ')} · ${profile.typicalSessionMinutes} min`}
+          onClick={() => onOpen('availability')}
         />
-      </div>
+        <SettingsRow
+          icon={Dumbbell}
+          title="Tu material"
+          summary={gearParts.length > 0 ? gearParts.join(', ') : 'Solo tu cuerpo y una silla'}
+          onClick={() => onOpen('equipment')}
+        />
+        <SettingsRow icon={Trophy} title="Tus deportes" summary={sportsSummary} onClick={() => onOpen('sports')} />
+        <SettingsRow
+          icon={Flag}
+          title="Objetivos medibles"
+          summary={targets > 0 ? undefined : 'Una marca a la que llegar en una fecha'}
+          trail={targets > 0 ? String(targets) : undefined}
+          onClick={() => onOpen('targets')}
+        />
+        <SettingsRow
+          icon={Ban}
+          title="Ejercicios que evito"
+          summary={disliked > 0 ? undefined : 'Los que me dices que no te gustan'}
+          trail={disliked > 0 ? String(disliked) : undefined}
+          onClick={() => onOpen('disliked')}
+        />
+      </SettingsGroup>
 
-      <SectionTitle>Tus deportes</SectionTitle>
-      <p className="mt-1 text-footnote leading-relaxed text-muted-foreground text-pretty">
+      <SettingsGroup title="Avisos">
+        <SettingsRow icon={Bell} title="Avisos de entreno" summary="Una notificación los días que toca" onClick={() => onOpen('notifications')} />
+        <SettingsRow icon={CalendarClock} title="Recordatorio en el calendario" summary="Un evento diario en tu móvil" onClick={() => onOpen('reminder')} />
+      </SettingsGroup>
+
+      <SettingsGroup
+        title="Tus datos"
+        foot="Todo vive en este móvil. Si entras con Google, también en tu copia en la nube."
+      >
+        <SettingsRow icon={Cloud} title="Ecosistema AXIS y nube" summary="Entrar con Google, compartir y copia en la nube" onClick={() => onOpen('ecosystem')} />
+        <SettingsRow icon={Download} title="Copia de seguridad" summary="Descargar o restaurar un archivo" onClick={() => onOpen('backup')} />
+        <SettingsRow icon={Trash2} title="Borrar mis datos de este móvil" tone="danger" onClick={() => onOpen('delete')} />
+      </SettingsGroup>
+    </>
+  )
+}
+
+/** Tus deportes: la lista, con «esta semana no hay» (D-112), y el alta de uno nuevo. Se guarda al momento. */
+function SportsView({
+  today,
+  activities,
+  onAdd,
+  onUpdate,
+  onRemove,
+  onSkip,
+}: {
+  today: DayKey
+  activities: readonly ScheduledActivity[]
+  onAdd: (draft: ActivityDraft) => Promise<void>
+  onUpdate: (id: string, changes: ActivityChanges) => Promise<void>
+  onRemove: (id: string) => Promise<void>
+  onSkip: (id: string, day: DayKey, skipped: boolean) => Promise<void>
+}) {
+  return (
+    <>
+      <p className="mt-2 text-footnote leading-relaxed text-muted-foreground text-pretty">
         Entrenamientos de cada semana y partidos de un día concreto. AXIS los tiene en
         cuenta para no proponerte una sesión que interfiera.
       </p>
-
       <ul className="mt-4 space-y-2.5">
         {activities.map((activity) => (
           <li
@@ -381,7 +582,7 @@ export function PerfilScreen({
               {isDatedActivity(activity) && (
                 <select
                   value={activity.date}
-                  onChange={(event) => void updateActivity(activity.id, { date: event.target.value })}
+                  onChange={(event) => void onUpdate(activity.id, { date: event.target.value })}
                   aria-label={`Fecha de ${activity.name}`}
                   className="mt-2 h-11 rounded-2xl border border-transparent bg-background focus-visible:border-primary px-3 text-subhead font-semibold outline-none"
                 >
@@ -404,7 +605,7 @@ export function PerfilScreen({
                         key={week}
                         type="button"
                         aria-pressed={skipped}
-                        onClick={() => void setActivitySkipped(activity.id, day, !skipped)}
+                        onClick={() => void onSkip(activity.id, day, !skipped)}
                         className={cn(
                           'ax-press min-h-11 rounded-full px-3.5 text-footnote font-semibold transition-colors',
                           skipped ? 'bg-secondary text-primary' : 'bg-fill text-muted-foreground',
@@ -419,7 +620,7 @@ export function PerfilScreen({
             </span>
             <button
               type="button"
-              onClick={() => void removeActivity(activity.id)}
+              onClick={() => void onRemove(activity.id)}
               aria-label={`Eliminar ${activity.name}`}
               className="ax-press flex h-11 w-11 items-center justify-center text-muted-foreground"
             >
@@ -434,30 +635,8 @@ export function PerfilScreen({
         )}
       </ul>
 
-      <ActivityForm today={today} onAdd={addActivity} />
-
-      {/* Objetivos medibles (D-035): necesitan un perfil guardado donde vivir. */}
-      {!isOnboarding && <GoalTargets />}
-      {!isOnboarding && <DislikedExercises />}
-      {!isOnboarding && <TrainingNotifications />}
-      {!isOnboarding && <DailyReminder />}
-      {!isOnboarding && <EcosystemSharing />}
-
-      <div className="mt-9">
-        <PrimaryButton onClick={() => void handleSave()} disabled={!canSave || saving}>
-          {isOnboarding ? 'Empezar' : 'Guardar cambios'}
-          {isOnboarding && <ArrowRight className="h-4 w-4" />}
-        </PrimaryButton>
-        {!canSave && (
-          <p className="mt-3 text-center text-caption text-muted-foreground">
-            Añade tu nombre, un objetivo y al menos un día disponible.
-          </p>
-        )}
-      </div>
-
-      {!isOnboarding && <BackupControls />}
-      {!isOnboarding && <DangerZone />}
-    </div>
+      <ActivityForm today={today} onAdd={onAdd} />
+    </>
   )
 }
 
@@ -471,14 +650,13 @@ export function PerfilScreen({
  * La confirmación es un segundo botón dentro de la pantalla, no un `confirm()`
  * del navegador: un diálogo del sistema rompe la interfaz y bloquea la página.
  */
-function DangerZone() {
+function DangerZone({ onCancel }: { onCancel: () => void }) {
   const { clearAllData, sessions } = useAxtlhetics()
   const [confirming, setConfirming] = useState(false)
   const [clearing, setClearing] = useState(false)
 
   return (
-    <div className="mt-10 border-t border-border px-6 pt-6 pb-10">
-      <SectionTitle>Tus datos</SectionTitle>
+    <div className="pb-10">
 
       {!confirming ? (
         <>
@@ -489,7 +667,7 @@ function DangerZone() {
           <button
             type="button"
             onClick={() => setConfirming(true)}
-            className="ax-press mt-4 min-h-11 w-full rounded-full bg-surface text-subhead font-semibold text-error"
+            className="ax-press mt-4 min-h-11 w-full rounded-full bg-surface shadow-card text-subhead font-semibold text-error"
           >
             Borrar mis datos de este móvil
           </button>
@@ -508,7 +686,10 @@ function DangerZone() {
           <div className="mt-4 flex gap-2">
             <button
               type="button"
-              onClick={() => setConfirming(false)}
+              onClick={() => {
+                setConfirming(false)
+                onCancel()
+              }}
               disabled={clearing}
               className="ax-press h-12 flex-1 rounded-full bg-surface text-subhead font-semibold disabled:opacity-40"
             >

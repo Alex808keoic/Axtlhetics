@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, Cloud, CloudOff, LogOut, RefreshCw, Share2, Unlink } from 'lucide-react'
 import { AXIS_URL } from '@/lib/ecosystem/ecosystem-client'
-import { MultiChoiceGroup, SectionTitle } from '@/components/profile/controls'
+import { MultiChoiceGroup } from '@/components/profile/controls'
 import { AXTHLETICS_METRICS, DEFAULT_METRICS, METRIC_LABELS, type AxthleticsMetric } from '@/lib/domain/ecosystem/sharing'
 import { useEcosystem } from '@/lib/ecosystem/use-ecosystem'
 import { useAxtlhetics } from '@/lib/state/store'
@@ -59,7 +59,6 @@ export function EcosystemSharing() {
 
   return (
     <>
-      <SectionTitle>Ecosistema AXIS</SectionTitle>
       <p className="mt-1 text-caption font-semibold uppercase tracking-[0.08em] text-muted-foreground">AXTHLETICS es parte del ecosistema AXIS</p>
       <p className="mt-1 text-footnote leading-relaxed text-muted-foreground text-pretty">
         AXIS es también la app que une AXTHLETICS con Finax y Mentax. Si quieres, le mandas un resumen de cada semana: solo

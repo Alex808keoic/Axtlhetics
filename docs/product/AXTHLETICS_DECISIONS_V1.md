@@ -3060,6 +3060,20 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
   - **Chat:** «esta semana no tengo baloncesto», «la semana que viene no hay baloncesto», «esta semana se cancela el partido» (con un solo deporte) proponen la acción `skip_activity` con su botón de confirmar; se deshace como las demás (`LastApplied.replacedActivities`). Si ya está quitada o esa semana no queda ninguna, AXIS lo dice sin botón. «Hoy no hay baloncesto» sigue contando solo para hoy (D-022).
 - Los datos de qué semanas se quitan no van a la capa de lenguaje (`weeklySports` se quita en `toAiBriefing`).
 
+## D-113 — Perfil ordenado como los ajustes de Mentax
+
+**Fecha:** 2026-12-09 · **Estado:** pedido por Alex («haz el modo de perfil más organizado y fácil de entender… como Mentax, para que sea más fácil encontrar cosas»). Modifica la presentación de D-007; no cambia qué se guarda.
+
+- **Qué:** Perfil deja de ser un formulario largo. Arriba, una tarjeta con el nombre y el nivel (D-071); debajo, grupos con título y filas que abren su apartado. Cada fila resume lo que hay dentro (edad y medidas, objetivos, días, material, deportes, cuántos objetivos medibles o ejercicios evitados).
+- **Grupos:**
+  - **Tú:** Datos personales · Objetivo y experiencia · Salud y zonas a cuidar.
+  - **Tu entrenamiento:** Días y duración · Tu material · Tus deportes (con «No hay esta semana», D-112) · Objetivos medibles · Ejercicios que evito.
+  - **Avisos:** Avisos de entreno · Recordatorio en el calendario.
+  - **Tus datos:** Ecosistema AXIS y nube · Copia de seguridad · Borrar mis datos de este móvil.
+- **Guardado:** los apartados del perfil (datos, objetivo, salud, días, material) tienen su «Guardar cambios», activo solo si algo cambió; volver sin guardar descarta. Deportes, objetivos medibles, ejercicios evitados, avisos, nube y copia se guardan al momento, como antes.
+- **Navegación:** sigue siendo una pantalla interna (no una pestaña). «Atrás» del móvil y la flecha vuelven de un apartado a la lista (`useBackLayer`). Componentes: `components/profile/settings-list.tsx` (`SettingsGroup`, `SettingsRow`).
+- El onboarding no cambia: tiene su propio flujo.
+
 ---
 
 ## Decisiones pendientes

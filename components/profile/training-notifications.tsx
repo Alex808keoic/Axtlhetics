@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Bell, BellOff, Send } from 'lucide-react'
-import { FieldLabel, SectionTitle } from '@/components/profile/controls'
+import { FieldLabel } from '@/components/profile/controls'
 import { WEEKDAY_LABELS } from '@/lib/domain/shared/dates'
 import { listNames } from '@/lib/domain/shared/text'
 import {
@@ -99,7 +99,6 @@ export function TrainingNotifications() {
 
   return (
     <>
-      <SectionTitle>Avisos de entreno</SectionTitle>
       <p className="mt-1 text-footnote leading-relaxed text-muted-foreground text-pretty">
         {weekdays.length > 0
           ? `Una notificación los días que entrenas (${days}) para que no se te pase la sesión.`

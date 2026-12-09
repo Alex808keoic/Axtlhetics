@@ -2,7 +2,6 @@
 
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Download, Upload } from 'lucide-react'
-import { SectionTitle } from '@/components/profile/controls'
 import {
   BACKUP_REJECTION_MESSAGES,
   parseBackup,
@@ -46,8 +45,7 @@ export function BackupControls() {
   }
 
   return (
-    <div className="mt-10 border-t border-border px-6 pt-6">
-      <SectionTitle>Copia de seguridad</SectionTitle>
+    <div>
       <p className="mt-2 text-footnote leading-relaxed text-muted-foreground">
         Tus datos viven solo en este dispositivo. Si el navegador libera espacio o
         cambias de teléfono, se pierden. Descarga una copia de vez en cuando y

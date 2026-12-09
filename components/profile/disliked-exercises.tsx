@@ -1,6 +1,5 @@
 'use client'
 
-import { SectionTitle } from '@/components/profile/controls'
 import { EXERCISE_CATALOG, findExercise } from '@/lib/domain/workouts/catalog'
 import { frequentlySkipped } from '@/lib/domain/workouts/history'
 import { useAxtlhetics } from '@/lib/state/store'
@@ -18,7 +17,6 @@ export function DislikedExercises() {
 
   return (
     <>
-      <SectionTitle>Ejercicios que evito proponerte</SectionTitle>
       <p className="mt-1 text-footnote leading-relaxed text-muted-foreground text-pretty">
         Mientras haya alternativas, no entran en tus sesiones.
       </p>

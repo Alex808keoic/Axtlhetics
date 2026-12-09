@@ -125,7 +125,7 @@ export default function Page() {
 
           {store.status === 'ready' && !axisOpen && perfilOpen && (
             <div className="ax-enter">
-              <PerfilScreen mode="edit" onClose={() => setPerfilOpen(false)} />
+              <PerfilScreen onClose={() => setPerfilOpen(false)} />
             </div>
           )}
 

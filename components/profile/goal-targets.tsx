@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import { FieldLabel, PrimaryButton, SectionTitle, StepperField } from '@/components/profile/controls'
+import { FieldLabel, PrimaryButton, StepperField } from '@/components/profile/controls'
 import { addDays, formatShortDate, type DayKey } from '@/lib/domain/shared/dates'
 import { EXERCISE_CATALOG, findExercise } from '@/lib/domain/workouts/catalog'
 import { TARGET_STATUS_LABELS, targetProgress } from '@/lib/domain/workouts/targets'
@@ -25,7 +25,6 @@ export function GoalTargets() {
 
   return (
     <>
-      <SectionTitle>Objetivos medibles</SectionTitle>
       <p className="mt-1 text-footnote leading-relaxed text-muted-foreground text-pretty">
         Un ejercicio, una cifra y una fecha. AXIS mide tu mejor serie y te dice si vas bien.
       </p>
