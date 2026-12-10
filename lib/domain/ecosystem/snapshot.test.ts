@@ -99,3 +99,21 @@ test('la semana en curso lleva el entreno de cada día solo si se comparten los 
   const notShared = buildWeeklySnapshots({ ...input({}, ['sleep_hours_avg']), trainingDays })
   assert.equal(notShared[notShared.length - 1].trainingDays, undefined)
 })
+
+test('las sesiones que tocaban y los días entrenados viajan con «Sesiones hechas» (D-029 de AXIS)', () => {
+  // Perfil creado un miércoles: esa semana empezó a medias y no lleva lo que tocaba.
+  const profile = { createdAt: '2026-10-14T10:00:00Z', availableWeekdays: [1, 2, 3, 4, 5], experience: 'intermedio', age: 30 } as unknown as NonNullable<SnapshotInput['data']['profile']>
+  const sessions = [session('2026-10-15'), session('2026-10-20'), session('2026-10-22', { id: 'b' }), session('2026-10-22', { id: 'c' }), session('2026-10-23', { id: 'd', status: 'abandoned' })]
+  const weeks = buildWeeklySnapshots(input({ profile, sessions, activities: [] }))
+  assert.deepEqual(weeks.map((w) => w.metrics.sessions_planned?.value), [null, 4, 4])
+  assert.deepEqual(weeks[1].sessionDays, ['2026-10-20', '2026-10-22'])
+  assert.deepEqual(weeks[2].sessionDays, [])
+  for (const w of weeks) assert.equal(validateSnapshot(w).ok, true)
+  const notShared = buildWeeklySnapshots(input({ profile, sessions }, ['sleep_hours_avg']))
+  assert.equal(notShared[1].metrics.sessions_planned, undefined)
+  assert.equal(notShared[1].sessionDays, undefined)
+})
+
+test('«Sesiones que tocaban» no se elige aparte', () => {
+  assert.equal(DEFAULT_METRICS.includes('sessions_planned'), false)
+})

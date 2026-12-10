@@ -8,7 +8,11 @@ import { METRIC_KEYS, type MetricKey } from './contract'
 
 export type AxthleticsMetric = MetricKey<'axthletics'>
 
-export const AXTHLETICS_METRICS: readonly AxthleticsMetric[] = METRIC_KEYS.axthletics
+/**
+ * Las que el usuario elige. `sessions_planned` no está: viaja sola con «Sesiones hechas» (D-029 de AXIS), porque
+ * sin lo hecho no dice nada.
+ */
+export const AXTHLETICS_METRICS: readonly AxthleticsMetric[] = METRIC_KEYS.axthletics.filter((key) => key !== 'sessions_planned')
 
 /** El consentimiento: qué métricas y desde cuándo. Ausente = no se comparte nada. */
 export type EcosystemSharing = {
@@ -29,6 +33,7 @@ export const METRIC_LABELS: Record<AxthleticsMetric, string> = {
   muscle_fatigue_avg: 'Fatiga muscular',
   recovery_score_avg: 'Recuperación',
   weight_kg: 'Peso',
+  sessions_planned: 'Sesiones que tocaban',
 }
 
 /**

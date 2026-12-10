@@ -11,11 +11,12 @@ import type { RecoveryInputs } from '../recovery/types'
 import { addDays, startOfWeek, type DayKey } from '../shared/dates'
 import { findExercise } from '../workouts/catalog'
 import { targetProgress } from '../workouts/targets'
+import { plannedSessionsPerWeek } from '../workouts/weekly-cap'
 import { SNAPSHOT_SCHEMA, type MetricValue, type Snapshot, type SnapshotGoal, type TrainingDay } from './contract'
 import type { AxthleticsMetric } from './sharing'
 
 export type SnapshotInput = {
-  data: Pick<BackupContents, 'profile' | 'sessions' | 'recovery' | 'measurements' | 'assessments'>
+  data: Pick<BackupContents, 'profile' | 'sessions' | 'recovery' | 'measurements' | 'assessments'> & Partial<Pick<BackupContents, 'activities'>>
   metrics: readonly AxthleticsMetric[]
   today: DayKey
   generatedAt: string
@@ -38,6 +39,25 @@ function average(values: readonly (number | null)[], round: (n: number) => numbe
 
 function inWeek(dayKey: DayKey, weekStart: DayKey): boolean {
   return dayKey >= weekStart && dayKey <= addDays(weekStart, 6)
+}
+
+/**
+ * Las sesiones que tocaban esa semana (D-096), las mismas que usan la revisión semanal (D-059) y el nivel (D-071),
+ * con el perfil y los deportes de hoy. Sin dato antes de tener perfil y en la semana en que se creó: esa semana
+ * empezó a medias y AXIS no debe juzgarla.
+ */
+function plannedSessions(weekStart: DayKey, input: SnapshotInput): number | null {
+  const profile = input.data.profile
+  if (!profile) return null
+  const createdDay = profile.createdAt.slice(0, 10) as DayKey
+  const createdWeek = startOfWeek(createdDay)
+  if (weekStart < createdWeek || (weekStart === createdWeek && createdDay !== createdWeek)) return null
+  return plannedSessionsPerWeek(profile, input.data.activities ?? [], weekStart)
+}
+
+/** Los días de la semana con algún entreno terminado, en orden (D-029 de AXIS). */
+function sessionDaysOf(weekStart: DayKey, input: SnapshotInput): DayKey[] {
+  return [...new Set(input.data.sessions.filter((s) => s.status === 'completed' && inWeek(s.dayKey, weekStart) && s.dayKey <= input.today).map((s) => s.dayKey))].sort()
 }
 
 function weekMetrics(weekStart: DayKey, input: SnapshotInput): Partial<Record<AxthleticsMetric, MetricValue>> {
@@ -69,10 +89,13 @@ function weekMetrics(weekStart: DayKey, input: SnapshotInput): Partial<Record<Ax
         Math.round,
       ),
     weight_kg: () => ({ value: weights.length > 0 ? weights[weights.length - 1].weightKg : null }),
+    sessions_planned: () => ({ value: plannedSessions(weekStart, input) }),
   }
 
   const metrics: Partial<Record<AxthleticsMetric, MetricValue>> = {}
   for (const key of input.metrics) metrics[key] = all[key]()
+  // Lo que tocaba viaja con lo hecho: sin «Sesiones hechas» no tiene sentido y no se pide aparte (D-029 de AXIS).
+  if (input.metrics.includes('sessions_completed')) metrics.sessions_planned = all.sessions_planned()
   return metrics
 }
 
@@ -119,6 +142,7 @@ export function buildWeeklySnapshots(input: SnapshotInput): Snapshot[] {
       generatedAt: input.generatedAt,
       metrics: weekMetrics(week, input),
       goals: week === current ? currentGoals(input) : [],
+      ...(input.metrics.includes('sessions_completed') ? { sessionDays: sessionDaysOf(week, input) } : {}),
       ...(week === current && input.trainingDays && input.metrics.includes('sessions_completed') ? { trainingDays: input.trainingDays.filter((d) => inWeek(d.date, week)).slice(0, 7).map((d) => ({ date: d.date, title: d.title ? d.title.slice(0, 120) : null, done: d.done })) } : {}),
     })
   }

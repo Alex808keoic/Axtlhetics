@@ -3076,6 +3076,16 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
+## D-114 — AXIS: los entrenos que tocaban y los días entrenados
+
+**Fecha:** 2026-12-10 · **Estado:** pedido por Alex (D-029 de AXIS: «AXIS debería ser un espacio donde rápidamente puedas ver cómo te fue la semana»). Amplía D-076; no cambia qué se elige compartir.
+
+- **Qué:** con «Sesiones hechas» compartida, cada resumen semanal lleva además `sessions_planned` (las sesiones que tocaban esa semana, `plannedSessionsPerWeek`, D-096: las mismas que usan la revisión semanal D-059 y el nivel D-071) y `sessionDays` (los días con algún entreno terminado, sin nada más). AXIS pone así la nota de Físico: entrenos hechos frente a los que tocaban.
+- **Sin interruptor propio:** viajan con «Sesiones hechas» (sin lo hecho no dicen nada), así que no aparecen en la lista de Perfil (`AXTHLETICS_METRICS` las excluye).
+- **Límites:** se calcula con el perfil y los deportes de hoy, también para semanas pasadas. Antes del perfil y en la semana en que se creó (empezada a medias) no hay dato: AXIS no juzga esa semana.
+
+---
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.
