@@ -12,7 +12,7 @@ import { addDays, startOfWeek, type DayKey } from '../shared/dates'
 import { findExercise } from '../workouts/catalog'
 import { targetProgress } from '../workouts/targets'
 import { plannedSessionsPerWeek } from '../workouts/weekly-cap'
-import { SNAPSHOT_SCHEMA, type MetricValue, type Snapshot, type SnapshotGoal, type TrainingDay } from './contract'
+import { SNAPSHOT_SCHEMA, type MetricValue, type Snapshot, type SessionMinutes, type SnapshotGoal, type TrainingDay } from './contract'
 import type { AxthleticsMetric } from './sharing'
 
 export type SnapshotInput = {
@@ -58,6 +58,16 @@ function plannedSessions(weekStart: DayKey, input: SnapshotInput): number | null
 /** Los días de la semana con algún entreno terminado, en orden (D-029 de AXIS). */
 function sessionDaysOf(weekStart: DayKey, input: SnapshotInput): DayKey[] {
   return [...new Set(input.data.sessions.filter((s) => s.status === 'completed' && inWeek(s.dayKey, weekStart) && s.dayKey <= input.today).map((s) => s.dayKey))].sort()
+}
+
+/** Los minutos entrenados cada día con algún entreno terminado (D-030 de AXIS). */
+function sessionMinutesOf(weekStart: DayKey, input: SnapshotInput): SessionMinutes[] {
+  const byDay = new Map<DayKey, number>()
+  for (const s of input.data.sessions) {
+    if (s.status !== 'completed' || !inWeek(s.dayKey, weekStart) || s.dayKey > input.today) continue
+    byDay.set(s.dayKey, (byDay.get(s.dayKey) ?? 0) + s.durationSeconds)
+  }
+  return [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([date, seconds]) => ({ date, minutes: Math.min(1440, Math.round(seconds / 60)) }))
 }
 
 function weekMetrics(weekStart: DayKey, input: SnapshotInput): Partial<Record<AxthleticsMetric, MetricValue>> {
@@ -143,6 +153,7 @@ export function buildWeeklySnapshots(input: SnapshotInput): Snapshot[] {
       metrics: weekMetrics(week, input),
       goals: week === current ? currentGoals(input) : [],
       ...(input.metrics.includes('sessions_completed') ? { sessionDays: sessionDaysOf(week, input) } : {}),
+      ...(input.metrics.includes('sessions_completed') && input.metrics.includes('training_minutes') ? { sessionMinutes: sessionMinutesOf(week, input) } : {}),
       ...(week === current && input.trainingDays && input.metrics.includes('sessions_completed') ? { trainingDays: input.trainingDays.filter((d) => inWeek(d.date, week)).slice(0, 7).map((d) => ({ date: d.date, title: d.title ? d.title.slice(0, 120) : null, done: d.done })) } : {}),
     })
   }

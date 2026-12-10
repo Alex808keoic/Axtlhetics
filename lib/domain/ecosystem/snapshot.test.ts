@@ -117,3 +117,22 @@ test('las sesiones que tocaban y los días entrenados viajan con «Sesiones hech
 test('«Sesiones que tocaban» no se elige aparte', () => {
   assert.equal(DEFAULT_METRICS.includes('sessions_planned'), false)
 })
+
+test('los minutos de cada día viajan con «Sesiones hechas» y «Minutos de entreno» (D-030 de AXIS)', () => {
+  const sessions = [
+    { ...session('2026-10-27'), durationSeconds: 45 * 60 },
+    { ...session('2026-10-29', { id: 'b' }), durationSeconds: 20 * 60 },
+    { ...session('2026-10-29', { id: 'c' }), durationSeconds: 15 * 60 + 40 },
+    { ...session('2026-10-28', { id: 'd', status: 'abandoned' }), durationSeconds: 600 },
+  ]
+  const weeks = buildWeeklySnapshots(input({ sessions }))
+  const current = weeks[weeks.length - 1]
+  assert.deepEqual(current.sessionMinutes, [
+    { date: '2026-10-27', minutes: 45 },
+    { date: '2026-10-29', minutes: 36 },
+  ])
+  assert.equal(validateSnapshot(current).ok, true)
+  const noMinutes = buildWeeklySnapshots(input({ sessions }, DEFAULT_METRICS.filter((m) => m !== 'training_minutes')))
+  assert.equal(noMinutes[noMinutes.length - 1].sessionMinutes, undefined)
+  assert.deepEqual(noMinutes[noMinutes.length - 1].sessionDays, ['2026-10-27', '2026-10-29'])
+})

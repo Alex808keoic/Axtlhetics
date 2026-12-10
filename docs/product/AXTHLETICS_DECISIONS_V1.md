@@ -3084,6 +3084,16 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 - **Sin interruptor propio:** viajan con «Sesiones hechas» (sin lo hecho no dicen nada), así que no aparecen en la lista de Perfil (`AXTHLETICS_METRICS` las excluye).
 - **Límites:** se calcula con el perfil y los deportes de hoy, también para semanas pasadas. Antes del perfil y en la semana en que se creó (empezada a medias) no hay dato: AXIS no juzga esa semana.
 
+
+---
+
+## D-115 — AXIS: los minutos de cada día entrenado
+
+**Fecha:** 2026-12-10 · **Estado:** pedido por Alex (D-030 de AXIS: una gráfica de barras de los días entrenados esta semana). Amplía D-114.
+
+- **Qué:** con «Sesiones hechas» y «Minutos de entreno» compartidas, cada resumen semanal lleva `sessionMinutes`: los minutos (suma de `durationSeconds` de las sesiones terminadas, redondeada) de cada día con algún entreno, sin nada más. AXIS dibuja con ellos la altura de cada barra.
+- Sin «Minutos de entreno», no viajan: AXIS pinta las barras de los días entrenados sin altura propia.
+
 ---
 
 ## Decisiones pendientes
