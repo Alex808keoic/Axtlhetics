@@ -234,6 +234,11 @@ export type PlannedExercise = {
   phase?: ExercisePhase
   /** La parte del calentamiento (D-045). */
   warmupPart?: WarmupPart
+  /**
+   * Superserie (D-116): los dos ejercicios con la misma letra van seguidos y se
+   * alternan serie a serie. Ausente en los que van solos.
+   */
+  superset?: string
 }
 
 /** Una sesión concreta y estructurada, no un titular. */

@@ -92,6 +92,8 @@ export type ActiveExerciseEntry = {
    * (D-055). Ausente en lo guardado antes y en los ejercicios sin carga.
    */
   loads?: number[]
+  /** Superserie (D-116): se alterna serie a serie con el de al lado que lleva la misma letra. */
+  superset?: string
 }
 
 export type ActiveWorkout = {
@@ -211,6 +213,7 @@ export function startWorkout(
       sets: [],
       ...(exercise.phase ? { phase: exercise.phase } : {}),
       ...(exercise.warmupPart ? { warmupPart: exercise.warmupPart } : {}),
+      ...(exercise.superset && !exercise.phase ? { superset: exercise.superset } : {}),
       ...withLoads(exercise.suggestedWeightKg === null ? [] : loadsOf(exercise.exerciseId)),
     })),
     exerciseIndex: 0,
@@ -227,7 +230,48 @@ export function currentEntry(workout: ActiveWorkout): ActiveExerciseEntry | null
 }
 
 export function nextEntry(workout: ActiveWorkout): ActiveExerciseEntry | null {
+  // En la segunda de una superserie, si a la primera le quedan series, se vuelve a ella (D-116).
+  const partner = partnerIndex(workout, workout.exerciseIndex)
+  if (partner !== null && partner < workout.exerciseIndex && hasSetsLeft(workout.entries[partner])) return workout.entries[partner]
+  // En la primera, si la pareja ya terminó, lo siguiente es lo que va detrás de las dos.
+  if (partner !== null && partner > workout.exerciseIndex && !hasSetsLeft(workout.entries[partner])) {
+    return workout.entries[partner + 1] ?? null
+  }
   return workout.entries[workout.exerciseIndex + 1] ?? null
+}
+
+/**
+ * La pareja de superserie del ejercicio en `index` (D-116): el de al lado con la
+ * misma letra. `null` si va solo.
+ */
+export function partnerIndex(workout: Pick<ActiveWorkout, 'entries'>, index: number): number | null {
+  const entry = workout.entries[index]
+  if (!entry?.superset || entry.phase) return null
+  for (const other of [index - 1, index + 1]) {
+    if (workout.entries[other]?.superset === entry.superset && !workout.entries[other].phase) return other
+  }
+  return null
+}
+
+function hasSetsLeft(entry: ActiveExerciseEntry): boolean {
+  return entry.sets.length < entry.targetSets
+}
+
+/**
+ * `true` si el ejercicio en `index` ya está hecho (o saltado) para la barra de
+ * progreso: lo que queda detrás del actual, salvo la primera de una superserie
+ * que aún tiene series (D-116).
+ */
+export function isExerciseDone(workout: ActiveWorkout, index: number): boolean {
+  if (index >= workout.exerciseIndex) return false
+  const entry = workout.entries[index]
+  return !(entry && partnerIndex(workout, index) === workout.exerciseIndex && hasSetsLeft(entry))
+}
+
+/** La otra mitad de la superserie del ejercicio en curso, si la hay (D-116). */
+export function supersetPartner(workout: ActiveWorkout): ActiveExerciseEntry | null {
+  const partner = partnerIndex(workout, workout.exerciseIndex)
+  return partner === null ? null : workout.entries[partner]
 }
 
 export function isFinished(workout: ActiveWorkout): boolean {
@@ -334,18 +378,42 @@ export function completeSet(workout: ActiveWorkout, now: Date = new Date()): Act
     return { ...rest, sets: [...current.sets, set] }
   })
 
-  const finishedExercise = entry.sets.length + 1 >= entry.targetSets
-  const exerciseIndex = finishedExercise ? updated.exerciseIndex + 1 : updated.exerciseIndex
+  const { exerciseIndex, restSeconds } = afterSet(updated, workout.exerciseIndex)
   const somethingLeft = exerciseIndex < updated.entries.length
 
   return {
     ...updated,
     exerciseIndex,
     rest:
-      somethingLeft && entry.restSeconds > 0 ? startRestWindow(entry.restSeconds, now) : null,
+      somethingLeft && restSeconds > 0 ? startRestWindow(restSeconds, now) : null,
     work: null,
     lastSet: { exerciseIndex: workout.exerciseIndex },
   }
+}
+
+/** Del primero de la superserie a su pareja (D-116): el mismo que prevé la sesión. */
+export const SUPERSET_SWITCH_SECONDS = 15
+
+/**
+ * Adónde se pasa tras registrar una serie del ejercicio en `index` (ya contada
+ * en `workout`) y cuánto se descansa. Solo, como siempre: la siguiente serie o
+ * el siguiente ejercicio. En superserie (D-116): de la primera a la segunda con
+ * el cambio corto; de la segunda a la primera con el descanso de la vuelta;
+ * cuando una ya no tiene series, la otra sigue sola; al acabar las dos, lo que
+ * va detrás de la pareja.
+ */
+function afterSet(workout: ActiveWorkout, index: number): { exerciseIndex: number; restSeconds: number } {
+  const entry = workout.entries[index]
+  const partner = partnerIndex(workout, index)
+  if (partner === null) {
+    return { exerciseIndex: hasSetsLeft(entry) ? index : index + 1, restSeconds: entry.restSeconds }
+  }
+  const partnerEntry = workout.entries[partner]
+  const end = Math.max(index, partner) + 1
+  if (hasSetsLeft(partnerEntry)) {
+    return { exerciseIndex: partner, restSeconds: partner > index ? SUPERSET_SWITCH_SECONDS : entry.restSeconds }
+  }
+  return { exerciseIndex: hasSetsLeft(entry) ? index : end, restSeconds: entry.restSeconds }
 }
 
 /** Descanso de más cuando no quedaba ninguna repetición (D-086). */
@@ -366,6 +434,8 @@ export function reserveQuestionFor(workout: ActiveWorkout): number | null {
   if (entry.isTimed && findExercise(entry.exerciseId)?.category === 'acondicionamiento') return null
   // Solo justo después: la serie del ejercicio en curso, o la última del que se acaba de terminar.
   if (index === workout.exerciseIndex) return index
+  // En superserie (D-116) se pasa a la pareja tras cada serie: se pregunta igual por la recién hecha.
+  if (partnerIndex(workout, index) !== null) return index
   return index === workout.exerciseIndex - 1 && entry.sets.length >= entry.targetSets ? index : null
 }
 
@@ -611,10 +681,13 @@ export function swapExercise(
   }
   const at = workout.exerciseIndex + 1
   const note = replacement.note ? `, ${replacement.note}` : ''
+  // Con series hechas, el nuevo entra detrás: la superserie se deshace y los dos van solos (D-116).
+  const partner = partnerIndex(workout, workout.exerciseIndex)
+  const base = partner === null ? workout : unpair(workout, workout.exerciseIndex, partner)
 
   return {
-    ...workout,
-    entries: [...workout.entries.slice(0, at), added, ...workout.entries.slice(at)],
+    ...base,
+    entries: [...base.entries.slice(0, at), added, ...base.entries.slice(at)],
     exerciseIndex: at,
     modifications: [
       ...workout.modifications,
@@ -623,6 +696,18 @@ export function swapExercise(
         detail: `${entry.name} → ${exercise.name} tras ${done} ${done === 1 ? 'serie' : 'series'}${note}.`,
       },
     ],
+  }
+}
+
+/** Deshace una superserie (D-116): los dos siguen como ejercicios sueltos. */
+function unpair(workout: ActiveWorkout, ...indexes: number[]): ActiveWorkout {
+  return {
+    ...workout,
+    entries: workout.entries.map((entry, i) => {
+      if (!indexes.includes(i)) return entry
+      const { superset: _superset, ...rest } = entry
+      return rest
+    }),
   }
 }
 
@@ -637,9 +722,14 @@ export function skipExercise(workout: ActiveWorkout): ActiveWorkout {
     ? []
     : [{ kind: 'exercise_skipped' as const, detail: `${entry.name} sin completar.` }]
 
+  // En superserie (D-116), la pareja sigue sola; si era la primera y le quedan series, se vuelve a ella.
+  const partner = partnerIndex(workout, workout.exerciseIndex)
+  const back = partner !== null && partner < workout.exerciseIndex && hasSetsLeft(workout.entries[partner])
+  const unpaired = partner === null ? workout : unpair(workout, workout.exerciseIndex, partner)
+
   return {
-    ...workout,
-    exerciseIndex: workout.exerciseIndex + 1,
+    ...unpaired,
+    exerciseIndex: back ? partner! : workout.exerciseIndex + 1,
     modifications: [...workout.modifications, ...skipped],
     // Saltar cierra lo que hubiera pendiente: ni descanso, ni cronómetro, ni serie que deshacer.
     rest: null,
@@ -925,6 +1015,7 @@ function isActiveEntry(value: unknown): value is ActiveExerciseEntry {
     (value.warmupPart === undefined || isWarmupPart(value.warmupPart)) &&
     (value.reserve === undefined || isRepsInReserve(value.reserve)) &&
     (value.holdReserve === undefined || isHoldReserve(value.holdReserve)) &&
+    (value.superset === undefined || typeof value.superset === 'string') &&
     isOptionalSide(value.repsLeft) &&
     isOptionalSide(value.repsRight) &&
     (value.loads === undefined ||

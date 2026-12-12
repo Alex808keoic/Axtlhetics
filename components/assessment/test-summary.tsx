@@ -57,8 +57,10 @@ export function TestSummary({
       {/* El nivel de cada prueba; con el primer test, el diagnóstico inicial (D-105). */}
       {diagnosis && <AssessmentDiagnosisCard diagnosis={diagnosis} initial={summary.isFirst} />}
 
-      {/* Con el primer test, AXIS propone objetivos medibles (D-040). */}
-      {isFirstCompletedTest(assessment, history) && <TargetRecommendations assessment={assessment} />}
+      {/* AXIS propone objetivos medibles (D-040); después del primero, solo los que sirven más (D-116). */}
+      {assessment.status === 'completed' && (
+        <TargetRecommendations assessment={assessment} first={isFirstCompletedTest(assessment, history)} />
+      )}
 
       <div className="mt-auto pt-8">
         <button

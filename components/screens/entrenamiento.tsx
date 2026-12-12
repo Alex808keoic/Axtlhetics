@@ -185,7 +185,18 @@ export function EntrenamientoScreen({
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-fill text-caption font-semibold tabular-nums text-muted-foreground">
                       {index + 1}
                     </span>
-                    <span className="min-w-0 flex-1 text-callout font-medium">{exercise.name}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-callout font-medium">{exercise.name}</span>
+                      {/* Superserie (D-116): se alterna serie a serie con su pareja. */}
+                      {exercise.superset && (
+                        <span className="block text-caption text-muted-foreground">
+                          Superserie con{' '}
+                          {main
+                            .find((other, at) => at !== index && other.superset === exercise.superset)
+                            ?.name.toLowerCase() ?? 'el siguiente'}
+                        </span>
+                      )}
+                    </span>
                     <Dose exercise={exercise} />
                   </li>
                 ))}

@@ -254,7 +254,7 @@ type AxtlheticsStore = {
   addTarget(draft: { exerciseId: string; target: number; deadline: DayKey }): Promise<void>
   removeTarget(id: string): Promise<void>
   /** Añade de una vez los objetivos que AXIS propone tras el primer test (D-040). */
-  addTargets(drafts: readonly { exerciseId: string; target: number; deadline: DayKey; startValue: number }[]): Promise<void>
+  addTargets(drafts: readonly { exerciseId: string; target: number; deadline: DayKey; startValue: number; replaces?: string }[]): Promise<void>
   /** Lo que AXIS dice sin que se lo pregunten (D-038), o `null` si no hay nada. */
   axisNote: ProactiveNote | null
   /** La revisión de la semana pasada (D-059), o `null` si no se entrenó. */
@@ -959,7 +959,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
    * uno partiría cada vez del mismo perfil y solo quedaría el último.
    */
   const addTargets = useCallback(
-    async (drafts: readonly { exerciseId: string; target: number; deadline: DayKey; startValue: number }[]) => {
+    async (drafts: readonly { exerciseId: string; target: number; deadline: DayKey; startValue: number; replaces?: string }[]) => {
       const createdAt = nowIso()
       const added: GoalTarget[] = drafts.map((draft) => ({
         id: createId(),
@@ -969,10 +969,12 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
         startValue: draft.startValue,
         createdAt,
       }))
-      await saveTargets((current) => [
-        ...current,
-        ...added.filter((target) => !current.some((other) => other.exerciseId === target.exerciseId)),
-      ])
+      // Uno que sustituye a otro que ya no sirve (D-116) lo quita en la misma escritura.
+      const replaced = new Set(drafts.flatMap((draft) => (draft.replaces ? [draft.replaces] : [])))
+      await saveTargets((current) => {
+        const kept = current.filter((target) => !replaced.has(target.id))
+        return [...kept, ...added.filter((target) => !kept.some((other) => other.exerciseId === target.exerciseId))]
+      })
     },
     [saveTargets],
   )

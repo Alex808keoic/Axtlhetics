@@ -13,10 +13,13 @@
  * 2. El lunes, la semana pasada: el resumen de su revisión (D-059) o, sin
  *    ella, sesiones, series y la zona más atrasada.
  * 3. El primer día de una semana de descarga (D-031): avisarla.
- * 4. Un objetivo medible (D-035) que va por detrás.
- * 5. Los martes, si tus pesas más pesadas ya se quedan cortas en varios
+ * 4. Con el objetivo de ganar músculo, el peso que baja (D-116), antes que la
+ *    revisión del mes (D-067).
+ * 5. Un objetivo medible (D-035) que va por detrás.
+ * 6. Los martes, si tus pesas más pesadas ya se quedan cortas en varios
  *    ejercicios (D-106): decirlo una vez por semana.
- * 6. La recuperación de hoy sin registrar.
+ * 7. Con ese objetivo, más de una semana sin pesarse (D-116).
+ * 8. La recuperación de hoy sin registrar.
  */
 
 import type { Assessment } from '../assessment/types'
@@ -33,6 +36,7 @@ import { targetProgress } from '../workouts/targets'
 import { isMainExercise, MUSCLE_GROUP_LABELS, type Exercise, type WorkoutSession } from '../workouts/types'
 import { laggingGroup, weeklyVolume } from '../workouts/weekly-volume'
 import { weeklySetTotals } from '../workouts/progress'
+import { weightNote } from './weight-note'
 
 export type ProactiveKind =
   | 'health_check'
@@ -42,6 +46,8 @@ export type ProactiveKind =
   | 'monthly_check'
   | 'goal_behind'
   | 'light_weights'
+  | 'weight_dropping'
+  | 'weigh_in'
   | 'register_recovery'
 
 export type ProactiveNote = { kind: ProactiveKind; text: string }
@@ -116,6 +122,10 @@ export function proactiveNote(input: ProactiveInput): ProactiveNote | null {
     }
   }
 
+  // El peso de quien quiere ganar músculo (D-116): si baja, antes que la revisión del mes y los objetivos.
+  const weight = weightNote(profile, input.measurements ?? [], dayKey)
+  if (weight?.kind === 'weight_dropping') return weight
+
   // La revisión del mes (D-067): lo que piden los objetivos, cada 28 días.
   if (profile) {
     const check = monthlyCheckDue({
@@ -154,6 +164,8 @@ export function proactiveNote(input: ProactiveInput): ProactiveNote | null {
       }
     }
   }
+
+  if (weight?.kind === 'weigh_in') return weight
 
   if (!input.recoveryRegistered) {
     return {

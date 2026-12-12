@@ -418,13 +418,15 @@ function weeks(
 test('sin historial la selección es la de siempre: sin uso registrado, manda la dificultad', () => {
   const session = buildSession({ ...ROTATION, focus: 'tren_superior' })
   // En 45 min, con la duración real (D-050), caben cinco.
-  // Por patrones (D-073): empuje horizontal, tirón, empuje vertical, el otro tirón y un brazo.
+  // Por patrones (D-073): empuje horizontal, tirón, empuje vertical, el otro tirón y los brazos.
+  // Con superseries (D-116) cabe uno más: el curl, pareja del tríceps.
   assert.deepEqual(ids(session), [
     'flexiones',
     'remo-unilateral',
     'press-hombro-unilateral',
     'pullover-con-pesa',
     'extension-triceps-unilateral',
+    'curl-biceps-unilateral',
   ])
   assert.ok(session.estimatedMinutes <= 45)
 })

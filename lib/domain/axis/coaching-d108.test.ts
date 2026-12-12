@@ -98,8 +98,19 @@ test('el viernes limpio, con las piernas atrasadas, es día de piernas y se expl
   assert.equal(facts.legDayDue, true)
   const context = buildAxisContext({ profile: profile(), recoveryInputs: recovery('2027-01-08'), recentSessions: [upper('2027-01-04')], activities: SPORTS, now: friday })
   const { primary } = decide(context)
-  assert.equal(primary.session?.focus, 'tren_inferior')
+  // Principiante con 3 sesiones (D-116): el día de piernas es de cuerpo completo, con piernas.
+  assert.equal(primary.session?.focus, 'cuerpo_completo')
+  assert.ok(primary.session?.muscleGroups.includes('piernas'))
   assert.ok(primary.factors.some((f) => f.key === 'leg_day'))
+  // Con más experiencia sigue siendo de tren inferior.
+  const advanced = buildAxisContext({
+    profile: profile({ experience: 'intermedio' }),
+    recoveryInputs: recovery('2027-01-08'),
+    recentSessions: [upper('2027-01-04')],
+    activities: SPORTS,
+    now: friday,
+  })
+  assert.equal(decide(advanced).primary.session?.focus, 'tren_inferior')
 })
 
 test('con la última sesión de la semana, las piernas van aunque sea el día después del partido', () => {
@@ -108,7 +119,8 @@ test('con la última sesión de la semana, las piernas van aunque sea el día de
   const sessions = [upper('2027-01-04'), upper('2027-01-05')]
   const facts = deriveFacts(buildAxisContext({ profile: profile({ age: 14 }), recoveryInputs: recovery('2027-01-07'), recentSessions: sessions, activities: SPORTS, now: thursday }))
   assert.equal(facts.legDayDue, true)
-  assert.equal(chooseFocus(facts), 'tren_inferior')
+  // Principiante (D-116): cuerpo completo, que también lleva piernas.
+  assert.equal(chooseFocus(facts), 'cuerpo_completo')
 })
 
 test('nunca piernas el día antes del partido', () => {

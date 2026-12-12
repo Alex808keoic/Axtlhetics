@@ -480,17 +480,26 @@ function withPriority(
       : -1
     let slot = sameFamily >= 0 ? sameFamily : samePattern
     if (slot < 0) {
+      // Nunca el único empuje, tirón o pierna de la sesión (D-116): un cuerpo completo sin empuje no lo es.
+      // Si todos lo son, entra como uno más; la duración ya se ajusta después.
+      const onlyOne = (exercise: Exercise) =>
+        PROTECTED_CATEGORIES.includes(exercise.category) &&
+        result.filter((other) => other.category === exercise.category).length === 1
       for (let i = result.length - 1; i >= 0; i--) {
-        if (!priorityIds.includes(result[i].id)) {
+        if (!priorityIds.includes(result[i].id) && !onlyOne(result[i])) {
           slot = i
           break
         }
       }
     }
     if (slot >= 0) result[slot] = wanted
+    else result.push(wanted)
   }
   return result
 }
+
+/** Lo que una sesión no se queda sin tener por meter un objetivo o un isquio (D-116). */
+const PROTECTED_CATEGORIES: readonly Exercise['category'][] = ['empuje', 'tiron', 'piernas']
 
 /**
  * Los principales del bloque abren la sesión (D-057). Cada uno ocupa el hueco
@@ -705,6 +714,83 @@ function withApproachSets(
   return result
 }
 
+// ---------------------------------------------------------------------------
+// Superseries (D-116)
+// ---------------------------------------------------------------------------
+
+/** Del primer ejercicio de la superserie a su pareja: colocarse y empezar (D-116). */
+export const SUPERSET_SWITCH_SECONDS = 15
+/** Descanso tras cada vuelta de la superserie: cada músculo descansa además la serie del otro (D-116). */
+export const SUPERSET_REST_SECONDS = 75
+/** Con más descanso que esto (fuerza con carga, D-091), los ejercicios van solos: necesitan recuperarse enteros. */
+export const SUPERSET_MAX_REST_SECONDS = 120
+/** Las sesiones que emparejan empuje con tirón y bíceps con tríceps. */
+export const SUPERSET_FOCUSES: readonly SessionFocus[] = ['tren_superior', 'cuerpo_completo']
+const SUPERSET_LETTERS = ['A', 'B', 'C'] as const
+
+type PairKind = 'empuje' | 'tiron' | 'biceps' | 'triceps'
+const PAIR_OF: Record<PairKind, PairKind> = { empuje: 'tiron', tiron: 'empuje', biceps: 'triceps', triceps: 'biceps' }
+
+/** Con qué se puede emparejar este ejercicio, o `null` si va solo. */
+function pairKindOf(planned: PlannedExercise, catalog: readonly Exercise[]): PairKind | null {
+  if (planned.phase || planned.isTimed || planned.restSeconds > SUPERSET_MAX_REST_SECONDS) return null
+  const exercise = catalog.find((item) => item.id === planned.exerciseId)
+  if (!exercise) return null
+  const pattern = patternOf(exercise)
+  if (pattern === 'biceps' || pattern === 'triceps') return pattern
+  if (isIsolation(exercise)) return null
+  return exercise.category === 'empuje' || exercise.category === 'tiron' ? exercise.category : null
+}
+
+/**
+ * Empareja el entrenamiento en superseries (D-116): cada empuje con el primer
+ * tirón libre que venga detrás, y bíceps con tríceps. La pareja pasa a ir justo
+ * detrás del primero. Los dos conservan su descanso para cuando el otro ya ha
+ * terminado; el segundo lleva el de la vuelta (`SUPERSET_REST_SECONDS`, nunca
+ * más que el suyo).
+ */
+export function withSupersets(main: readonly PlannedExercise[], catalog: readonly Exercise[]): PlannedExercise[] {
+  const result = [...main]
+  let letter = 0
+  for (let i = 0; i < result.length && letter < SUPERSET_LETTERS.length; i++) {
+    if (result[i].superset) continue
+    const kind = pairKindOf(result[i], catalog)
+    if (!kind) continue
+    const j = result.findIndex((other, at) => at > i && !other.superset && pairKindOf(other, catalog) === PAIR_OF[kind])
+    if (j < 0) continue
+    const id = SUPERSET_LETTERS[letter++]
+    const first = { ...result[i], superset: id }
+    const second = {
+      ...result[j],
+      superset: id,
+      restSeconds: Math.min(SUPERSET_REST_SECONDS, Math.max(result[i].restSeconds, result[j].restSeconds)),
+    }
+    result.splice(j, 1)
+    result[i] = first
+    result.splice(i + 1, 0, second)
+  }
+  return result
+}
+
+/**
+ * Las series de aproximación de la pareja van antes del primero (D-116): en la
+ * superserie no hay hueco entre los dos para calentar.
+ */
+function approachesBeforePairs(items: readonly PlannedExercise[]): PlannedExercise[] {
+  const result = [...items]
+  for (let k = 0; k < result.length; k++) {
+    const second = result[k]
+    if (!second.superset || second.phase) continue
+    const f = result.findIndex((item, at) => at < k && !item.phase && item.superset === second.superset)
+    if (f < 0 || f === k - 1) continue
+    const between = result.slice(f + 1, k)
+    if (!between.every((item) => item.warmupPart === 'aproximacion')) continue
+    result.splice(f + 1, between.length)
+    result.splice(f, 0, ...between)
+  }
+  return result
+}
+
 /**
  * Los pesos de la rampa hacia `workKg` con los que tiene el usuario (D-063): a
  * cada paso, el más cercano de los más ligeros que el de trabajo, siempre
@@ -839,6 +925,36 @@ export function hasMastered(
   return nextLoad(loadsFor(exercise, gear), last.weightKg ?? 0) === null
 }
 
+/**
+ * Por debajo de esta parte de lo pedido, una serie se quedó corta de verdad
+ * (D-116): 5 flexiones de 10 no son «casi», son otra variante.
+ */
+export const FALL_SHORT_SHARE = 0.7
+/** Veces seguidas (días normales) quedándose corto para bajar de variante (D-116). */
+export const FALL_SHORT_SESSIONS = 2
+
+/**
+ * `true` si las últimas `FALL_SHORT_SESSIONS` veces que se hizo este ejercicio
+ * sin peso y por repeticiones, la mejor serie no llegó al 70 % de lo pedido
+ * (D-116). Es la señal para pasar a la variante más fácil hasta dominarla.
+ */
+export function fallingShort(exercise: Exercise, history: readonly WorkoutSession[]): boolean {
+  if (exercise.work.isTimed || usesLoad(exercise)) return false
+  const recent = [...history]
+    .filter((session) => session.status === 'completed')
+    .sort((a, b) => b.dayKey.localeCompare(a.dayKey))
+    .map((session) => session.exercises.find((performed) => performed.exerciseId === exercise.id && isMainExercise(performed)))
+    .filter((performed) => performed !== undefined && performed.sets.length > 0)
+    .slice(0, FALL_SHORT_SESSIONS)
+  if (recent.length < FALL_SHORT_SESSIONS) return false
+  return recent.every((performed) => {
+    const target = performed!.targetReps
+    if (target === undefined || target <= 0) return false
+    const best = Math.max(0, ...performed!.sets.filter((set) => set.completed).map((set) => set.reps))
+    return best < target * FALL_SHORT_SHARE
+  })
+}
+
 export type SuggestedWork = {
   sets: number
   reps: number
@@ -914,8 +1030,17 @@ export function suggestWorkFor(
   }
 
   const lastWeight = baseWeight === null ? null : (last.weightKg ?? baseWeight)
+  // Sin peso y por repeticiones, se reconstruye desde lo que de verdad sale (D-116): si la
+  // última vez se pidió menos que las de partida, se parte de ahí y se sube hasta ellas.
+  const rebuilding = !usesLoad(exercise) && !exercise.work.isTimed
+  const floor = rebuilding && last.targetReps !== null ? Math.min(baseReps, last.targetReps) : baseReps
   // Lo hecho en una sesión de otro objetivo puede pasar del techo de esta (D-047): se parte del techo.
-  const lastReps = Math.min(Math.max(baseReps, last.reps), cap)
+  const lastReps = Math.min(Math.max(floor, last.reps), cap)
+
+  // Muy por debajo de lo pedido (D-116): pedir otra vez lo mismo es fallar otra vez. Se pide lo que salió.
+  if (rebuilding && !last.allSetsCompleted && last.targetReps !== null && last.reps < last.targetReps * FALL_SHORT_SHARE) {
+    return { sets, reps: Math.max(1, Math.min(last.reps, cap)), weightKg: lastWeight }
+  }
 
   if (!last.allSetsCompleted || deload) {
     return { sets, reps: lastReps, weightKg: lastWeight }
@@ -1466,6 +1591,17 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
   // Lo que cuenta para dominar y subir: en un día normal, sin los ligeros ni las descargas (D-109).
   const progress = intensity === 'ligera' || deload ? history : progressionHistory(history)
   // En descarga no se pasa a una variante más difícil: sin historial no hay «dominado».
+  /*
+   * Quedarse muy corto dos veces seguidas baja a la variante más fácil (D-116),
+   * también por debajo del nivel elegido: 5 flexiones de 10 cada semana no
+   * progresan. Cuando la fácil se domina, se vuelve a la de antes.
+   */
+  const easierIfShort = (variant: Exercise): Exercise => {
+    if (!fallingShort(variant, progress)) return variant
+    const easier = variantOf(variant, 'easier', catalog, equipment)
+    if (easier === variant || !cares(easier) || heavy(easier) || hasMastered(easier, progress, gear, goal, youth)) return variant
+    return easier
+  }
   const adapt = (exercise: Exercise) => {
     // El nivel que eligió el usuario manda sobre la dificultad objetivo (D-065): se parte de él
     // y se sube por la cadena de variantes mientras se domine, como con cualquier otro.
@@ -1477,7 +1613,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
         if (harder === level || !cares(harder) || heavy(harder)) break
         level = harder
       }
-      return level
+      return easierIfShort(level)
     }
     const variant = adaptDifficulty(exercise, target, {
       history: progress,
@@ -1489,7 +1625,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
     })
     // Una variante que carga una zona a cuidar no sustituye a la que no la carga (D-051),
     // ni una que pide más peso del que se puede empezar (D-091).
-    return cares(variant) && !heavy(variant) ? variant : exercise
+    return easierIfShort(cares(variant) && !heavy(variant) ? variant : exercise)
   }
   // Dominado y sin variante más difícil (D-089): primero la escalera (D-108) y, cuando
   // ya no da más de sí, mejor otro de su patrón si lo hay.
@@ -1551,10 +1687,12 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
       }
     })
 
+    // Empuje con tirón y bíceps con tríceps, en superseries (D-116).
+    const paired = SUPERSET_FOCUSES.includes(focus) ? withSupersets(exercises, phaseCatalog) : exercises
     const all = [
       ...activation,
       ...mobility,
-      ...(warmsUp ? withApproachSets(exercises, phaseCatalog, equipment, approachLimit, careZones, gear) : exercises),
+      ...(warmsUp ? approachesBeforePairs(withApproachSets(paired, phaseCatalog, equipment, approachLimit, careZones, gear)) : paired),
     ]
     return {
       focus,
@@ -1680,15 +1818,29 @@ export const WARMUP_TRANSITION_SECONDS = 20
  * cambio se hace durante ese tiempo. Tras el último de la sesión no hay nada.
  */
 export function estimateMinutes(exercises: readonly PlannedExercise[]): number {
+  const workOf = (item: PlannedExercise) => (item.isTimed ? item.reps : item.reps * SECONDS_PER_REP) * (item.unilateral ? 2 : 1)
   let seconds = 0
-  exercises.forEach((item, index) => {
-    const perSide = item.isTimed ? item.reps : item.reps * SECONDS_PER_REP
-    const work = perSide * (item.unilateral ? 2 : 1)
-    seconds += item.sets * work + Math.max(0, item.sets - 1) * item.restSeconds
-    if (index === exercises.length - 1) return
-    const transition = item.phase === 'calentamiento' ? WARMUP_TRANSITION_SECONDS : TRANSITION_SECONDS
-    seconds += Math.max(item.restSeconds, transition)
-  })
+  for (let index = 0; index < exercises.length; index++) {
+    const item = exercises[index]
+    const partner = exercises[index + 1]
+    let last = item
+    if (item.superset && !item.phase && partner?.superset === item.superset) {
+      // Una superserie (D-116): las dos series seguidas con el cambio entre ellas y el descanso de la vuelta.
+      const rounds = Math.max(item.sets, partner.sets)
+      seconds +=
+        item.sets * workOf(item) +
+        partner.sets * workOf(partner) +
+        Math.min(item.sets, partner.sets) * SUPERSET_SWITCH_SECONDS +
+        Math.max(0, rounds - 1) * partner.restSeconds
+      last = partner
+      index += 1
+    } else {
+      seconds += item.sets * workOf(item) + Math.max(0, item.sets - 1) * item.restSeconds
+    }
+    if (index >= exercises.length - 1) continue
+    const transition = last.phase === 'calentamiento' ? WARMUP_TRANSITION_SECONDS : TRANSITION_SECONDS
+    seconds += Math.max(last.restSeconds, transition)
+  }
   return Math.max(1, Math.round(seconds / 60))
 }
 

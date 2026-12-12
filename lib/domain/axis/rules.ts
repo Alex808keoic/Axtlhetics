@@ -688,11 +688,17 @@ export function chooseFocus(
   blocked: readonly SessionFocus[] = [],
 ): SessionFocus {
   const avoid = muscleGroupsToAvoid(facts)
-  const fewDays = facts.availableDaysPerWeek !== null && facts.availableDaysPerWeek <= FULL_BODY_MAX_DAYS
+  // Con pocos días, o principiante con 3 sesiones o menos (D-116), cada sesión es de cuerpo completo.
+  const fewDays =
+    (facts.availableDaysPerWeek !== null && facts.availableDaysPerWeek <= FULL_BODY_MAX_DAYS) || facts.fullBodyWeek === true
 
   // Con deporte de pierna, las piernas no se quedan sin día (D-108): el primero con
   // 48 h hasta el próximo partido, si van por debajo de la mitad de su objetivo.
-  if (facts.legDayDue && !fewDays && !blocked.includes('tren_inferior') && !avoid.includes('piernas')) return 'tren_inferior'
+  if (facts.legDayDue && !blocked.includes('tren_inferior') && !avoid.includes('piernas')) {
+    // En una semana de cuerpo completo (D-116), el día de piernas es uno de cuerpo completo: también las lleva.
+    if (facts.fullBodyWeek === true && !blocked.includes('cuerpo_completo')) return 'cuerpo_completo'
+    if (!fewDays) return 'tren_inferior'
+  }
 
   const scored = FOCUS_ROTATION.map((focus) => {
     const groups = FOCUS_MUSCLE_GROUPS[focus]

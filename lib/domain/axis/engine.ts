@@ -106,7 +106,9 @@ export function decide(context: AxisContext): AxisDecision {
   const careFactor = training ? careZonesFactor(context.profile?.careZones ?? []) : null
   const screeningFactor = training ? (clearance ? healthFactor() : rampUp ? rampUpFactor() : null) : null
   const sportFactor = training ? yesterdaySportFactor(facts, plan) : null
-  const legFactor = training && facts.legDayDue && (focusForGoal(plan.goal) ?? chooseFocus(facts, plan.blocked)) === 'tren_inferior' ? legDayFactor() : null
+  // En una semana de cuerpo completo (D-116), el día de piernas es uno de cuerpo completo.
+  const legFocus = focusForGoal(plan.goal) ?? chooseFocus(facts, plan.blocked)
+  const legFactor = training && facts.legDayDue && (legFocus === 'tren_inferior' || (facts.fullBodyWeek === true && legFocus === 'cuerpo_completo')) ? legDayFactor() : null
   const bodyFactor = training ? bodyBuildFactor(facts) : null
   const ageFactor = training ? youthFactor(facts, goal) : null
   const [firstRule, ...otherRules] = outcome.factors

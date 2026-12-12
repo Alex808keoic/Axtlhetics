@@ -25,6 +25,8 @@ export type LastPerformance = {
    */
   allSetsCompleted: boolean
   sets: number
+  /** Las repeticiones (o segundos) que se pedían esa vez (D-116). `null` en lo guardado sin objetivo. */
+  targetReps: number | null
   /**
    * Cuánto costó la sesión en que se hizo, 1–5 (D-019). `null` si no se
    * valoró. Modula el paso de la progresión (D-031).
@@ -88,6 +90,7 @@ export function lastPerformanceOf(
     reps: Math.max(...heaviest.map((set) => set.reps)),
     allSetsCompleted: metTarget(performed) || metTargetRaisingWeight(performed),
     sets: performed.sets.length,
+    targetReps: performed.targetReps ?? null,
     effort: session.effort ?? null,
     reserve: performed.reserve ?? performed.sets[performed.sets.length - 1]?.reserve ?? null,
     holdReserve: performed.holdReserve ?? performed.sets[performed.sets.length - 1]?.holdReserve ?? null,

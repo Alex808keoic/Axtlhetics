@@ -24,6 +24,9 @@ import type { AxisContext, AxisFacts } from './types'
 /** Las zonas entre las que se reparte la fuerza; movilidad e intervalos tienen sesión propia. */
 const STRENGTH_FOCUSES: readonly SessionFocus[] = ['tren_superior', 'tren_inferior', 'cuerpo_completo']
 
+/** Hasta cuántas sesiones a la semana un principiante entrena cuerpo completo (D-116). */
+export const FULL_BODY_BEGINNER_SESSIONS = 3
+
 /** Orden de exigencia, para poder comparar intensidades. */
 const INTENSITY_RANK: Record<string, number> = { baja: 0, media: 1, alta: 2 }
 
@@ -232,6 +235,7 @@ export function deriveFacts(context: AxisContext): AxisFacts {
     activeStreak,
     sessionsThisWeek,
     weeklySessionCap,
+    fullBodyWeek: (profile?.experience ?? 'intermedio') === 'principiante' && weeklySessionCap <= FULL_BODY_BEGINNER_SESSIONS,
     freeTrainingDaysAhead,
     age: profile?.age ?? null,
     bodyBuild: profile

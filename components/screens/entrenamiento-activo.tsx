@@ -20,7 +20,9 @@ import {
   currentVolumeKg,
   hasProgress,
   hasTrainingProgress,
+  isExerciseDone,
   nextEntry,
+  supersetPartner,
   nextSetAdvice,
   reserveQuestionFor,
   targetReserveOf,
@@ -129,6 +131,9 @@ export function EntrenamientoActivo() {
   const upcoming = nextEntry(activeWorkout)
   const totalExercises = activeWorkout.entries.length
   const doneExercises = activeWorkout.exerciseIndex
+  // Hechos de verdad: en una superserie, la primera no cuenta mientras le queden series (D-116).
+  const doneCount = activeWorkout.entries.filter((_, i) => isExerciseDone(activeWorkout, i)).length
+  const partner = supersetPartner(activeWorkout)
   const elapsed = Math.max(0, Math.round((now.getTime() - new Date(activeWorkout.startedAt).getTime()) / 1000))
 
   if (!entry) {
@@ -285,7 +290,7 @@ export function EntrenamientoActivo() {
               key={i}
               className={cn(
                 'h-1 flex-1 rounded-full transition-colors duration-300',
-                i < doneExercises ? 'bg-primary' : i === doneExercises ? 'bg-primary/35' : 'bg-track',
+                isExerciseDone(activeWorkout, i) ? 'bg-primary' : i <= doneExercises ? 'bg-primary/35' : 'bg-track',
               )}
             />
           ))}
@@ -320,7 +325,7 @@ export function EntrenamientoActivo() {
         <>
           {/* Current exercise */}
           <p className="mt-7 text-overline font-semibold tracking-[0.16em] text-primary">
-            {phaseLabel(entry)?.toUpperCase() ?? 'EJERCICIO ACTUAL'}
+            {phaseLabel(entry)?.toUpperCase() ?? (partner ? 'SUPERSERIE' : 'EJERCICIO ACTUAL')}
           </p>
           <div key={entry.exerciseId} className="ax-enter mt-3 flex items-start justify-between gap-3">
             <div>
@@ -336,6 +341,10 @@ export function EntrenamientoActivo() {
                 <p className="mt-1 text-footnote text-muted-foreground">
                   Deja {REPS_IN_RESERVE_LABELS[targetReserveOf(activeWorkout)]} en reserva
                 </p>
+              )}
+              {/* Superserie (D-116): se alterna serie a serie con su pareja. */}
+              {partner && (
+                <p className="mt-1 text-footnote text-muted-foreground">Alterna con {partner.name.toLowerCase()}</p>
               )}
               <LastTime entry={entry} sessions={sessions} />
             </div>
@@ -513,7 +522,7 @@ export function EntrenamientoActivo() {
       */}
       <div className="mt-auto pt-7">
         <div className="grid grid-cols-3 gap-2 border-t border-border pt-4 text-center">
-          <Stat value={`${doneExercises}/${totalExercises}`} label="Ejercicios" />
+          <Stat value={`${doneCount}/${totalExercises}`} label="Ejercicios" />
           <Stat value={`${activeWorkout.plan.estimatedMinutes} min`} label="Duración estimada" />
           <Stat value={formatVolume(currentVolumeKg(activeWorkout))} label="Volumen" />
         </div>
@@ -537,7 +546,7 @@ export function EntrenamientoActivo() {
                 <span
                   className={cn(
                     'w-4 text-footnote font-semibold tabular-nums',
-                    index < doneExercises ? 'text-primary' : 'text-muted-foreground',
+                    isExerciseDone(activeWorkout, index) ? 'text-primary' : 'text-muted-foreground',
                   )}
                 >
                   {index + 1}
@@ -546,6 +555,9 @@ export function EntrenamientoActivo() {
                   <span className="block text-subhead font-medium">{item.name}</span>
                   {item.phase && (
                     <span className="block text-caption text-muted-foreground">{phaseLabel(item)}</span>
+                  )}
+                  {!item.phase && item.superset && (
+                    <span className="block text-caption text-muted-foreground">Superserie {item.superset}</span>
                   )}
                 </span>
                 <span className="text-footnote tabular-nums text-muted-foreground">

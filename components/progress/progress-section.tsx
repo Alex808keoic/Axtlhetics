@@ -34,6 +34,9 @@ export function ProgressSection() {
   const weeks = weeklySetTotals(sessions, today, EXERCISE_CATALOG)
   // Si ya hubo un primer test y aún no hay objetivos, sus propuestas siguen a mano (D-040).
   const firstTest = assessments.assessments.find((assessment) => isFirstCompletedTest(assessment, assessments.assessments)) ?? null
+  // Con objetivos, el último test propone los que sirven más, si los hay (D-116).
+  const latestTest =
+    [...assessments.assessments].filter((assessment) => assessment.status === 'completed').sort((a, b) => b.dayKey.localeCompare(a.dayKey))[0] ?? null
 
   return (
     <>
@@ -50,7 +53,7 @@ export function ProgressSection() {
       <p className="mt-9 mb-3 text-subhead font-semibold">Tus objetivos</p>
       {targets.length === 0 ? (
         firstTest ? (
-          <TargetRecommendations assessment={firstTest} />
+          <TargetRecommendations assessment={firstTest} first />
         ) : (
           <EmptyNote>Haz tu primer test de evolución y te propongo objetivos, o añade uno en tu perfil.</EmptyNote>
         )
@@ -89,6 +92,7 @@ export function ProgressSection() {
           })}
         </ul>
       )}
+      {targets.length > 0 && latestTest && <TargetRecommendations assessment={latestTest} first={false} />}
 
       {/* Fuerza por ejercicio */}
       <p className="mt-9 mb-3 text-subhead font-semibold">Tu fuerza</p>

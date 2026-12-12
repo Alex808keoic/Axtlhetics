@@ -277,6 +277,12 @@ export type AxisFacts = {
   sessionsThisWeek: number
   /** Las sesiones que tocan esta semana (D-096): experiencia, edad y deporte. */
   weeklySessionCap: number
+  /**
+   * Un principiante con 3 sesiones o menos a la semana (D-116): cada sesión es
+   * de cuerpo completo, para trabajar cada músculo más de una vez a la semana.
+   * Ausente en los hechos de antes: entonces cuenta solo el número de días.
+   */
+  fullBodyWeek?: boolean
   /** Días disponibles que quedan esta semana después de hoy sin ningún deporte (D-096). */
   freeTrainingDaysAhead: number
   /** La edad del perfil, o `null`. */
