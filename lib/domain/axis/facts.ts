@@ -11,7 +11,11 @@ import { addDays, daysBetween, startOfWeek, weekdayOfKey, type DayKey } from '..
 import { computeRecoveryScore } from '../recovery/score'
 import { RECOVERY_BAND_THRESHOLDS } from '../recovery/weights'
 import type { MuscleGroup, SessionFocus } from '../workouts/types'
-import { EXERCISE_CATALOG } from '../workouts/catalog'
+import { EXERCISE_CATALOG, isAvailable } from '../workouts/catalog'
+import { availableEquipment } from '../workouts/equipment'
+import { loadsCareZone } from '../workouts/joints'
+import { sorenessOfFocus, type SoreFocus } from '../workouts/soreness'
+import { gearToday } from './context'
 import { isMuscleGroup } from './knowledge/muscles'
 import { computeTrainingLoad } from '../workouts/load'
 import { fulfilmentOf, weeklyVolume } from '../workouts/weekly-volume'
@@ -195,6 +199,8 @@ export function deriveFacts(context: AxisContext): AxisFacts {
     recentLowRecovery,
     lowIntakeYesterday: context.lowIntakeYesterday ?? null,
     fatigueLevel: recoveryInputs?.muscleFatigue ?? null,
+    soreMuscles: [...(recoveryInputs?.soreMuscles ?? [])],
+    soreFocuses: soreFocusesFor(context),
     energyLevel: recoveryInputs?.energy ?? null,
     stressLevel: recoveryInputs?.stress ?? null,
     sleepHours: recoveryInputs?.sleepHours ?? null,
@@ -246,6 +252,18 @@ export function deriveFacts(context: AxisContext): AxisFacts {
       return load.status === 'ok' ? load.band : null
     })(),
   }
+}
+
+/** Lo que las agujetas de hoy dejan de cada foco (D-117), con su material y sus zonas a cuidar. */
+function soreFocusesFor(context: AxisContext): Partial<Record<SessionFocus, SoreFocus>> {
+  const sore = context.recoveryInputs?.soreMuscles ?? []
+  if (sore.length === 0) return {}
+  const catalog = context.catalog.length > 0 ? context.catalog : EXERCISE_CATALOG
+  const equipment = availableEquipment(gearToday(context))
+  const zones = context.profile?.careZones ?? []
+  const doable = catalog.filter((exercise) => isAvailable(exercise, equipment) && !loadsCareZone(exercise.id, zones))
+  const focuses: readonly SessionFocus[] = [...STRENGTH_FOCUSES, 'acondicionamiento']
+  return Object.fromEntries(focuses.map((focus) => [focus, sorenessOfFocus(focus, sore, doable)]))
 }
 
 /** Por debajo de esta parte del objetivo semanal, las piernas van atrasadas (D-108). */

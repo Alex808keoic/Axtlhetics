@@ -13,6 +13,7 @@ import type { ScanRecord } from '../scanner/types'
 import type { RecoveryInputs, RecoveryScore } from '../recovery/types'
 import type { DayKey } from '../shared/dates'
 import type { Exercise, MuscleGroup, PlannedSession, SessionFocus, WorkoutSession } from '../workouts/types'
+import type { SoreFocus, SoreMuscle } from '../workouts/soreness'
 import type { TrainingLoadBand } from '../workouts/load'
 import type { PhysiquePlan } from '../scanner/physique'
 import type { BodyBuild } from '../body/build'
@@ -38,6 +39,8 @@ export type AxisFactorKey =
   | 'sleep'
   | 'energy'
   | 'muscle_fatigue'
+  /** Dónde tiene agujetas hoy (D-117). */
+  | 'soreness'
   | 'stress'
   | 'hydration'
   | 'days_since_last_workout'
@@ -210,6 +213,10 @@ export type AxisFacts = {
   /** Lo que se comió ayer si fue muy poco (D-066). */
   lowIntakeYesterday: { kcal: number; targetKcal: number } | null
   fatigueLevel: number | null
+  /** Dónde tiene agujetas hoy (D-117). */
+  soreMuscles?: SoreMuscle[]
+  /** Cómo dejan las agujetas cada foco: cuánto tocan y si aún da para una sesión (D-117). */
+  soreFocuses?: Partial<Record<SessionFocus, SoreFocus>>
   energyLevel: number | null
   stressLevel: number | null
   sleepHours: number | null

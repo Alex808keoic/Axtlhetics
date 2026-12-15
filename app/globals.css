@@ -22,6 +22,8 @@
   --color-axis-foreground: var(--axis-foreground);
   --color-axis-ink: var(--axis-ink);
   --color-fill: var(--fill);
+  --color-body-muscle: var(--body-muscle);
+  --color-body-muscle-hover: var(--body-muscle-hover);
   --color-cat-sleep: var(--cat-sleep);
   --color-cat-sleep-ink: var(--cat-sleep-ink);
   --color-cat-energy: var(--cat-energy);
@@ -130,6 +132,10 @@
   --fill: #f1f3f8;
   /* Pistas de anillos, carriles y huecos por llenar. */
   --track: #eceff4;
+  /* Músculos sin marcar del mapa del cuerpo (D-117): se leen como tocables
+     sobre la tarjeta y sobre lo que no se marca, que va en `--track`. */
+  --body-muscle: #c3cad6;
+  --body-muscle-hover: #aeb7c6;
   /* Iconos inactivos y anotaciones internas. Gris de NO-texto. */
   --muted-nontext: #9aa1ae;
 

@@ -410,6 +410,29 @@ const notEnoughTime: Rule = {
 }
 
 /**
+ * Agujetas en casi todo (D-117): ninguna zona de fuerza da para una sesión sin
+ * trabajarlas. Hoy, movilidad suave, que es lo que las alivia.
+ */
+const soreAllOver: Rule = {
+  id: 'sore_all_over',
+  evaluate(facts) {
+    if (!isSoreAllOver(facts)) return null
+    return {
+      type: 'LIGHT_TRAINING',
+      rule: 'sore_all_over',
+      factors: [
+        {
+          key: 'soreness',
+          label: 'Agujetas',
+          detail: 'Tienes agujetas en casi todo el cuerpo: hoy, movilidad suave, que ayuda a soltarlas mejor que cargar.',
+          direction: 'limits',
+        },
+      ],
+    }
+  },
+}
+
+/**
  * Carga de los últimos 7 días alta (D-034): hoy una sesión más suave para
  * asimilarla. No manda descansar: eso lo deciden la recuperación y el calendario.
  */
@@ -619,6 +642,7 @@ export const AXIS_RULES: readonly Rule[] = [
   demandingActivityToday,
   demandingActivityTomorrow,
   notEnoughTime,
+  soreAllOver,
   highTrainingLoad,
   lowIntake,
   unknownRecovery,
@@ -667,6 +691,13 @@ const INTENSE_SPORT_YESTERDAY_WEIGHT = 3
 const RECENT_WEIGHT = 4
 /** Repetir la zona de la última sesión de fuerza, por lejana que sea (D-089): así se alternan. */
 const LAST_FOCUS_WEIGHT = 2
+/**
+ * Lo que pesan las agujetas (D-117), según la parte de los ejercicios del foco que
+ * tocan: más que haberlo trabajado ayer, menos que un partido de hoy por grupo.
+ */
+const SORE_WEIGHT = 8
+/** Con agujetas en esta parte de los ejercicios de pierna, hoy no es el día de piernas (D-117). */
+const SORE_LEG_DAY_SHARE = 0.5
 /** Con pocos días, cada sesión es de cuerpo completo: si no, una zona se queda sin trabajar (D-089). */
 const FULL_BODY_MAX_DAYS = 2
 const SPLIT_WITH_FEW_DAYS_WEIGHT = 4
@@ -694,7 +725,9 @@ export function chooseFocus(
 
   // Con deporte de pierna, las piernas no se quedan sin día (D-108): el primero con
   // 48 h hasta el próximo partido, si van por debajo de la mitad de su objetivo.
-  if (facts.legDayDue && !blocked.includes('tren_inferior') && !avoid.includes('piernas')) {
+  const sore = (focus: SessionFocus) => facts.soreFocuses?.[focus] ?? { share: 0, blocked: false }
+  const legsSore = sore('tren_inferior').share >= SORE_LEG_DAY_SHARE
+  if (facts.legDayDue && !legsSore && !blocked.includes('tren_inferior') && !avoid.includes('piernas')) {
     // En una semana de cuerpo completo (D-116), el día de piernas es uno de cuerpo completo: también las lleva.
     if (facts.fullBodyWeek === true && !blocked.includes('cuerpo_completo')) return 'cuerpo_completo'
     if (!fewDays) return 'tren_inferior'
@@ -708,7 +741,7 @@ export function chooseFocus(
     const weekly =
       groups.reduce((total, group) => total + Math.min(facts.weeklyFulfilment?.[group] ?? 0, 1.5), 0) / groups.length
     const yesterday = groups.filter((group) => facts.yesterdayMuscleGroups.includes(group)).length / groups.length
-    const unreachable = blocked.includes(focus) ? 100 : 0
+    const unreachable = blocked.includes(focus) || sore(focus).blocked ? 100 : 0
     const sport = facts.yesterdayActivity?.intensity === 'alta' ? facts.yesterdayActivity.loadsMuscleGroups : []
     const tired = groups.filter((group) => sport.includes(group)).length * INTENSE_SPORT_YESTERDAY_WEIGHT
     const repeated = facts.lastStrengthFocus === focus ? LAST_FOCUS_WEIGHT : 0
@@ -727,6 +760,7 @@ export function chooseFocus(
         repeated +
         split +
         conflict * 10 +
+        sore(focus).share * SORE_WEIGHT +
         overCap +
         weekly * WEEKLY_WEIGHT +
         unreachable,
@@ -735,6 +769,11 @@ export function chooseFocus(
 
   scored.sort((a, b) => a.penalty - b.penalty)
   return scored[0].focus
+}
+
+/** `true` si las agujetas no dejan ninguna zona de fuerza con sesión (D-117). */
+export function isSoreAllOver(facts: Pick<AxisFacts, 'soreFocuses'>): boolean {
+  return FOCUS_ROTATION.every((focus) => facts.soreFocuses?.[focus]?.blocked === true)
 }
 
 /**

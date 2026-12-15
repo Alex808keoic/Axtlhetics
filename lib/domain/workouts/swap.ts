@@ -11,6 +11,7 @@
 import type { CareZone } from '../profile/types'
 import { EXERCISE_CATALOG, isAvailable } from './catalog'
 import { jointsOf, loadsCareZone } from './joints'
+import { worksSoreMuscle, type SoreMuscle } from './soreness'
 import { isPatternFallback, patternOf, warmupFamilyOf } from './patterns'
 import type { Equipment, Exercise } from './types'
 
@@ -48,6 +49,8 @@ export type SwapFilter = {
   /** Los ejercicios que ya están en la sesión: no se repiten. */
   inSession?: readonly string[]
   disliked?: readonly string[]
+  /** Músculos con agujetas hoy (D-117): lo que los trabaja se ofrece al final. */
+  sore?: readonly SoreMuscle[]
   /** Por molestias: dónde molesta, si lo dijo. Entonces nada que cargue esa zona. */
   zone?: CareZone | null
 }
@@ -139,6 +142,7 @@ export function swapOptions(exercise: Exercise, reason: SwapReason, filter: Swap
   const inSession = filter.inSession ?? []
   const careZones = filter.careZones ?? []
   const disliked = filter.disliked ?? []
+  const sore = filter.sore ?? []
   const byLevel = reason === 'muy_dificil' || reason === 'muy_facil'
 
   const pick = (wide: boolean) =>
@@ -161,6 +165,7 @@ export function swapOptions(exercise: Exercise, reason: SwapReason, filter: Swap
   const rank = (candidate: Exercise): number[] => [
     byLevel && candidate.family === exercise.family ? 0 : 1,
     reason === 'molestia' ? sharedJoints(candidate, exercise) : 0,
+    worksSoreMuscle(candidate, sore) ? 1 : 0,
     disliked.includes(candidate.id) ? 1 : 0,
     isPatternFallback(candidate) ? 1 : 0,
     reason === 'molestia' ? candidate.difficulty : Math.abs(candidate.difficulty - exercise.difficulty),

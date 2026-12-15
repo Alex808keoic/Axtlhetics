@@ -5,6 +5,7 @@ import { Activity, ChevronDown, Droplet, Dumbbell, Moon, Zap } from 'lucide-reac
 import { CircularMetric } from '@/components/circular-metric'
 import { StepButton } from '@/components/profile/controls'
 import { ScalePicker } from '@/components/recovery/scale-picker'
+import { SorenessCard } from '@/components/recovery/soreness-card'
 import { CATEGORY_TILE, type CategoryTone } from '@/components/category-tone'
 import { BAND_COLOR, BAND_HEADLINE, BAND_TONE } from '@/components/recovery-band'
 import { SectionHeader } from '@/components/section-header'
@@ -197,12 +198,15 @@ export function RecuperacionScreen() {
           )
         })}
       </ul>
+
+      {/* Agujetas (D-117): su propio módulo, con el cuerpo al desplegarlo. */}
+      <SorenessCard index={SCALE_ORDER.length + 1} />
       </div>
 
       {/* Hidratación: su propio módulo, con la cuenta arriba y los vasos a lo ancho. */}
       <section
         className="ax-stagger mt-3 lg:col-start-1 lg:row-start-3 lg:mt-5 rounded-2xl border border-border bg-surface shadow-card px-4 pt-4 pb-2"
-        style={{ '--ax-index': SCALE_ORDER.length + 1 } as CSSProperties}
+        style={{ '--ax-index': SCALE_ORDER.length + 2 } as CSSProperties}
         aria-labelledby="hydration"
       >
         <div className="flex items-center gap-3.5">

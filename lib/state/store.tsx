@@ -47,6 +47,7 @@ import {
   type AxisActionStatus,
 } from '../domain/axis/actions'
 import { projectNextWeek, projectWeek, trainingWeekdays, type WeekDayView } from '../domain/axis/week-view'
+import { toggleSoreMuscle as toggleSoreMuscleIn, type SoreMuscle } from '../domain/workouts/soreness'
 import { buildAxisContext, gearToday } from '../domain/axis/context'
 import { availableEquipment, equipmentOf, loadsFor } from '../domain/workouts/equipment'
 import { levelOptions } from '../domain/workouts/levels'
@@ -295,6 +296,10 @@ type AxtlheticsStore = {
 
   updateRecovery(patch: Partial<Omit<RecoveryInputs, 'dayKey' | 'updatedAt'>>): Promise<void>
   toggleHydrationGlass(index: number): Promise<void>
+  /** Marca o quita un músculo con agujetas hoy (D-117). */
+  toggleSoreMuscle(muscle: SoreMuscle): Promise<void>
+  /** Los que se marcaron ayer, para preguntar si siguen (D-117). */
+  soreMusclesYesterday: SoreMuscle[]
 
   /**
    * Abre la conversación con AXIS acotada a cambiar el entrenamiento de hoy.
@@ -1100,6 +1105,22 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
     [applyRecovery],
   )
 
+  const toggleSoreMuscle = useCallback(
+    async (muscle: SoreMuscle) => {
+      await applyRecovery((current) => ({
+        ...current,
+        soreMuscles: toggleSoreMuscleIn(current.soreMuscles ?? [], muscle),
+        updatedAt: nowIso(),
+      }))
+    },
+    [applyRecovery],
+  )
+
+  const soreMusclesYesterday = useMemo(() => {
+    const yesterday = addDays(today, -1)
+    return recentRecovery.find((inputs) => inputs.dayKey === yesterday)?.soreMuscles ?? []
+  }, [recentRecovery, today])
+
   // -------------------------------------------------------------------------
   // Propuesta de AXIS
   // -------------------------------------------------------------------------
@@ -1240,10 +1261,11 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
         careZones: profile?.careZones ?? [],
         inSession: current.entries.map((item) => item.exerciseId),
         disliked: profile?.dislikedExercises ?? [],
+        sore: recoveryInputs.soreMuscles ?? [],
         zone,
       })
     },
-    [swappable, gearNow, profile?.careZones, profile?.dislikedExercises],
+    [swappable, gearNow, profile?.careZones, profile?.dislikedExercises, recoveryInputs.soreMuscles],
   )
 
   /**
@@ -1972,6 +1994,8 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       setActivitySkipped,
       updateRecovery,
       toggleHydrationGlass,
+      toggleSoreMuscle,
+      soreMusclesYesterday,
       openChangeConversation,
       dismissError,
       exportBackup,
@@ -2068,6 +2092,8 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       setActivitySkipped,
       updateRecovery,
       toggleHydrationGlass,
+      toggleSoreMuscle,
+      soreMusclesYesterday,
       openChangeConversation,
       dismissError,
       exportBackup,

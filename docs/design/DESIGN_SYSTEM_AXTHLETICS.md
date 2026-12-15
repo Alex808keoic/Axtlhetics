@@ -656,6 +656,16 @@ Figura animada de un ejercicio: un maniquí 2D que va de la pose inicial a la fi
 - **Tamaños:** 128 × 96 px animada en el ejercicio activo; 48 px y 40 px quieta en «Siguiente ejercicio» y en el resumen.
 - **Accesibilidad:** `role="img"` con el nombre del ejercicio y sus músculos principales.
 
+### Body Map (D-117)
+
+El cuerpo con sus músculos, para marcar dónde hay agujetas.
+
+- **Componente:** `components/recovery/body-map.tsx`, dentro de `soreness-card.tsx`. Los trazados son datos (`lib/body-map/paths.ts`).
+- **Color:** músculo sin marcar `--body-muscle`, marcado `--primary`; lo que no se marca (cabeza, manos, rodillas, pies) `--track`.
+- **Tamaño:** 480 px de alto, una vista cada vez (Delante / Detrás, con cuántos hay marcados en cada una).
+- **Toque:** cada músculo lleva un margen invisible de 18 unidades por debajo de los demás, para acertar en los estrechos.
+- **Accesibilidad:** cada músculo es un botón con su nombre, `aria-pressed` y teclado.
+
 ### Rest Timer (D-019)
 
 Descanso entre series dentro del ejercicio activo. Aprobado en D-019.

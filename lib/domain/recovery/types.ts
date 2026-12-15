@@ -6,7 +6,8 @@
  */
 
 import type { DayKey } from '../shared/dates'
-import { isDayKey, isNullableNumber, isRecord } from '../shared/guards'
+import { isArrayOf, isDayKey, isNullableNumber, isRecord } from '../shared/guards'
+import { isSoreMuscle, type SoreMuscle } from '../workouts/soreness'
 
 /** Escala 1–5 compartida por energía, fatiga y estrés. */
 export type Scale5 = 1 | 2 | 3 | 4 | 5
@@ -53,6 +54,11 @@ export type RecoveryInputs = {
   stress: Scale5 | null
   /** 0–8 vasos. `null` mientras el usuario no haya tocado ningún vaso. */
   hydrationGlasses: number | null
+  /**
+   * Dónde hay agujetas hoy (D-117). Ausente: no lo ha dicho. Vacío: ha dicho que
+   * no tiene. No entra en el Recovery Score: decide qué músculos descansan hoy.
+   */
+  soreMuscles?: SoreMuscle[]
   updatedAt: string
 }
 
@@ -148,5 +154,6 @@ export function isRecoveryInputs(value: unknown): value is RecoveryInputs {
   ) {
     return false
   }
+  if (value.soreMuscles !== undefined && !isArrayOf(value.soreMuscles, isSoreMuscle)) return false
   return typeof value.updatedAt === 'string'
 }

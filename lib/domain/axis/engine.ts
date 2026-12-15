@@ -36,6 +36,7 @@ import { isRampUp, needsMedicalClearance, RAMP_UP_SESSIONS } from '../profile/sc
 import { CARE_ZONE_LABELS, type CareZone } from '../profile/types'
 import { availableEquipment } from '../workouts/equipment'
 import { hasGentleOptions, loadsCareZone } from '../workouts/joints'
+import { soreMuscleNames, soreMusclesIn, type SoreMuscle } from '../workouts/soreness'
 import { listNames } from '../shared/text'
 import type { PlannedSession, SessionFocus, SessionIntensity } from '../workouts/types'
 import { FOCUS_MUSCLE_GROUPS, isMainExercise, MUSCLE_GROUP_LABELS, SESSION_FOCUS_LABELS } from '../workouts/types'
@@ -47,6 +48,7 @@ import {
   describeFocus,
   evaluateRules,
   intensityFor,
+  isSoreAllOver,
   muscleGroupsToAvoid,
 } from './rules'
 import { BALANCE_WARMUP_AGE, buildSession, DEFAULT_EXPERIENCE, DEFAULT_GOALS, HAMSTRING_EXERCISES } from './session-builder'
@@ -284,17 +286,27 @@ function goalOfTheDay(
   week: readonly GoalProgress[],
   blocked: readonly SessionFocus[],
 ): TrainingGoal {
+  // Con agujetas en casi todo, lo que toca es moverse suave (D-117).
+  if (isSoreAllOver(facts)) return 'movilidad'
   // Tras un deporte intenso de piernas (D-089), los intervalos tampoco tocan.
   const legsTired = facts.yesterdayActivity?.intensity === 'alta' && facts.yesterdayActivity.loadsMuscleGroups.includes('piernas')
   const legsBusy = legsTired || muscleGroupsToAvoid(facts).includes('piernas')
   const resting = !isTrainingRecommendation(type)
   // Sin intervalos posibles por una zona a cuidar, no toca resistencia (D-051).
-  const noConditioning = blocked.includes('acondicionamiento')
+  // Ni si las agujetas están donde trabajan la mayoría (D-117).
+  const soreForConditioning = facts.soreFocuses?.acondicionamiento
+  const noConditioning =
+    blocked.includes('acondicionamiento') ||
+    soreForConditioning?.blocked === true ||
+    (soreForConditioning?.share ?? 0) >= SORE_CONDITIONING_SHARE
   return goalForToday(week, context.recentSessions, {
     light: type === 'LIGHT_TRAINING' || resting,
     exclude: legsBusy || resting || noConditioning ? ['resistencia'] : [],
   })
 }
+
+/** Con agujetas en esta parte de los intervalos, hoy no toca resistencia (D-117). */
+const SORE_CONDITIONING_SHARE = 0.5
 
 /** El reparto, el objetivo de hoy y los focos sin ejercicios, que comparten la propuesta y sus alternativas. */
 type DayPlan = { week: GoalProgress[]; goal: TrainingGoal; blocked: SessionFocus[] }
@@ -380,6 +392,7 @@ function buildProposal(
   const session = isTrainingRecommendation(type)
     ? planSession(context, facts, plan, type, overrides)
     : null
+  const explained = session ? withSoreness(factors, session, facts.soreMuscles ?? []) : factors
 
   return {
     id: createId(),
@@ -387,12 +400,27 @@ function buildProposal(
     createdAt: nowIso(),
     type,
     headline: headlineFor(type, session),
-    reason: reasonFor(type, factors, session?.intensity),
+    reason: reasonFor(type, explained, session?.intensity),
     session,
-    factors,
+    factors: explained,
     label,
     rule,
   }
+}
+
+/**
+ * Las agujetas, en el motivo de la sesión (D-117): segundas, justo detrás de lo que
+ * decide el día. Se mira la sesión ya montada, para decir solo lo que es verdad: si
+ * el usuario pide una zona que las tiene, se le avisa en vez de prometer descanso.
+ */
+function withSoreness(factors: AxisFactor[], session: PlannedSession, sore: readonly SoreMuscle[]): AxisFactor[] {
+  if (sore.length === 0 || factors.some((factor) => factor.key === 'soreness')) return factors
+  const worked = soreMusclesIn(session, sore)
+  const detail =
+    worked.length > 0
+      ? `Esta sesión trabaja ${soreMuscleNames(worked)}, donde tienes agujetas: empieza suave y, si pasa a ser dolor, para.`
+      : `Tienes agujetas en ${soreMuscleNames(sore)}: hoy ${sore.length > 1 ? 'dejo descansar esas zonas' : 'dejo descansar esa zona'}.`
+  return [...factors.slice(0, 1), { key: 'soreness', label: 'Agujetas', detail, direction: 'limits' }, ...factors.slice(1)]
 }
 
 /** Lo que una propuesta puede fijar en vez de dejarlo al día: zona, minutos o intensidad (D-048). */
@@ -451,6 +479,8 @@ function planSession(
     preferUnilateral: facts.physique?.unilateral ?? false,
     // Lo que el usuario cuida y su sexo (D-051).
     careZones: context.profile?.careZones ?? [],
+    // Lo que hoy tiene agujetas descansa (D-117).
+    soreMuscles: facts.soreMuscles ?? [],
     sex: context.profile?.sex ?? null,
     // La edad y el peso para la altura (D-096).
     youth: isYouth(facts.age),

@@ -3111,6 +3111,20 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
+## D-117 — Agujetas por músculo
+
+**Fecha:** 2026-12-15 · **Estado:** implementada · Pedida por Alex: «en recuperación añade una zona que ponga ¿tienes agujetas?; si despliegas sale una persona con sus músculos principales y, si clicas en uno, se marca en azul y Axthletics lo tiene en cuenta».
+
+- **Dónde:** en Recuperación, bajo los factores, una tarjeta «¿Tienes agujetas?» que despliega el cuerpo por delante y por detrás. Catorce músculos (`SORE_MUSCLES`); los dos lados se marcan juntos. Se quitan tocando otra vez o en su etiqueta; «No tengo agujetas» también queda registrado. Si ayer las había y hoy no se ha dicho nada, pregunta si siguen: nunca se dan por hechas.
+- **Se guarda** en la recuperación del día (`RecoveryInputs.soreMuscles`, opcional: los registros y copias de antes siguen valiendo, sin migración). **No cambia el Recovery Score** (D-002): la fatiga general ya puntúa; esto decide qué descansa.
+- **Qué hace el motor:** la sesión de hoy no lleva ejercicios que trabajen esos músculos como principales (`musclesWorkedBy`, `lib/domain/workouts/soreness.ts`), tampoco por el salto, un objetivo medible, los isquios protegidos, el bloque o el nivel elegido. Lo secundario sí: con agujetas en el tríceps hay flexiones, no fondos. La zona del día se aleja de lo que las tiene (`SORE_WEIGHT`), un día de piernas (D-108) espera si tocan la mitad de sus ejercicios, y no hay día fuerte (D-048).
+- **En casi todo el cuerpo** (ninguna zona de fuerza con 3 ejercicios libres): movilidad suave (regla `sore_all_over`).
+- **El usuario decide** (D-030): si pide justo esa zona, la tiene, con el aviso de que trabaja lo que tiene agujetas.
+- Cuenta solo hoy: la semana prevista no las arrastra. Al cambiar un ejercicio, lo que las trabaja se ofrece al final.
+- **El dibujo:** trazados de react-native-body-highlighter (licencia MIT, citada en `lib/body-map/paths.ts`), copiados como datos: no es una dependencia.
+
+---
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

@@ -15,6 +15,7 @@
 
 import type { CareZone, ExperienceLevel, Sex, TrainingGoal } from '../profile/types'
 import { loadsCareZone } from '../workouts/joints'
+import { sorenessOfFocus, worksSoreMuscle, type SoreMuscle } from '../workouts/soreness'
 import { chosenLevel } from '../workouts/levels'
 import { isIsolation, isPatternFallback, patternOf, warmupFamilyOf, type MovementPattern } from '../workouts/patterns'
 import { laggingSubgroups, subgroupsOf, type Subgroup } from '../workouts/subgroups'
@@ -353,6 +354,8 @@ export type SessionBuildOptions = {
   preferUnilateral?: boolean
   /** Zonas a cuidar (D-051): nada que las cargue entra en la sesión. */
   careZones?: readonly CareZone[]
+  /** Músculos con agujetas hoy (D-117): no se trabajan mientras quede sesión sin ellos. */
+  soreMuscles?: readonly SoreMuscle[]
   /** Brazos y hombros también en las sesiones de fuerza (D-092). */
   strengthAccessories?: boolean
   /** Sexo (D-051): ajusta descansos y peso de partida del tren superior. */
@@ -1520,6 +1523,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
     sportWarmup = [],
     preferUnilateral = false,
     careZones = [],
+    soreMuscles = [],
     sex = null,
     strengthAccessories = false,
     youth = false,
@@ -1535,15 +1539,21 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
 
   const forFocus = exercisesForFocus(focus, catalog)
   // Filtros innegociables: nada que necesite material inexistente ni que cargue una zona a cuidar (D-051).
-  const cares = (exercise: { id: string }) => !loadsCareZone(exercise.id, careZones)
+  const safe = (exercise: { id: string }) => !loadsCareZone(exercise.id, careZones)
   // Ni lo que, con sus pesas más ligeras, ya es demasiado para empezar (D-091).
   const heavy = (exercise: Exercise) => tooHeavyToStart(exercise, { gear, experience, sex, history })
-  const executable = forFocus.filter((exercise) => isAvailable(exercise, equipment) && cares(exercise) && !heavy(exercise))
-  const allowed = exercisesAvoidingGroups(executable, avoidMuscleGroups)
+  const executable = forFocus.filter((exercise) => isAvailable(exercise, equipment) && safe(exercise) && !heavy(exercise))
+  // Lo que tiene agujetas descansa (D-117). Si así no queda sesión —el usuario ha pedido justo esa zona—, se hace igual.
+  const fresh = executable.filter((exercise) => !worksSoreMuscle(exercise, soreMuscles))
+  const restsSore = soreMuscles.length > 0 && fresh.length >= MIN_EXERCISES && !sorenessOfFocus(focus, soreMuscles, executable).blocked
+  const rested = restsSore ? fresh : executable
+  const allowed = exercisesAvoidingGroups(rested, avoidMuscleGroups)
+  // Ninguna variante vuelve a meter lo que se ha dejado fuera.
+  const cares = (exercise: Exercise) => safe(exercise) && !(restsSore && worksSoreMuscle(exercise, soreMuscles))
 
   // Si evitar grupos deja la sesión demasiado corta, es mejor una sesión completa
   // que ninguna: decidir no entrenar es competencia de las reglas, no del constructor.
-  const usable = allowed.length >= MIN_EXERCISES ? allowed : executable
+  const usable = allowed.length >= MIN_EXERCISES ? allowed : rested
   // Lo que no gusta se aparta si quedan suficientes; antes una sesión completa que una corta (D-037).
   const liked = usable.filter((exercise) => !dislikedExerciseIds.includes(exercise.id))
   const pool = liked.length >= MIN_EXERCISES ? liked : usable
@@ -1557,7 +1567,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
   // Lo que sí se prescribe: el equilibrio de quien salta (D-033) y los correctivos del escaneo (D-041).
   const targetedIds = warmsUp
     ? [...new Set([...(jumpSport || balanceWarmup ? [JUMP_SPORT_WARMUP] : []), ...warmupExtras.slice(0, MAX_WARMUP_EXTRAS), ...sportWarmup.slice(0, 1)])].filter((id) =>
-        cares({ id }),
+        safe({ id }),
       )
     : []
   // Con poco tiempo, el calentamiento se recorta antes que el entrenamiento (D-086).
@@ -1570,7 +1580,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
       : JOINT_MOBILITY_SECONDS
   const approachLimit = shortSession ? SHORT_APPROACH_EXERCISES : APPROACH_EXERCISES
   const activation = warmsUp
-    ? phaseExercises(ACTIVATION_EXERCISES.filter((id) => cares({ id })), 'calentamiento', phaseCatalog, 'activacion').map((item) =>
+    ? phaseExercises(ACTIVATION_EXERCISES.filter((id) => safe({ id })), 'calentamiento', phaseCatalog, 'activacion').map((item) =>
         shortSession ? { ...item, reps: SHORT_ACTIVATION_SECONDS } : item,
       )
     : []
@@ -1585,7 +1595,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
   // Con un deporte de salto, o si la sesión es de rendimiento (D-047), un salto abre el entrenamiento y ocupa un hueco (D-033).
   const jump =
     !noJumps && (jumpSport || goal === 'rendimiento_deportivo') && JUMP_FOCUSES.includes(focus) && intensity === 'moderada'
-      ? jumpExerciseFor(phaseCatalog, equipment, target, usage, dislikedExerciseIds, careZones)
+      ? jumpExerciseFor(phaseCatalog.filter((exercise) => !worksSoreMuscle(exercise, soreMuscles)), equipment, target, usage, dislikedExerciseIds, careZones)
       : null
   /** La sesión con `count` ejercicios de entrenamiento (sin contar el salto). */
   // Lo que cuenta para dominar y subir: en un día normal, sin los ligeros ni las descargas (D-109).
@@ -1602,7 +1612,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
     if (easier === variant || !cares(easier) || heavy(easier) || hasMastered(easier, progress, gear, goal, youth)) return variant
     return easier
   }
-  const adapt = (exercise: Exercise) => {
+  const variantFor = (exercise: Exercise) => {
     // El nivel que eligió el usuario manda sobre la dificultad objetivo (D-065): se parte de él
     // y se sube por la cadena de variantes mientras se domine, como con cualquier otro.
     const chosen = chosenLevel(exercise, exerciseLevels, { catalog, equipment, careZones })
@@ -1626,6 +1636,11 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
     // Una variante que carga una zona a cuidar no sustituye a la que no la carga (D-051),
     // ni una que pide más peso del que se puede empezar (D-091).
     return easierIfShort(cares(variant) && !heavy(variant) ? variant : exercise)
+  }
+  // El nivel elegido puede ser justo la variante que trabaja lo que tiene agujetas (D-117).
+  const adapt = (exercise: Exercise) => {
+    const variant = variantFor(exercise)
+    return cares(variant) ? variant : exercise
   }
   // Dominado y sin variante más difícil (D-089): primero la escalera (D-108) y, cuando
   // ya no da más de sí, mejor otro de su patrón si lo hay.
