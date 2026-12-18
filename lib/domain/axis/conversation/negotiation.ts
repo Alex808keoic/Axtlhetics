@@ -39,7 +39,7 @@ import {
   REPORTED_ACTIVITY_LOADS,
 } from '../knowledge/sports'
 import { isTrainingRecommendation } from '../types'
-import { asksForMoreTime, detectFocus, normalizeQuestion } from './intents'
+import { asksForMoreTime, detectFocusRoles, normalizeQuestion } from './intents'
 import {
   asksToMoveToTomorrow,
   saysCannotDoPlanned,
@@ -97,6 +97,12 @@ export type ChangeRequest = {
   cancelledActivities: string[]
   /** Minutos que el usuario dice tener hoy, si los dice (D-022). */
   minutes: number | null
+  /**
+   * La zona que el usuario dice tener cansada, si pide otra a la vez: «estoy
+   * cansado de piernas, ¿hacemos tren superior?». Lo que cuenta no se comprueba,
+   * pero pesa al juzgar el cambio.
+   */
+  tiredFocus?: SessionFocus | null
 }
 
 const AVOID_TERMS = [
@@ -216,12 +222,18 @@ export function parseChangeRequest(
   todayActivityNames: readonly string[] = [],
 ): ChangeRequest {
   const text = normalizeQuestion(message)
-  const focus = detectFocus(message)
+  /*
+   * La zona cansada no es la que se pide. Si solo se nombra la cansada («estoy
+   * cansado de piernas»), es esa la que se quiere evitar.
+   */
+  const roles = detectFocusRoles(message)
+  const focus = roles.wanted ?? roles.tired
+  const tiredFocus = roles.tired
   const reportedLoad = detectReportedLoad(message)
   const cancelledActivities = detectCancelledActivities(message, todayActivityNames)
 
   const minutes = statedMinutes(message)
-  const base = { focus, reportedLoad, cancelledActivities, minutes }
+  const base = { focus, reportedLoad, cancelledActivities, minutes, tiredFocus }
 
   /*
    * Los límites reales van antes que nada (D-022): «hoy no puedo, muévelo a
@@ -238,6 +250,11 @@ export function parseChangeRequest(
    * evitar piernas, y la cancelación solo sirve para juzgarlo.
    */
   if (includesAny(text, REST_TERMS)) return { kind: 'rest', ...base }
+
+  // Cansado de una zona y pidiendo otra: es pedir la otra, no evitar ni bajar el ritmo.
+  if (tiredFocus !== null && roles.wanted !== null && !roles.wantedNegated) return { kind: 'want_focus', ...base }
+  // Solo la zona cansada: es evitarla, aunque no se diga «no».
+  if (roles.wanted === null && roles.tired !== null) return { kind: 'avoid_focus', ...base }
 
   /*
    * Evitar una zona se dice de muchas formas, y la mayoría no son una frase
@@ -317,14 +334,25 @@ function latestReportedLoad(loads: readonly (ReportedLoad & { reportedAt: string
   return { quote: latest.quote, muscleGroups: [...latest.muscleGroups], demanding: latest.demanding }
 }
 
-/** Alternativa que entrena algo distinto del foco que se quiere evitar. */
+/**
+ * Alternativa que entrena algo distinto del foco que se quiere evitar y, si el
+ * usuario dice tener otra zona cansada, que tampoco la cargue: «no quiero tren
+ * superior, tengo las piernas cansadas» no puede acabar en piernas.
+ */
 function alternativeAvoiding(
   alternatives: readonly BriefingAlternative[],
   focus: SessionFocus,
+  tiredFocus: SessionFocus | null = null,
 ): BriefingAlternative | null {
+  const tiredGroups: readonly string[] = tiredFocus ? FOCUS_MUSCLE_GROUPS[tiredFocus] : []
   return (
-    alternatives.find((a) => a.focus !== null && a.focus !== focus && a.focus !== 'cuerpo_completo') ??
-    null
+    alternatives.find(
+      (a) =>
+        a.focus !== null &&
+        a.focus !== focus &&
+        a.focus !== 'cuerpo_completo' &&
+        !FOCUS_MUSCLE_GROUPS[a.focus].some((group) => tiredGroups.includes(group)),
+    ) ?? null
   )
 }
 
@@ -539,10 +567,19 @@ function evaluateAvoid(
     evidence.push('lo que me cuentas que hiciste')
   }
 
-  // 2. Lo que ya está trabajado estos días.
-  const recent = briefing.recentMuscleGroups.filter((group) => groups.includes(group))
+  // 2. Lo que el usuario dice notar cansado: se le cree (D-074).
+  if (request.tiredFocus === focus) evidence.push(`me dices que notas cansado el ${label}`)
+
+  // 3. Lo que ya está trabajado estos días, en sesiones o con el deporte.
+  const sportGroups = briefing.recentSportMuscleGroups ?? []
+  const recent = groups.filter((group) => briefing.recentMuscleGroups.includes(group) || sportGroups.includes(group))
   if (recent.length > 0) {
-    evidence.push(`ya has cargado ${listNames(recent.map(muscleGroupLabel))} estos días`)
+    const sportNames = briefing.recentSportNames ?? []
+    const fromSport =
+      sportNames.length > 0 && recent.some((group) => sportGroups.includes(group))
+        ? `, también con ${listNames(sportNames.map((name) => name.toLowerCase()))}`
+        : ''
+    evidence.push(`ya has cargado ${listNames(recent.map(muscleGroupLabel))} estos días${fromSport}`)
   }
 
   // 3. Deporte de hoy o de mañana que carga esa zona. El que el usuario acaba de
@@ -561,7 +598,8 @@ function evaluateAvoid(
     evidence.push(`tu recuperación está en ${briefing.recovery.value}`)
   }
 
-  const swap = alternativeAvoiding(alternatives, focus)
+  const otherTired = request.tiredFocus != null && request.tiredFocus !== focus ? request.tiredFocus : null
+  const swap = alternativeAvoiding(alternatives, focus, otherTired)
 
   if (evidence.length > 0) {
     const head = reportedHitsFocus && reported!.demanding
@@ -637,7 +675,14 @@ function evaluateWant(
   if (lowRecovery(briefing) && !isTrainingDay(briefing)) return lowRecoveryRefusal(briefing, alternatives)
 
   const groups: readonly string[] = FOCUS_MUSCLE_GROUPS[focus]
-  const recent = briefing.recentMuscleGroups.filter((group) => groups.includes(group))
+  /*
+   * Lo cargado estos días: las sesiones y también el deporte (el baloncesto
+   * del miércoles sigue en las piernas el viernes). Antes solo contaban las
+   * sesiones, y unas piernas reventadas de baloncesto parecían descansadas.
+   */
+  const sportGroups = briefing.recentSportMuscleGroups ?? []
+  const loaded = new Set<string>([...briefing.recentMuscleGroups, ...sportGroups])
+  const recent = groups.filter((group) => loaded.has(group))
   const match = alternativeWithFocus(alternatives, focus)
 
   // Las zonas a cuidar la dejan sin ejercicios (D-051; auditoría M2): ese es el motivo, no lo trabajado.
@@ -649,8 +694,40 @@ function evaluateWant(
     }
   }
 
+  /*
+   * Lo pedido se compara con lo previsto, no se juzga solo. Si la sesión de
+   * hoy carga más lo que ya está cansado —por sesiones, deporte o porque el
+   * usuario lo dice—, cambiar es lo sensato y no se le pone pega: antes AXIS
+   * decía «no es lo que te propondría» a quien pedía tren superior con las
+   * piernas reventadas, solo porque el core o la espalda salían en una sesión.
+   */
+  const tiredGroups: readonly string[] = request.tiredFocus ? FOCUS_MUSCLE_GROUPS[request.tiredFocus] : []
+  const fatigueShare = (target: SessionFocus) => {
+    const targetGroups = FOCUS_MUSCLE_GROUPS[target]
+    return targetGroups.filter((group) => loaded.has(group) || tiredGroups.includes(group)).length / targetGroups.length
+  }
+  if (match && currentFocus !== null && fatigueShare(focus) < fatigueShare(currentFocus)) {
+    const currentGroups: readonly string[] = FOCUS_MUSCLE_GROUPS[currentFocus]
+    const sportNames = briefing.recentSportNames ?? []
+    const sport =
+      sportNames.length > 0 && sportGroups.some((group) => currentGroups.includes(group))
+        ? `, también por ${listNames(sportNames.map((name) => name.toLowerCase()))}`
+        : ''
+    const opening = request.tiredFocus
+      ? `Tiene sentido si notas más cansado el ${describeFocus(request.tiredFocus)}`
+      : 'Tiene sentido'
+    return {
+      outcome: 'accept',
+      text: `${opening}: la sesión de ${describeFocus(currentFocus)} castigaría más lo que ya has cargado estos días${sport}. Cambio a ${nameOf(match)}.`,
+      proposedTarget: asTarget(match),
+    }
+  }
+
   if (recent.length > 0) {
-    const caveat = `Ya has cargado ${listNames(recent.map(muscleGroupLabel))} estos días, así que no es lo que te propondría: repetir una zona sin recuperarla la desgasta más de lo que la hace crecer.`
+    const fromSport = recent.some((group) => sportGroups.includes(group)) && (briefing.recentSportNames ?? []).length > 0
+      ? `, también con ${listNames((briefing.recentSportNames ?? []).map((name) => name.toLowerCase()))}`
+      : ''
+    const caveat = `Ya has cargado ${listNames(recent.map(muscleGroupLabel))} estos días${fromSport}, así que no es lo que te propondría: repetir una zona sin recuperarla la desgasta más de lo que la hace crecer.`
     // Los intervalos no tienen peso que bajar: se baja el ritmo (D-047).
     const easeOff =
       focus === 'acondicionamiento'

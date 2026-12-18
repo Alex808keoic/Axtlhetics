@@ -235,6 +235,13 @@ export type AxisFacts = {
    * piden más descanso que los de hace dos o tres días.
    */
   yesterdayMuscleGroups: MuscleGroup[]
+  /**
+   * Lo que cargó el deporte de intensidad media o alta en los últimos días
+   * (`RECENT_HISTORY_DAYS`, sin contar hoy), y cómo se llama. Para juzgar un
+   * cambio de zona: el baloncesto del miércoles también cansa las piernas el viernes.
+   */
+  recentSportMuscleGroups?: MuscleGroup[]
+  recentSportNames?: string[]
   /** El deporte más exigente de ayer, si no fue de intensidad baja (D-089). */
   yesterdayActivity: ScheduledActivity | null
   /** La zona de la última sesión de fuerza, por lejana que sea (D-089). */

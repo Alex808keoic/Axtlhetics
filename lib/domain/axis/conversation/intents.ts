@@ -160,6 +160,79 @@ export function detectFocus(question: string): SessionFocus | null {
   return null
 }
 
+/** Una zona nombrada en el mensaje y dónde está. */
+type FocusMention = { focus: SessionFocus; start: number; end: number }
+
+function focusMentions(text: string): FocusMention[] {
+  const found: FocusMention[] = []
+  for (const entry of FOCUS_TERMS) {
+    for (const raw of entry.terms) {
+      const term = normalizeQuestion(raw)
+      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const pattern = new RegExp(`(^|[^a-z0-9])(${escaped}[a-z]*)`, 'g')
+      for (const hit of text.matchAll(pattern)) {
+        const start = hit.index + hit[1].length
+        found.push({ focus: entry.focus, start, end: start + hit[2].length })
+      }
+    }
+  }
+  // «pierna» y «piernas» son la misma mención: se queda la más larga.
+  found.sort((a, b) => a.start - b.start || b.end - a.end)
+  return found.filter((mention, index) => index === 0 || mention.start >= found[index - 1].end)
+}
+
+/** Palabras con las que se cuenta que una zona está cansada. */
+const TIRED_ZONE_WORDS = /\b(cansad|fatigad|cargad|agotad|reventad|petad|dolorid|duel[ea]n?\b|agujetas)\w*/g
+
+/**
+ * Qué zona pide el mensaje y cuál dice que está cansada.
+ *
+ * «Estoy más fatigado de tren inferior, ¿podemos hacer tren superior?» nombra
+ * dos zonas. `detectFocus` se queda con la primera de la tabla —piernas— y AXIS
+ * entendía justo lo contrario: que quería piernas. Aquí una zona pegada a una
+ * palabra de cansancio («cansado de piernas», «las piernas muy cargadas») es la
+ * cansada; la pedida es la primera de las demás.
+ *
+ * `wanted` es `null` si solo se nombran zonas cansadas.
+ */
+export function detectFocusRoles(question: string): {
+  wanted: SessionFocus | null
+  tired: SessionFocus | null
+  /** «No quiero hacer tren superior, tengo las piernas cansadas»: la otra zona va negada. */
+  wantedNegated: boolean
+} {
+  const text = normalizeQuestion(question)
+  const mentions = focusMentions(text)
+  const tired = new Set<FocusMention>()
+
+  for (const word of text.matchAll(TIRED_ZONE_WORDS)) {
+    const wordStart = word.index
+    const wordEnd = wordStart + word[0].length
+    // Zona justo antes: «las piernas muy cansadas», «piernas me duelen».
+    const before = [...mentions].reverse().find((m) => m.end <= wordStart)
+    if (before && /^\s+((muy|bastante|super|algo|tan|un poco|mas|demasiado|me|estan|las tengo|lo tengo|la tengo)\s+){0,2}$/.test(text.slice(before.end, wordStart) + ' ')) {
+      tired.add(before)
+      continue
+    }
+    // Zona justo después: «cansado de piernas», «agujetas en las piernas».
+    const after = mentions.find((m) => m.start >= wordEnd)
+    if (after && /^\s+(de|en)\s+((el|la|los|las|mi|mis)\s+)?$/.test(text.slice(wordEnd, after.start))) {
+      tired.add(after)
+    }
+  }
+
+  const tiredMention = mentions.find((m) => tired.has(m)) ?? null
+  const wantedMention = mentions.find((m) => !tired.has(m) && m.focus !== tiredMention?.focus) ?? null
+  // Lo que va desde la zona anterior hasta la pedida: ahí estaría su «no».
+  const previousEnd = wantedMention
+    ? mentions.filter((m) => m.end <= wantedMention.start).reduce((end, m) => Math.max(end, m.end), 0)
+    : 0
+  const wantedNegated =
+    wantedMention !== null &&
+    /(\bno\b|\bsin\b|\bevit|\bnada de\b|\bsaltar)[^,.;]*$/.test(text.slice(previousEnd, wantedMention.start))
+  return { wanted: wantedMention?.focus ?? null, tired: tiredMention?.focus ?? null, wantedNegated }
+}
+
 /** Saludos y muletillas con las que suele empezar un mensaje; no cambian lo que pide. */
 const GREETINGS = ['hola', 'buenas', 'buenos dias', 'buenas tardes', 'buenas noches', 'hey', 'oye', 'axis', 'una pregunta', 'pregunta']
 

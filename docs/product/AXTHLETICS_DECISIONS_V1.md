@@ -3125,6 +3125,19 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
+## D-118 — Cambiar de zona con una zona cansada
+
+**Fecha:** 2026-12-18 · **Estado:** implementada · Pedida por Alex tras un caso real («encuentra fallos en la lógica como este y arréglalos»). Baloncesto lunes (flojo), miércoles (fuerte) y jueves (medio). El viernes escribió «estoy más fatigado de tren inferior que de tren superior, ¿se podría cambiar a tren superior o todo el cuerpo?» y AXIS le contestó, en la práctica, que no era buena idea. **Enmienda** D-030 (cómo se juzga pedir una zona) y D-108 (el día de piernas).
+
+- **Leer bien el mensaje** (`detectFocusRoles`, `ChangeRequest.tiredFocus`). Una zona pegada a una palabra de cansancio («cansado de piernas», «las piernas muy cargadas», «agujetas en las piernas») es la **cansada**; la **pedida** es la primera de las demás. Antes AXIS se quedaba con la primera zona de su tabla (piernas) y entendía lo contrario. Cansado de una y pidiendo otra es `want_focus` de la otra; solo la cansada es evitarla (`avoid_focus`). «No quiero tren superior, tengo las piernas cansadas» sigue siendo evitar tren superior, y la alternativa tampoco carga la zona cansada.
+- **Sin pasar por el botón**: fuera del modo cambio, pedir una zona **en lugar de** otra («cambiar a…», «en vez de…», o con una zona cansada) abre la negociación como las demás peticiones inequívocas. Una zona a secas («¿puedo hacer piernas?») sigue siendo una pregunta.
+- **Lo pedido se compara con lo previsto**: si la sesión de hoy carga más lo que ya está cansado (sesiones de los últimos 3 días, deporte medio o alto de esos días, o lo que dice el usuario), el cambio se acepta sin pega: «Tiene sentido…: la sesión de cuerpo completo castigaría más lo que ya has cargado estos días, también por basquet. Cambio a «Tren superior».».
+- **El deporte cuenta como zona cargada** al negociar (`facts.recentSportMuscleGroups`, `recentSportNames`, en el briefing): «Ya has cargado piernas y glúteos estos días, también con basquet…». Antes solo contaban las sesiones. El motor (`chooseFocus`) no cambia por esto.
+- **Día de piernas (D-108)**: el deporte de pierna de **intensidad media** de ayer cuenta como el partido de ayer: si queda un día limpio en la semana, las piernas esperan a ese día. Antes solo el de intensidad alta; con miércoles fuerte y jueves medio, el viernes salía día de piernas aunque el sábado estaba libre.
+- Tests: `lib/domain/axis/coaching-d118.test.ts`.
+
+---
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

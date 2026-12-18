@@ -203,6 +203,9 @@ export type AxisBriefing = {
   daysSinceLastWorkout: number | null
   trainedToday: boolean
   recentMuscleGroups: string[]
+  /** Lo que cargó el deporte medio o alto de los últimos días, y su nombre (`AxisFacts`). */
+  recentSportMuscleGroups?: string[]
+  recentSportNames?: string[]
   /**
    * Cargas que el usuario ha contado hoy y que no están registradas.
    *
@@ -425,6 +428,8 @@ export function buildBriefing(
     daysSinceLastWorkout: facts.daysSinceLastWorkout,
     trainedToday: facts.trainedToday,
     recentMuscleGroups: [...facts.recentMuscleGroups],
+    recentSportMuscleGroups: [...(facts.recentSportMuscleGroups ?? [])],
+    recentSportNames: [...(facts.recentSportNames ?? [])],
     reportedLoads: [...reportedLoads],
     fatigueLevel: facts.fatigueLevel,
     reorganization: {

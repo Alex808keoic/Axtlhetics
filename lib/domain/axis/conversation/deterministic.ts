@@ -618,8 +618,21 @@ function explicitChangeRequest(
     question,
     briefing.activitiesToday.map((activity) => activity.name),
   )
-  return EXPLICIT_CHANGE_KINDS.has(request.kind) ? request : null
+  if (EXPLICIT_CHANGE_KINDS.has(request.kind)) return request
+  /*
+   * Una zona también es inequívoca cuando se pide **en lugar de** otra cosa:
+   * «¿se podría cambiar a tren superior?» o «estoy cansado de piernas, ¿hacemos
+   * tren superior?». Una zona a secas («¿puedo hacer piernas?») sigue siendo una
+   * pregunta.
+   */
+  if (request.kind === 'want_focus' && (request.tiredFocus != null || CHANGE_TO_PATTERN.test(normalizeQuestion(question)))) {
+    return request
+  }
+  return null
 }
+
+/** «Cambiar a», «cámbialo por», «en vez de», «en lugar de». */
+const CHANGE_TO_PATTERN = /\b(cambi\w*\s+(\w+\s+)?(a|por)|en vez de|en lugar de)\b/
 
 /**
  * Negocia un cambio de la sesión de hoy.

@@ -121,6 +121,20 @@ export function deriveFacts(context: AxisContext): AxisFacts {
       if (!yesterdayMuscleGroups.includes(group)) yesterdayMuscleGroups.push(group)
     }
   }
+  // El deporte de los últimos días, para juzgar un cambio de zona en la conversación.
+  const recentSportMuscleGroups: MuscleGroup[] = []
+  const recentSportNames: string[] = []
+  for (let ago = 1; ago <= RECENT_HISTORY_DAYS; ago++) {
+    const day = addDays(dayKey, -ago)
+    for (const activity of activities) {
+      if (!activityOccursOn(activity, day) || activity.intensity === 'baja') continue
+      if (ago === 1 && cancelledYesterday.has(activity.name.toLowerCase())) continue
+      if (!recentSportNames.includes(activity.name)) recentSportNames.push(activity.name)
+      for (const group of activity.loadsMuscleGroups.filter(isMuscleGroup)) {
+        if (!recentSportMuscleGroups.includes(group)) recentSportMuscleGroups.push(group)
+      }
+    }
+  }
   const lastStrengthFocus = completedSessions.find((session) => STRENGTH_FOCUSES.includes(session.focus))?.focus ?? null
 
   // Sin hora registrada no hay margen que calcular: AXIS sabe que hoy hay deporte
@@ -191,7 +205,8 @@ export function deriveFacts(context: AxisContext): AxisFacts {
     !todayActivities.some((activity) => activity.intensity !== 'baja' && loadsLegs(activity)) &&
     !tomorrowActivities.some(legSport) &&
     !completedSessions.some((session) => session.dayKey === yesterdayKey && session.muscleGroups.includes('piernas')) &&
-    (!yesterdayDemanding.some(legSport) || !cleanDayAhead || lastSessionOfWeek)
+    // Ayer con deporte de pierna medio o alto (D-108, enmienda): mejor un día limpio, si queda.
+    (!yesterdayDemanding.some(loadsLegs) || !cleanDayAhead || lastSessionOfWeek)
 
   return {
     recoveryValue,
@@ -209,6 +224,8 @@ export function deriveFacts(context: AxisContext): AxisFacts {
     daysSinceLastWorkout,
     recentMuscleGroups,
     yesterdayMuscleGroups,
+    recentSportMuscleGroups,
+    recentSportNames,
     yesterdayActivity: hardest(yesterdayDemanding),
     lastStrengthFocus,
     availableDaysPerWeek: profile?.availableWeekdays.length ?? null,
