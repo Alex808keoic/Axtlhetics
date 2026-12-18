@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import type { WorkoutSession } from '../workouts/types'
+import type { CompletedSet, PerformedExercise, WorkoutSession } from '../workouts/types'
 import {
   computeHistoryStats,
   computePerformanceDelta,
+  formatSeriesCount,
   formatTotalTime,
-  formatVolume,
   weeklyActivityFor,
 } from './stats'
 
@@ -16,9 +16,10 @@ const TUESDAY = '2026-09-08'
 const WEDNESDAY = '2026-09-09'
 const PREVIOUS_MONDAY = '2026-08-31'
 
-function session(dayKey: string, volumeKg: number, seconds = 3600): WorkoutSession {
+/** Una sesión con `sets` series de curl (o los ejercicios que se le pasen). */
+function session(dayKey: string, sets: number, exercises?: PerformedExercise[], seconds = 3600): WorkoutSession {
   return {
-    id: `session-${dayKey}-${volumeKg}`,
+    id: `session-${dayKey}-${sets}-${exercises?.map((e) => e.exerciseId).join('-') ?? ''}`,
     dayKey,
     startedAt: `${dayKey}T18:00:00.000Z`,
     completedAt: `${dayKey}T19:00:00.000Z`,
@@ -27,8 +28,8 @@ function session(dayKey: string, volumeKg: number, seconds = 3600): WorkoutSessi
     title: 'Fuerza · Tren superior',
     intensity: 'moderada',
     muscleGroups: ['pecho'],
-    exercises: [],
-    totalVolumeKg: volumeKg,
+    exercises: exercises ?? [curls(Array.from({ length: sets }, () => 10))],
+    totalVolumeKg: 0,
     status: 'completed',
     perceivedEffort: 4,
     proposal: null,
@@ -37,6 +38,20 @@ function session(dayKey: string, volumeKg: number, seconds = 3600): WorkoutSessi
   }
 }
 
+function sets(reps: readonly number[], weightKg: number | null): CompletedSet[] {
+  return reps.map((r) => ({ reps: r, weightKg, completed: true }))
+}
+function curls(reps: readonly number[], kg = 4): PerformedExercise {
+  return { exerciseId: 'curl-mancuernas', name: 'Curl', sets: sets(reps, kg) }
+}
+function pushUps(reps: readonly number[]): PerformedExercise {
+  return { exerciseId: 'flexiones', name: 'Flexiones', sets: sets(reps, null) }
+}
+function plank(seconds: readonly number[]): PerformedExercise {
+  return { exerciseId: 'plancha', name: 'Plancha', sets: sets(seconds, null) }
+}
+const BODY_40 = () => 40
+
 // ---------------------------------------------------------------------------
 // Robustez del gráfico
 // ---------------------------------------------------------------------------
@@ -44,7 +59,7 @@ function session(dayKey: string, volumeKg: number, seconds = 3600): WorkoutSessi
 test('sin ninguna sesión no produce NaN ni Infinity', () => {
   const stats = computeHistoryStats([], 'semana', WEDNESDAY)
   assert.equal(stats.sessionCount, 0)
-  assert.equal(stats.totalVolumeKg, 0)
+  assert.equal(stats.totalSets, 0)
   assert.equal(stats.performance.available, false)
   assert.equal(stats.performance.percent, null)
   for (const point of stats.points) {
@@ -55,25 +70,25 @@ test('sin ninguna sesión no produce NaN ni Infinity', () => {
 test('la semana siempre devuelve siete puntos, haya datos o no', () => {
   assert.equal(computeHistoryStats([], 'semana', WEDNESDAY).points.length, 7)
   assert.equal(
-    computeHistoryStats([session(MONDAY, 1000)], 'semana', WEDNESDAY).points.length,
+    computeHistoryStats([session(MONDAY, 3)], 'semana', WEDNESDAY).points.length,
     7,
   )
 })
 
 test('con un único entrenamiento el resto de puntos vale cero, no indefinido', () => {
-  const stats = computeHistoryStats([session(MONDAY, 1000)], 'semana', WEDNESDAY)
+  const stats = computeHistoryStats([session(MONDAY, 3)], 'semana', WEDNESDAY)
   const values = stats.points.map((point) => point.value)
-  assert.equal(values[0], 1000)
+  assert.equal(values[0], 3)
   assert.deepEqual(values.slice(1), [0, 0, 0, 0, 0, 0])
 })
 
 test('con todos los valores iguales no se divide entre cero', () => {
-  const sessions = [session(MONDAY, 500), session(TUESDAY, 500), session(WEDNESDAY, 500)]
+  const sessions = [session(MONDAY, 5), session(TUESDAY, 5), session(WEDNESDAY, 5)]
   const stats = computeHistoryStats(sessions, 'semana', WEDNESDAY)
   for (const point of stats.points) {
     assert.ok(Number.isFinite(point.value))
   }
-  assert.equal(stats.totalVolumeKg, 1500)
+  assert.equal(stats.totalSets, 15)
 })
 
 test('el mes y el año también devuelven puntos finitos sin datos', () => {
@@ -107,12 +122,12 @@ test('los puntos del mes se etiquetan 1, 2, 3… hasta el último día', () => {
   assert.deepEqual(labels, Array.from({ length: 31 }, (_, i) => String(i + 1)))
 })
 
-test('el volumen del mes cae en el día que le corresponde', () => {
-  const sessions = [session('2026-09-01', 700), session('2026-09-30', 300)]
+test('las series del mes caen en el día que les corresponde', () => {
+  const sessions = [session('2026-09-01', 7), session('2026-09-30', 3)]
   const points = computeHistoryStats(sessions, 'mes', '2026-09-30').points
 
-  assert.equal(points[0].value, 700, 'el día 1')
-  assert.equal(points[29].value, 300, 'el día 30')
+  assert.equal(points[0].value, 7, 'el día 1')
+  assert.equal(points[29].value, 3, 'el día 30')
   assert.equal(points[14].value, 0, 'un día sin entrenar vale cero')
 })
 
@@ -131,10 +146,10 @@ test('el último día del mes ya no queda nada en futuro', () => {
 })
 
 test('una sesión de otro mes no entra en el mes actual', () => {
-  const sessions = [session('2026-08-31', 5000), session('2026-10-01', 5000)]
+  const sessions = [session('2026-08-31', 5), session('2026-10-01', 5)]
   const stats = computeHistoryStats(sessions, 'mes', '2026-09-09')
   assert.equal(stats.sessionCount, 0)
-  assert.equal(stats.totalVolumeKg, 0)
+  assert.equal(stats.totalSets, 0)
 })
 
 // ---------------------------------------------------------------------------
@@ -150,16 +165,16 @@ test('el año tiene doce puntos, de enero a diciembre', () => {
   )
 })
 
-test('el volumen del año se agrupa en el mes correcto', () => {
+test('las series del año se agrupan en el mes correcto', () => {
   const sessions = [
-    session('2026-01-15', 400),
-    session('2026-01-20', 600),
-    session('2026-09-05', 250),
+    session('2026-01-15', 4),
+    session('2026-01-20', 6),
+    session('2026-09-05', 2),
   ]
   const points = computeHistoryStats(sessions, 'anio', '2026-09-09').points
 
-  assert.equal(points[0].value, 1000, 'enero suma sus dos sesiones')
-  assert.equal(points[8].value, 250, 'septiembre')
+  assert.equal(points[0].value, 10, 'enero suma sus dos sesiones')
+  assert.equal(points[8].value, 2, 'septiembre')
   assert.equal(points[5].value, 0, 'junio, sin entrenar')
 })
 
@@ -171,7 +186,7 @@ test('los meses posteriores al actual son futuros; el actual no', () => {
 })
 
 test('una sesión de otro año no entra en el año actual', () => {
-  const stats = computeHistoryStats([session('2025-12-31', 5000)], 'anio', '2026-09-09')
+  const stats = computeHistoryStats([session('2025-12-31', 5)], 'anio', '2026-09-09')
   assert.equal(stats.sessionCount, 0)
 })
 
@@ -189,72 +204,133 @@ test('cada rango dice qué periodo está mirando', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Variación de rendimiento
+// Series (D-119): cada serie vale 1
 // ---------------------------------------------------------------------------
 
-test('un mes recién empezado se compara contra lo mismo del mes pasado', () => {
-  // Estamos a día 3. Lo justo es medir contra los días 1 a 3 del mes anterior,
-  // no contra el mes anterior entero, que siempre saldría ganando.
-  const sessions = [
-    session('2026-08-02', 1000), // dentro de la ventana comparable
-    session('2026-08-20', 9000), // fuera: el mes pasado ya iba por el día 20
-    session('2026-09-02', 1500),
-  ]
-  const delta = computePerformanceDelta(sessions, 'mes', '2026-09-03')
+test('cada serie vale 1, con pesa, sin pesa o por tiempo; el calentamiento no cuenta', () => {
+  const warmup: PerformedExercise = { ...pushUps([5]), phase: 'calentamiento' }
+  const mixed = session(MONDAY, 0, [curls([10, 10]), pushUps([10, 10, 10]), plank([30]), warmup])
+  assert.equal(computeHistoryStats([mixed], 'semana', WEDNESDAY).totalSets, 6)
+})
 
+test('las series sin completar no cuentan', () => {
+  const half = curls([10, 10])
+  half.sets[1].completed = false
+  assert.equal(computeHistoryStats([session(MONDAY, 0, [half])], 'semana', WEDNESDAY).totalSets, 1)
+})
+
+// ---------------------------------------------------------------------------
+// Rendimiento (D-119): la fuerza, ejercicio a ejercicio
+// ---------------------------------------------------------------------------
+
+test('subir de 10 a 12 curls pesa lo mismo que subir de 10 a 12 flexiones', () => {
+  const curlsOnly = computePerformanceDelta(
+    [session(PREVIOUS_MONDAY, 0, [curls([10])]), session(MONDAY, 0, [curls([12])])],
+    'semana',
+    WEDNESDAY,
+    BODY_40,
+  )
+  const pushUpsOnly = computePerformanceDelta(
+    [session(PREVIOUS_MONDAY, 0, [pushUps([10])]), session(MONDAY, 0, [pushUps([12])])],
+    'semana',
+    WEDNESDAY,
+    BODY_40,
+  )
+  assert.equal(curlsOnly.percent, pushUpsOnly.percent)
+  // Epley: (1 + 12/30) / (1 + 10/30) = 1,05.
+  assert.equal(curlsOnly.percent, 5)
+})
+
+test('la media es por ejercicio: unos pocos kilos no se comen al resto', () => {
+  const delta = computePerformanceDelta(
+    [
+      session(PREVIOUS_MONDAY, 0, [curls([10]), pushUps([10]), plank([30])]),
+      // Curls igual, flexiones +5 %, plancha +50 %: media 18 %.
+      session(MONDAY, 0, [curls([10]), pushUps([12]), plank([45])]),
+    ],
+    'semana',
+    WEDNESDAY,
+    BODY_40,
+  )
   assert.equal(delta.available, true)
-  assert.equal(delta.percent, 50, '1500 contra 1000')
-  assert.equal(delta.comparisonLabel, 'vs. mes pasado')
+  assert.equal(delta.exercises, 3)
+  assert.equal(delta.percent, 18)
+  assert.equal(delta.comparisonLabel, 'vs. semana pasada')
 })
 
-test('el año en curso se compara contra el mismo tramo del año pasado', () => {
-  const sessions = [
-    session('2025-03-10', 2000),
-    session('2025-11-10', 8000), // fuera de la ventana: aún no hemos llegado a noviembre
-    session('2026-03-10', 1000),
-  ]
-  const delta = computePerformanceDelta(sessions, 'anio', '2026-09-09')
-
-  assert.equal(delta.percent, -50, '1000 contra 2000')
-  assert.equal(delta.comparisonLabel, 'vs. año pasado')
+test('más peso con las mismas repeticiones también es más fuerza', () => {
+  const delta = computePerformanceDelta(
+    [session(PREVIOUS_MONDAY, 0, [curls([10], 4)]), session(MONDAY, 0, [curls([10], 5)])],
+    'semana',
+    WEDNESDAY,
+  )
+  assert.equal(delta.percent, 25)
 })
 
-test('comparar el 31 con el mes anterior más corto no se desborda a marzo', () => {
-  const sessions = [session('2026-02-28', 1000), session('2026-03-31', 1000)]
-  const delta = computePerformanceDelta(sessions, 'mes', '2026-03-31')
+test('cuenta la mejor serie de cada ejercicio en el periodo, y una caída es negativa', () => {
+  const delta = computePerformanceDelta(
+    [session(PREVIOUS_MONDAY, 0, [plank([40, 30])]), session(MONDAY, 0, [plank([20, 30])])],
+    'semana',
+    WEDNESDAY,
+  )
+  assert.equal(delta.percent, -25, '30 s contra 40 s')
+})
 
-  // La ventana anterior es febrero entero, del 1 al 28. Si el desplazamiento se
-  // desbordase al 3 de marzo, la sesión del 28 de febrero se perdería.
+test('lo de esta semana se compara con la semana pasada entera', () => {
+  // El domingo pasado cuenta aunque hoy sea miércoles.
+  const delta = computePerformanceDelta(
+    [session('2026-09-06', 0, [plank([30])]), session(MONDAY, 0, [plank([33])])],
+    'semana',
+    WEDNESDAY,
+  )
+  assert.equal(delta.percent, 10)
+})
+
+test('un ejercicio hecho solo en uno de los periodos no cuenta; sin ninguno en común no hay porcentaje', () => {
+  const none = computePerformanceDelta(
+    [session(PREVIOUS_MONDAY, 0, [curls([10])]), session(MONDAY, 0, [pushUps([10])])],
+    'semana',
+    WEDNESDAY,
+    BODY_40,
+  )
+  assert.equal(none.available, false)
+  assert.equal(none.percent, null)
+  assert.equal(computePerformanceDelta([session(MONDAY, 3)], 'semana', WEDNESDAY).available, false)
+})
+
+test('el mes y el año comparan con el periodo anterior entero', () => {
+  const month = computePerformanceDelta(
+    [session('2026-08-28', 0, [plank([40])]), session('2026-09-02', 0, [plank([44])])],
+    'mes',
+    '2026-09-03',
+  )
+  assert.equal(month.percent, 10)
+  assert.equal(month.comparisonLabel, 'vs. mes pasado')
+  const year = computePerformanceDelta(
+    [session('2025-11-10', 0, [plank([40])]), session('2026-03-10', 0, [plank([20])])],
+    'anio',
+    '2026-09-09',
+  )
+  assert.equal(year.percent, -50)
+  assert.equal(year.comparisonLabel, 'vs. año pasado')
+})
+
+test('comparar el 31 con el mes anterior más corto no se desborda', () => {
+  const delta = computePerformanceDelta(
+    [session('2026-02-28', 0, [plank([30])]), session('2026-03-31', 0, [plank([30])])],
+    'mes',
+    '2026-03-31',
+  )
   assert.equal(delta.available, true)
   assert.equal(delta.percent, 0)
 })
 
-
-test('sin semana anterior no se muestra porcentaje', () => {
-  const delta = computePerformanceDelta([session(MONDAY, 1000)], 'semana', WEDNESDAY)
+test('una sesión imposible no marca récords (D-106)', () => {
+  // 30 flexiones en 10 segundos: no cuenta.
+  const fake = session(MONDAY, 0, [pushUps([30])], 10)
+  const delta = computePerformanceDelta([session(PREVIOUS_MONDAY, 0, [pushUps([10])]), fake], 'semana', WEDNESDAY, BODY_40)
   assert.equal(delta.available, false)
-  assert.equal(delta.percent, null)
-})
-
-test('con semana anterior calcula la variación real', () => {
-  const sessions = [session(PREVIOUS_MONDAY, 1000), session(MONDAY, 1120)]
-  const delta = computePerformanceDelta(sessions, 'semana', WEDNESDAY)
-  assert.equal(delta.available, true)
-  assert.equal(delta.percent, 12)
-  assert.equal(delta.comparisonLabel, 'vs. semana pasada')
-})
-
-test('una caída se expresa como porcentaje negativo', () => {
-  const sessions = [session(PREVIOUS_MONDAY, 1000), session(MONDAY, 800)]
-  const delta = computePerformanceDelta(sessions, 'semana', WEDNESDAY)
-  assert.equal(delta.percent, -20)
-})
-
-test('un volumen anterior de cero no genera Infinity', () => {
-  const sessions = [session(PREVIOUS_MONDAY, 0), session(MONDAY, 900)]
-  const delta = computePerformanceDelta(sessions, 'semana', WEDNESDAY)
-  assert.equal(delta.available, false)
-  assert.equal(delta.percent, null)
+  assert.equal(computeHistoryStats([fake], 'semana', WEDNESDAY).totalSets, 0)
 })
 
 // ---------------------------------------------------------------------------
@@ -262,23 +338,24 @@ test('un volumen anterior de cero no genera Infinity', () => {
 // ---------------------------------------------------------------------------
 
 test('la tira semanal marca los días con sesión y localiza hoy', () => {
-  const activity = weeklyActivityFor([session(MONDAY, 100), session(WEDNESDAY, 100)], WEDNESDAY)
+  const activity = weeklyActivityFor([session(MONDAY, 1), session(WEDNESDAY, 1)], WEDNESDAY)
   assert.deepEqual(activity.completedDays, [true, false, true, false, false, false, false])
   assert.equal(activity.todayIndex, 2)
 })
 
 test('las sesiones abandonadas no cuentan como entrenamiento hecho', () => {
-  const abandoned: WorkoutSession = { ...session(MONDAY, 500), status: 'abandoned' }
+  const abandoned: WorkoutSession = { ...session(MONDAY, 5), status: 'abandoned' }
   const stats = computeHistoryStats([abandoned], 'semana', WEDNESDAY)
   assert.equal(stats.sessionCount, 0)
   assert.equal(weeklyActivityFor([abandoned], WEDNESDAY).completedDays[0], false)
 })
 
-test('los formatos de tiempo y volumen no rompen con valores límite', () => {
+test('los formatos de tiempo y series no rompen con valores límite', () => {
   assert.equal(formatTotalTime(0), '0m')
   assert.equal(formatTotalTime(3600), '1h 00m')
   assert.equal(formatTotalTime(67_500), '18h 45m')
   assert.equal(formatTotalTime(-10), '0m')
-  assert.equal(formatVolume(0), '0 kg')
-  assert.equal(formatVolume(Number.NaN), '0 kg')
+  assert.equal(formatSeriesCount(0), '0 series')
+  assert.equal(formatSeriesCount(1), '1 serie')
+  assert.equal(formatSeriesCount(Number.NaN), '0 series')
 })

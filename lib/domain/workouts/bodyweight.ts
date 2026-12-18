@@ -1,26 +1,18 @@
 /**
- * El peso del propio cuerpo en el volumen (D-119).
+ * Cuánto peso corporal mueve cada ejercicio (D-119, revisada).
  *
- * El volumen era `repeticiones × kg de la pesa`: unas flexiones contaban 0 kg y
- * una sentadilla con 4 kg, 4 kg. Para quien entrena en casa casi todo es peso
- * corporal, y el Historial no veía su trabajo. Aquí cada ejercicio en el que se
- * mueve el cuerpo suma la parte del peso corporal que carga en cada repetición,
- * más la pesa si la lleva.
+ * Sirve para estimar la fuerza de un ejercicio sin pesas como uno con pesas:
+ * unas flexiones con 40 kg de cuerpo son como empujar 0,64 × 40 kg. Lo usa la
+ * marca de fuerza del Historial (`history/strength-marks.ts`).
  *
- * Las partes son estimaciones de la literatura (p. ej. flexiones ≈ 64 % del peso,
- * con rodillas ≈ 49 %, inclinadas ≈ 41 %; dominadas ≈ 100 %), redondeadas: sirven
- * para comparar periodos, no son una medida exacta.
- *
- * Fuera, a propósito: lo que va por tiempo (planchas, isométricos, intervalos),
- * las gomas (no hay kg que contar), la movilidad, los saltos y el core por
- * repeticiones (carga pequeña que solo metería ruido). Tampoco el calentamiento:
- * las series de aproximación no son entrenamiento (D-086).
+ * Las partes son estimaciones de la literatura (flexiones ≈ 64 % del peso, con
+ * rodillas ≈ 49 %, inclinadas ≈ 41 %; dominadas ≈ 100 %), redondeadas. Como el
+ * rendimiento compara cada ejercicio consigo mismo, un error aquí no favorece a
+ * unos ejercicios sobre otros.
  */
 
 import { sortMeasurements, type BodyMeasurement } from '../body/measurements'
 import type { DayKey } from '../shared/dates'
-import { findExercise } from './catalog'
-import { isMainExercise, type PerformedExercise } from './types'
 
 /** Parte del peso corporal que mueve una repetición, por ejercicio. */
 export const BODYWEIGHT_SHARE: Readonly<Record<string, number>> = {
@@ -72,21 +64,4 @@ export function bodyWeightOn(
 ): number | null {
   const weighed = sortMeasurements(measurements.filter((record) => record.dayKey <= dayKey && record.weightKg !== null))
   return weighed[weighed.length - 1]?.weightKg ?? profileWeightKg
-}
-
-/** Volumen de un ejercicio hecho: repeticiones × (parte del cuerpo + pesa). */
-export function exerciseVolumeKg(exercise: PerformedExercise, bodyWeightKg: number | null): number {
-  const share = BODYWEIGHT_SHARE[exercise.exerciseId] ?? 0
-  const timed = findExercise(exercise.exerciseId)?.work.isTimed === true
-  const body = share > 0 && !timed && isMainExercise(exercise) && bodyWeightKg !== null && bodyWeightKg > 0 ? share * bodyWeightKg : 0
-  return exercise.sets.reduce((total, set) => {
-    if (!set.completed) return total
-    const load = body + (set.weightKg ?? 0)
-    return load > 0 ? total + set.reps * load : total
-  }, 0)
-}
-
-/** Volumen de una sesión, con el peso corporal de ese día. */
-export function sessionVolumeKg(exercises: readonly PerformedExercise[], bodyWeightKg: number | null): number {
-  return Math.round(exercises.reduce((total, exercise) => total + exerciseVolumeKg(exercise, bodyWeightKg), 0))
 }

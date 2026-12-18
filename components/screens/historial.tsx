@@ -3,7 +3,8 @@
 import { useState, type CSSProperties } from 'react'
 import { BarChart3, ChevronRight, Clock, Dumbbell } from 'lucide-react'
 import type { ChartPoint, HistoryRange } from '@/lib/domain/history/stats'
-import { formatTotalTime, formatVolume, HISTORY_RANGE_LABELS } from '@/lib/domain/history/stats'
+import { formatSeriesCount, formatTotalTime, HISTORY_RANGE_LABELS } from '@/lib/domain/history/stats'
+import { workingSets } from '@/lib/domain/history/strength-marks'
 import { formatDuration, formatShortDate } from '@/lib/domain/shared/dates'
 import { safeDivide } from '@/lib/domain/shared/ids'
 import { AssessmentDetail, AssessmentHistoryList } from '@/components/assessment/assessment-history'
@@ -23,7 +24,7 @@ const SUMMARY_TITLES: Record<HistoryRange, string> = {
 }
 
 export function HistorialScreen() {
-  const { historyStats, sessions, sessionVolume } = useAxtlhetics()
+  const { historyStats, sessions } = useAxtlhetics()
   const [range, setRange] = useState<HistoryRange>('semana')
   // El detalle de un entrenamiento se abre en lugar del historial (D-090).
   const [openSessionId, setOpenSessionId] = useState<string | null>(null)
@@ -83,7 +84,7 @@ export function HistorialScreen() {
         ))}
       </div>
 
-      {/* Rendimiento y volumen, en un solo módulo */}
+      {/* Rendimiento (fuerza) y series, en un solo módulo (D-119) */}
       <section key={range} className="ax-fade mt-4 rounded-3xl bg-surface shadow-card-lg p-5">
         <p className="text-overline font-semibold tracking-[0.16em] text-muted-foreground">RENDIMIENTO</p>
         {stats.performance.available && stats.performance.percent !== null ? (
@@ -92,16 +93,21 @@ export function HistorialScreen() {
               {stats.performance.percent > 0 ? '+' : ''}
               {stats.performance.percent}%
             </p>
-            <p className="mt-1 text-footnote text-muted-foreground">{stats.performance.comparisonLabel}</p>
+            <p className="mt-1 text-footnote text-muted-foreground">
+              Fuerza {stats.performance.comparisonLabel} · {stats.performance.exercises}{' '}
+              {stats.performance.exercises === 1 ? 'ejercicio' : 'ejercicios'}
+            </p>
           </>
         ) : (
           <>
             <p className="mt-2 text-display font-bold text-muted-nontext">—</p>
-            <p className="mt-1 text-footnote text-muted-foreground">Sin datos suficientes para comparar</p>
+            <p className="mt-1 text-footnote text-muted-foreground">
+              Repite algún ejercicio del periodo anterior para comparar tu fuerza
+            </p>
           </>
         )}
 
-        <VolumeChart points={stats.points} periodLabel={stats.periodLabel} />
+        <SetsChart points={stats.points} periodLabel={stats.periodLabel} />
       </section>
 
       {/* Resumen del periodo: tres cifras, una al lado de otra. */}
@@ -109,7 +115,7 @@ export function HistorialScreen() {
       <ul className="grid grid-cols-3 gap-2">
         <SummaryTile index={0} icon={Dumbbell} label="Entrenamientos" value={String(stats.sessionCount)} />
         <SummaryTile index={1} icon={Clock} label="Tiempo total" value={formatTotalTime(stats.totalSeconds)} />
-        <SummaryTile index={2} icon={BarChart3} label="Volumen total" value={formatVolume(stats.totalVolumeKg)} />
+        <SummaryTile index={2} icon={BarChart3} label="Series" value={String(stats.totalSets)} />
       </ul>
       </div>
 
@@ -139,7 +145,7 @@ export function HistorialScreen() {
                   </span>
                 </span>
                 <span className="shrink-0 text-footnote font-medium tabular-nums text-muted-foreground">
-                  {formatVolume(sessionVolume(session))}
+                  {formatSeriesCount(workingSets(session))}
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-nontext" />
               </button>
@@ -203,9 +209,9 @@ function axisLabelIndices(count: number): Set<number> {
 }
 
 /**
- * Volumen del periodo, una barra por unidad natural.
+ * Series del periodo, una barra por unidad natural (D-119).
  *
- * Barras y no línea: el volumen diario es una cantidad discreta y llena de ceros
+ * Barras y no línea: las series de cada día son una cantidad discreta y llena de ceros
  * (los días de descanso). Una línea uniría los días de entreno pasando por el
  * suelo, dando a entender una caída continua donde solo hay un día libre.
  *
@@ -213,7 +219,7 @@ function axisLabelIndices(count: number): Set<number> {
  * no tiene barra, ni siquiera de altura cero: no es que no entrenaras, es que aún
  * no ha llegado.
  */
-function VolumeChart({ points, periodLabel }: { points: ChartPoint[]; periodLabel: string }) {
+function SetsChart({ points, periodLabel }: { points: ChartPoint[]; periodLabel: string }) {
   if (points.length === 0) return null
 
   const max = Math.max(...points.map((point) => point.value))
@@ -229,7 +235,7 @@ function VolumeChart({ points, periodLabel }: { points: ChartPoint[]; periodLabe
         <span className="text-footnote font-medium">{periodLabel}</span>
         {hasData && (
           <span className="text-caption tabular-nums text-muted-foreground">
-            máx. {formatVolume(max)}
+            máx. {formatSeriesCount(max)}
           </span>
         )}
       </figcaption>
@@ -243,8 +249,8 @@ function VolumeChart({ points, periodLabel }: { points: ChartPoint[]; periodLabe
         role="img"
         aria-label={
           hasData
-            ? `Volumen por ${points.length > 12 ? 'día' : 'periodo'} en ${periodLabel}`
-            : `Sin volumen registrado en ${periodLabel}`
+            ? `Series por ${points.length > 12 ? 'día' : 'periodo'} en ${periodLabel}`
+            : `Sin series en ${periodLabel}`
         }
       >
         {/*
@@ -271,7 +277,7 @@ function VolumeChart({ points, periodLabel }: { points: ChartPoint[]; periodLabe
                 className="ax-bar w-full rounded-t-full bg-primary"
                 style={
                   {
-                    // Mínimo visible: un volumen pequeño no desaparece y su punta redonda se ve entera.
+                    // Mínimo visible: un día con pocas series no desaparece y su punta redonda se ve entera.
                     height: `max(${points.length > 12 ? 8 : 12}px, ${safeDivide(point.value, max, 0) * 100}%)`,
                     '--ax-index': index,
                   } as CSSProperties
@@ -301,7 +307,7 @@ function VolumeChart({ points, periodLabel }: { points: ChartPoint[]; periodLabe
 
       {!hasData && (
         <p className="mt-1 text-caption text-muted-foreground">
-          Todavía no hay volumen registrado en este periodo.
+          Todavía no hay series en este periodo.
         </p>
       )}
     </figure>

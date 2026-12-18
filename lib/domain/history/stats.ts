@@ -25,8 +25,8 @@ import {
   yearMonthKeys,
   type DayKey,
 } from '../shared/dates'
-import { safeDivide } from '../shared/ids'
 import type { WorkoutSession } from '../workouts/types'
+import { bestMarks, strengthChange, workingSets, type BodyWeightOf } from './strength-marks'
 
 export type HistoryRange = 'semana' | 'mes' | 'anio'
 
@@ -49,12 +49,18 @@ export type ChartPoint = {
   future: boolean
 }
 
+/**
+ * El rendimiento (D-119): cuánto ha cambiado tu fuerza respecto al periodo
+ * anterior, de media entre los ejercicios hechos en los dos.
+ */
 export type PerformanceDelta = {
-  /** `false` cuando no hay periodo anterior con el que comparar. */
+  /** `false` cuando no hay ningún ejercicio hecho en los dos periodos. */
   available: boolean
   /** Variación porcentual redondeada. `null` si no se puede calcular. */
   percent: number | null
   comparisonLabel: string
+  /** En cuántos ejercicios se basa la comparación. */
+  exercises: number
 }
 
 export type HistoryStats = {
@@ -63,7 +69,9 @@ export type HistoryStats = {
   periodLabel: string
   sessionCount: number
   totalSeconds: number
-  totalVolumeKg: number
+  /** Series de entrenamiento hechas (D-119): cada una vale 1. */
+  totalSets: number
+  /** Series por día (semana, mes) o por mes (año). */
   points: ChartPoint[]
   performance: PerformanceDelta
 }
@@ -135,21 +143,13 @@ function sessionsInRange(
   })
 }
 
-/**
- * Cómo se mide el volumen de una sesión. Por defecto, lo guardado (solo pesas);
- * la app pasa el que suma también el peso corporal (D-119).
- */
-export type VolumeOf = (session: WorkoutSession) => number
-
-const storedVolume: VolumeOf = (session) => session.totalVolumeKg
-
-function totalVolume(sessions: readonly WorkoutSession[], volumeOf: VolumeOf): number {
-  return sessions.reduce((total, session) => total + volumeOf(session), 0)
+function totalSets(sessions: readonly WorkoutSession[]): number {
+  return sessions.reduce((total, session) => total + workingSets(session), 0)
 }
 
-/** Volumen acumulado en un único día. */
-function volumeOnDay(sessions: readonly WorkoutSession[], dayKey: DayKey, volumeOf: VolumeOf): number {
-  return totalVolume(sessions.filter((s) => isCompleted(s) && s.dayKey === dayKey), volumeOf)
+/** Series de un único día. */
+function setsOnDay(sessions: readonly WorkoutSession[], dayKey: DayKey): number {
+  return totalSets(sessions.filter((s) => isCompleted(s) && s.dayKey === dayKey))
 }
 
 /**
@@ -166,12 +166,11 @@ function buildPoints(
   sessions: readonly WorkoutSession[],
   range: HistoryRange,
   reference: DayKey,
-  volumeOf: VolumeOf,
 ): ChartPoint[] {
   if (range === 'semana') {
     return weekDayKeys(reference).map((dayKey, index) => ({
       label: WEEKDAY_INITIALS[index],
-      value: volumeOnDay(sessions, dayKey, volumeOf),
+      value: setsOnDay(sessions, dayKey),
       future: daysBetween(reference, dayKey) > 0,
     }))
   }
@@ -180,62 +179,51 @@ function buildPoints(
     return monthDayKeys(reference).map((dayKey) => ({
       // El número del día tal cual: 1, 2, 3… hasta el último del mes.
       label: String(fromDayKey(dayKey).getDate()),
-      value: volumeOnDay(sessions, dayKey, volumeOf),
+      value: setsOnDay(sessions, dayKey),
       future: daysBetween(reference, dayKey) > 0,
     }))
   }
 
   return yearMonthKeys(reference).map((monthStart) => ({
     label: MONTH_INITIALS[fromDayKey(monthStart).getMonth()],
-    value: totalVolume(sessionsInRange(sessions, monthStart, endOfMonth(monthStart)), volumeOf),
+    value: totalSets(sessionsInRange(sessions, monthStart, endOfMonth(monthStart))),
     // Un mes solo es futuro si empieza después de hoy: el mes en curso cuenta.
     future: daysBetween(reference, monthStart) > 0,
   }))
 }
 
 /**
- * Variación de volumen respecto al periodo anterior.
+ * El rendimiento (D-119): cuánto ha cambiado tu fuerza respecto al periodo anterior.
  *
- * Sin periodo anterior, o con volumen anterior cero, no hay porcentaje que mostrar:
- * se devuelve `available: false` en lugar de un número inventado o un `Infinity`.
+ * Lo que va de este periodo se compara con el periodo anterior **entero**: la
+ * fuerza no se acumula como el volumen, y el lunes por la mañana no tendría con
+ * qué compararse lo de la semana pasada a esa misma hora. Solo cuentan los
+ * ejercicios hechos en los dos; sin ninguno, no hay porcentaje.
  */
 export function computePerformanceDelta(
   sessions: readonly WorkoutSession[],
   range: HistoryRange,
   reference: DayKey,
-  volumeOf: VolumeOf = storedVolume,
+  bodyWeightOf?: BodyWeightOf,
 ): PerformanceDelta {
-  // Se compara lo transcurrido contra lo transcurrido: el día 3 del mes se mide
-  // contra los tres primeros días del mes pasado, no contra el mes entero. Si no,
-  // cualquier mes empezado saldría siempre en negativo.
   const previousReference = sameDayPreviousPeriod(range, reference)
-
-  const current = totalVolume(
-    sessionsInRange(sessions, periodStart(range, reference), reference),
-    volumeOf,
+  const current = bestMarks(sessionsInRange(sessions, periodStart(range, reference), reference), bodyWeightOf)
+  const previous = bestMarks(
+    sessionsInRange(sessions, periodStart(range, previousReference), periodEnd(range, previousReference)),
+    bodyWeightOf,
   )
-  const previous = totalVolume(
-    sessionsInRange(sessions, periodStart(range, previousReference), previousReference),
-    volumeOf,
-  )
-
-  if (previous <= 0) {
-    return { available: false, percent: null, comparisonLabel: COMPARISON_LABELS[range] }
-  }
-
-  const ratio = safeDivide(current - previous, previous, 0)
-  return {
-    available: true,
-    percent: Math.round(ratio * 100),
-    comparisonLabel: COMPARISON_LABELS[range],
-  }
+  const change = strengthChange(current, previous)
+  return change
+    ? { available: true, percent: change.percent, comparisonLabel: COMPARISON_LABELS[range], exercises: change.exercises }
+    : { available: false, percent: null, comparisonLabel: COMPARISON_LABELS[range], exercises: 0 }
 }
 
 export function computeHistoryStats(
   sessions: readonly WorkoutSession[],
   range: HistoryRange,
   reference: DayKey,
-  volumeOf: VolumeOf = storedVolume,
+  /** El peso corporal de cada día, para la fuerza de los ejercicios sin pesas. */
+  bodyWeightOf?: BodyWeightOf,
 ): HistoryStats {
   // El resumen cubre el periodo natural completo, igual que el gráfico, para que
   // los dos no puedan contar cosas distintas.
@@ -250,9 +238,9 @@ export function computeHistoryStats(
     periodLabel: periodLabel(range, reference),
     sessionCount: inRange.length,
     totalSeconds: inRange.reduce((total, session) => total + session.durationSeconds, 0),
-    totalVolumeKg: totalVolume(inRange, volumeOf),
-    points: buildPoints(sessions, range, reference, volumeOf),
-    performance: computePerformanceDelta(sessions, range, reference, volumeOf),
+    totalSets: totalSets(inRange),
+    points: buildPoints(sessions, range, reference),
+    performance: computePerformanceDelta(sessions, range, reference, bodyWeightOf),
   }
 }
 
@@ -282,7 +270,9 @@ export function formatTotalTime(totalSeconds: number): string {
 }
 
 /** Formatea kilos como `34.250 kg`, con separador de millares español. */
-export function formatVolume(volumeKg: number): string {
-  const safe = Number.isFinite(volumeKg) ? Math.round(volumeKg) : 0
-  return `${safe.toLocaleString('es-ES')} kg`
+/** «1 serie», «24 series». */
+export function formatSeriesCount(sets: number): string {
+  const safe = Number.isFinite(sets) ? Math.max(0, Math.round(sets)) : 0
+  return `${safe.toLocaleString('es-ES')} ${safe === 1 ? 'serie' : 'series'}`
 }
+

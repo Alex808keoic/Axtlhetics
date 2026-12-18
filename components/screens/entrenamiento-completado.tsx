@@ -7,7 +7,7 @@ import { AxisBadge } from '@/components/axis-symbol'
 import { ExerciseFigure, hasExerciseFigure } from '@/components/exercise-figure'
 import { EmptyNote } from '@/components/section-header'
 import { closingMessage } from '@/lib/domain/axis/closing'
-import { formatVolume } from '@/lib/domain/history/stats'
+import { workingSets } from '@/lib/domain/history/strength-marks'
 import { sessionAward } from '@/lib/domain/progression/progression'
 import { formatDuration } from '@/lib/domain/shared/dates'
 import { findExercise } from '@/lib/domain/workouts/catalog'
@@ -18,7 +18,7 @@ import { useAxtlhetics } from '@/lib/state/store'
 import { cn } from '@/lib/utils'
 
 export function EntrenamientoCompletado() {
-  const { lastCompleted, sessions, rateLastSession, dismissSummary, sessionVolume, exerciseVolume } = useAxtlhetics()
+  const { lastCompleted, sessions, rateLastSession, dismissSummary } = useAxtlhetics()
   useBackLayer(lastCompleted !== null, dismissSummary)
 
   if (!lastCompleted) return null
@@ -68,7 +68,7 @@ export function EntrenamientoCompletado() {
       <div className="mt-8 grid grid-cols-3 gap-2">
         <SummaryStat index={0} value={formatDuration(lastCompleted.durationSeconds)} label="Tiempo total" />
         <SummaryStat index={1} value={String(lastCompleted.exercises.filter(isMainExercise).length)} label="Ejercicios" />
-        <SummaryStat index={2} value={formatVolume(sessionVolume(lastCompleted))} label="Volumen total" />
+        <SummaryStat index={2} value={String(workingSets(lastCompleted))} label="Series" />
       </div>
 
       {/* Lo que AXIS concluye de la sesión (D-019), no el motivo con el que la propuso. */}
@@ -126,7 +126,6 @@ export function EntrenamientoCompletado() {
           <ul className="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
             {lastCompleted.exercises.map((exercise, index) => {
               const catalog = findExercise(exercise.exerciseId)
-              const volume = exerciseVolume(lastCompleted.dayKey, exercise)
               return (
                 <li
                   key={`${exercise.exerciseId}-${index}`}
@@ -152,12 +151,6 @@ export function EntrenamientoCompletado() {
                       {formatSets(exercise.sets, { isTimed: catalog?.work.isTimed ?? false })}
                     </p>
                   </div>
-                  {/* Sin carga no hay volumen que enseñar: un «0 kg» no dice nada. */}
-                  {volume > 0 && (
-                    <span className="text-footnote font-medium tabular-nums text-muted-foreground">
-                      {formatVolume(volume)}
-                    </span>
-                  )}
                 </li>
               )
             })}

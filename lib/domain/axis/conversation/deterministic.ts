@@ -16,7 +16,7 @@
 
 import { ACTIVITY_INTENSITY_LABELS, TRAINING_GOAL_LABELS, type ActivityIntensity } from '../../profile/types'
 import { RECOVERY_BAND_LABELS } from '../../recovery/types'
-import { formatTotalTime, formatVolume } from '../../history/stats'
+import { formatTotalTime } from '../../history/stats'
 import { addDays, formatDayInSentence, formatDuration, formatRelativeDay, formatShortDate, WEEKDAY_LABELS } from '../../shared/dates'
 import { listNames } from '../../shared/text'
 import { TRAINING_LOAD_BAND_LABELS } from '../../workouts/load'
@@ -896,7 +896,7 @@ function answerLastSession(briefing: AxisBriefing): AxisAnswer {
 
   const parts = [
     `Tu último entrenamiento fue ${formatRelativeDay(session.dayKey, briefing.dayKey).toLowerCase()}: ${session.title}.`,
-    `${session.exerciseCount} ejercicios en ${formatDuration(session.durationSeconds)}, ${formatVolume(session.totalVolumeKg)} de volumen.`,
+    `${session.exerciseCount} ejercicios y ${session.sets} ${session.sets === 1 ? 'serie' : 'series'} en ${formatDuration(session.durationSeconds)}.`,
   ]
   if (session.modifications.length > 0) parts.push(session.modifications.join(' '))
 
@@ -949,12 +949,12 @@ function answerWeek(briefing: AxisBriefing): AxisAnswer {
   }
 
   const parts = [
-    `Esta semana llevas ${week.sessionCount} ${week.sessionCount === 1 ? 'entrenamiento' : 'entrenamientos'}, ${formatTotalTime(week.totalSeconds)} y ${formatVolume(week.totalVolumeKg)} de volumen.`,
+    `Esta semana llevas ${week.sessionCount} ${week.sessionCount === 1 ? 'entrenamiento' : 'entrenamientos'}, ${week.totalSets} ${week.totalSets === 1 ? 'serie' : 'series'} y ${formatTotalTime(week.totalSeconds)}.`,
   ]
   parts.push(
     week.performancePercent === null
-      ? 'Todavía no tengo semana anterior con la que compararlo.'
-      : `Respecto a la semana pasada: ${week.performancePercent > 0 ? '+' : ''}${week.performancePercent} % de volumen.`,
+      ? 'Todavía no puedo comparar tu fuerza con la semana pasada: hace falta repetir algún ejercicio.'
+      : `Tu fuerza respecto a la semana pasada: ${week.performancePercent > 0 ? '+' : ''}${week.performancePercent} %, de media en los ejercicios que repites.`,
   )
   // Lo que más falta de la semana, en series (D-034): es lo próximo que conviene trabajar.
   if (week.lagging) {

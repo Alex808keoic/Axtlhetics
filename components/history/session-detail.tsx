@@ -6,9 +6,9 @@ import { ArrowLeft } from 'lucide-react'
 import { ExerciseFigure, hasExerciseFigure } from '@/components/exercise-figure'
 import { EmptyNote } from '@/components/section-header'
 import { plannedLine, recordsAtTheTime, setRows } from '@/lib/domain/history/session-detail'
-import { formatVolume } from '@/lib/domain/history/stats'
+import { workingSets } from '@/lib/domain/history/strength-marks'
 import { TRAINING_GOAL_LABELS } from '@/lib/domain/profile/types'
-import { formatDayInSentence, formatDuration, type DayKey } from '@/lib/domain/shared/dates'
+import { formatDayInSentence, formatDuration } from '@/lib/domain/shared/dates'
 import { findExercise } from '@/lib/domain/workouts/catalog'
 import { formatKg } from '@/lib/domain/workouts/history'
 import {
@@ -29,7 +29,7 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
  * hizo: la aproximación va justo antes de su ejercicio (D-086), así que no se agrupa por fases.
  */
 export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }) {
-  const { sessions, sessionVolume } = useAxtlhetics()
+  const { sessions } = useAxtlhetics()
   // Se abre desde abajo del historial: empieza arriba, con su cabecera a la vista.
   useEffect(() => {
     document.querySelector('main')?.scrollTo({ top: 0 })
@@ -76,7 +76,7 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
       <div className="mt-6 grid grid-cols-3 gap-2">
         <Stat index={0} value={formatDuration(session.durationSeconds)} label="Tiempo total" />
         <Stat index={1} value={String(session.exercises.filter(isMainExercise).length)} label="Ejercicios" />
-        <Stat index={2} value={formatVolume(sessionVolume(session))} label="Volumen total" />
+        <Stat index={2} value={String(workingSets(session))} label="Series" />
       </div>
 
       {effort !== null && (
@@ -116,7 +116,7 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
           <h2 className="mt-10 mb-3 text-body font-semibold">Lo que hiciste</h2>
           <ul className="flex flex-col gap-2.5">
             {session.exercises.map((exercise, index) => (
-              <ExerciseCard key={`${exercise.exerciseId}-${index}`} exercise={exercise} index={index} dayKey={session.dayKey} />
+              <ExerciseCard key={`${exercise.exerciseId}-${index}`} exercise={exercise} index={index} />
             ))}
           </ul>
         </>
@@ -148,11 +148,9 @@ export function SessionDetail({ id, onBack }: { id: string; onBack: () => void }
   )
 }
 
-function ExerciseCard({ exercise, index, dayKey }: { exercise: PerformedExercise; index: number; dayKey: DayKey }) {
-  const { exerciseVolume } = useAxtlhetics()
+function ExerciseCard({ exercise, index }: { exercise: PerformedExercise; index: number }) {
   const catalog = findExercise(exercise.exerciseId)
   const isTimed = catalog?.work.isTimed ?? false
-  const volume = exerciseVolume(dayKey, exercise)
   const phase = phaseLabel(exercise)
   const planned = plannedLine(exercise, isTimed)
   // En texto neutro: quedarse corto no es un error que marcar en rojo (D-021).
@@ -178,10 +176,6 @@ function ExerciseCard({ exercise, index, dayKey }: { exercise: PerformedExercise
           <p className="text-callout font-semibold">{exercise.name}</p>
           {planned && <p className="text-caption tabular-nums text-muted-foreground">Previsto: {planned}</p>}
         </div>
-        {/* Sin carga no hay volumen que enseñar: un «0 kg» no dice nada. */}
-        {volume > 0 && (
-          <span className="shrink-0 text-footnote font-medium tabular-nums text-muted-foreground">{formatVolume(volume)}</span>
-        )}
       </div>
 
       {exercise.sets.length > 0 ? (

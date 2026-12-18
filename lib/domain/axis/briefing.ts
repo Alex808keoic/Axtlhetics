@@ -29,7 +29,7 @@ import type { ScheduledActivity } from '../profile/types'
 import { isDatedActivity, sportsFromActivities } from '../profile/types'
 import type { RecoveryBand } from '../recovery/types'
 import { computeHistoryStats } from '../history/stats'
-import { sessionVolumeKg } from '../workouts/bodyweight'
+import { workingSets } from '../history/strength-marks'
 import { RECOVERY_FACTOR_LABELS } from '../recovery/types'
 import { formatMinutesOfDay, WEEKDAY_LABELS, weekdayOfKey, type DayKey } from '../shared/dates'
 import { projectNextWeek, projectWeek, type WeekDayView } from './week-view'
@@ -71,7 +71,8 @@ export type BriefingSession = {
   title: string
   focus: SessionFocus
   durationSeconds: number
-  totalVolumeKg: number
+  /** Series de entrenamiento hechas (D-119). */
+  sets: number
   exerciseCount: number
   /** Diferencias respecto a lo que AXIS había propuesto. */
   modifications: string[]
@@ -139,8 +140,13 @@ export type BriefingAlternative = {
 export type BriefingWeek = {
   sessionCount: number
   totalSeconds: number
-  totalVolumeKg: number
-  /** Variación respecto a la semana anterior. `null` si no hay con qué comparar. */
+  /** Series de entrenamiento hechas esta semana (D-119). */
+  totalSets: number
+  /**
+   * Cuánto ha cambiado tu fuerza respecto a la semana pasada (D-119): la media
+   * de la mejor marca de cada ejercicio hecho las dos semanas. `null` si no hay
+   * con qué comparar.
+   */
   performancePercent: number | null
   /**
    * El grupo que más va por detrás de su objetivo semanal de series (D-034), o
@@ -340,9 +346,8 @@ export function buildBriefing(
 ): AxisBriefing {
   const facts = deriveFacts(context)
   const load = computeTrainingLoad(sessions, context.dayKey)
-  // El volumen cuenta el peso corporal (D-119), como en el Historial; aquí, con el de hoy.
-  const volumeOf = (session: WorkoutSession) => sessionVolumeKg(session.exercises, context.weightKg ?? null)
-  const week = computeHistoryStats(sessions, 'semana', context.dayKey, volumeOf)
+  // Como el Historial (D-119): series y fuerza. Aquí, con el peso corporal de hoy.
+  const week = computeHistoryStats(sessions, 'semana', context.dayKey, () => context.weightKg ?? null)
 
   const lastCompleted =
     sessions.find((session) => session.status === 'completed' && session.dayKey !== context.dayKey) ??
@@ -403,11 +408,11 @@ export function buildBriefing(
         : { known: false },
     healthHold: needsMedicalClearance(context.profile),
     proposal: decision ? briefingProposal(decision, selected ?? null, override ?? null) : null,
-    lastSession: lastCompleted ? briefingSession(lastCompleted, volumeOf(lastCompleted)) : null,
+    lastSession: lastCompleted ? briefingSession(lastCompleted) : null,
     week: {
       sessionCount: week.sessionCount,
       totalSeconds: week.totalSeconds,
-      totalVolumeKg: week.totalVolumeKg,
+      totalSets: week.totalSets,
       performancePercent: week.performance.available ? week.performance.percent : null,
       lagging: (() => {
         const behind = laggingGroup(
@@ -608,13 +613,13 @@ function weeklySportsOf(context: AxisContext): BriefingWeeklySport[] {
   }))
 }
 
-function briefingSession(session: WorkoutSession, volumeKg: number): BriefingSession {
+function briefingSession(session: WorkoutSession): BriefingSession {
   return {
     dayKey: session.dayKey,
     title: session.title,
     focus: session.focus,
     durationSeconds: session.durationSeconds,
-    totalVolumeKg: volumeKg,
+    sets: workingSets(session),
     exerciseCount: session.exercises.filter(isMainExercise).length,
     // Sin los cambios de nivel que se deshicieron ni repeticiones (auditoría CH3).
     modifications: summarizeModifications(session.modifications),

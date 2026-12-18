@@ -157,8 +157,8 @@ import { EXERCISE_CATALOG, findExercise } from '../domain/workouts/catalog'
 import type { EcosystemSharing } from '../domain/ecosystem/sharing'
 import { useAssessments, type AssessmentsApi } from './use-assessment'
 import { useScans, type ScansApi } from './use-scans'
-import type { Exercise, HoldReserve, PerformedExercise, RepsInReserve, WorkoutSession } from '../domain/workouts/types'
-import { bodyWeightOn, exerciseVolumeKg, sessionVolumeKg } from '../domain/workouts/bodyweight'
+import type { Exercise, HoldReserve, RepsInReserve, WorkoutSession } from '../domain/workouts/types'
+import { bodyWeightOn } from '../domain/workouts/bodyweight'
 
 /**
  * Cuántas sesiones ven AXIS y las pantallas del día. Se cargan todas (auditoría
@@ -248,10 +248,6 @@ type AxtlheticsStore = {
   /** En un día fuerte, cambia a la misma sesión a intensidad normal (D-048). */
   chooseNormalVersion(): Promise<void>
   historyStats(range: HistoryRange): HistoryStats
-  /** Volumen de una sesión con el peso corporal de ese día (D-119): flexiones y sentadillas también cuentan. */
-  sessionVolume(session: Pick<WorkoutSession, 'dayKey' | 'exercises'>): number
-  /** Lo mismo para un ejercicio hecho ese día. */
-  exerciseVolume(dayKey: DayKey, exercise: PerformedExercise): number
 
   saveProfile(draft: UserProfileDraft): Promise<void>
   /** Lee lo que el usuario escribió sobre su salud (D-064). No guarda nada: lo aplica el formulario. */
@@ -863,22 +859,12 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
     [axisContext, proposal, memory.movedTo, profile?.availableWeekdays],
   )
 
-  // El volumen cuenta el peso corporal del día de cada sesión (D-119); lo guardado no cambia.
+  // La fuerza de los ejercicios sin pesas usa el peso corporal de cada día (D-119).
   const profileWeightKg = profile?.weightKg ?? null
-  const sessionVolume = useCallback(
-    (session: Pick<WorkoutSession, 'dayKey' | 'exercises'>) =>
-      sessionVolumeKg(session.exercises, bodyWeightOn(session.dayKey, measurements, profileWeightKg)),
-    [measurements, profileWeightKg],
-  )
-  const exerciseVolume = useCallback(
-    (dayKey: DayKey, exercise: PerformedExercise) =>
-      exerciseVolumeKg(exercise, bodyWeightOn(dayKey, measurements, profileWeightKg)),
-    [measurements, profileWeightKg],
-  )
-
   const historyStats = useCallback(
-    (range: HistoryRange) => computeHistoryStats(allSessions, range, today, sessionVolume),
-    [allSessions, today, sessionVolume],
+    (range: HistoryRange) =>
+      computeHistoryStats(allSessions, range, today, (dayKey) => bodyWeightOn(dayKey, measurements, profileWeightKg)),
+    [allSessions, today, measurements, profileWeightKg],
   )
 
   // -------------------------------------------------------------------------
@@ -1995,8 +1981,6 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       reminderWeekdays,
       chooseNormalVersion,
       historyStats,
-      sessionVolume,
-      exerciseVolume,
       saveProfile,
       readHealthNote,
       addTarget,
@@ -2096,8 +2080,6 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       reminderWeekdays,
       chooseNormalVersion,
       historyStats,
-      sessionVolume,
-      exerciseVolume,
       saveProfile,
       addTarget,
       addTargets,

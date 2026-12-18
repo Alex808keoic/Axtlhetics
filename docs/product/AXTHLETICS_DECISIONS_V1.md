@@ -3138,16 +3138,20 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
-## D-119 — El peso corporal cuenta en el volumen
+## D-119 — Rendimiento = fuerza; trabajo = series
 
-**Fecha:** 2026-12-18 · **Estado:** implementada · Pedida por Alex: «que el rendimiento del Historial no solo cuente los kg; si haces flexiones, que cuente la fuerza que estás haciendo, para que los ejercicios sin pesas también cuenten».
+**Fecha:** 2026-12-18 · **Estado:** implementada (rehecha el mismo día) · Pedida por Alex: «que el rendimiento del Historial no solo cuente los kg; si haces flexiones, que cuente la fuerza que estás haciendo». Primera versión: sumar al volumen una parte del peso corporal. Alex: «ahora básicamente solo cuenta lo de sin pesa; lo de pesa es muy poco… cámbialo por completo para que esté todo bien hecho e igualado». Elegido por Alex: **fuerza + series**, y AXIS igual que el Historial.
 
-- **El problema:** el volumen era repeticiones × kg de la pesa. Unas flexiones contaban 0 kg; una sesión de piernas sin pesas, 0. Entrenando en casa con una pareja de 4 kg, el rendimiento del Historial casi no veía el trabajo.
-- **Ahora** (`lib/domain/workouts/bodyweight.ts`): cada ejercicio en el que se mueve el cuerpo suma, por repetición, su parte del peso corporal (`BODYWEIGHT_SHARE`: flexiones 0,64, con rodillas 0,49, inclinadas 0,41, declinadas 0,7, fondos 0,9, remo invertido 0,6, dominadas 1, sentadilla 0,7, zancadas 0,7, búlgara 0,8, gemelos 1, puente 0,5…), más la pesa si la lleva. Son estimaciones redondeadas para comparar periodos, no una medida exacta.
-- **Fuera:** lo que va por tiempo (planchas, isométricos, colgarse, intervalos), las gomas, la movilidad, los saltos, el core por repeticiones y el calentamiento (series de aproximación, D-086).
-- **El peso corporal** es el del último pesaje hasta el día de la sesión (D-060) o, sin pesajes, el del perfil (`bodyWeightOn`). En AXIS (semana y última sesión) se usa el de hoy.
-- **Se calcula al mostrarlo**, de las series guardadas: los entrenos anteriores también cuentan y **no cambia nada guardado** (`WorkoutSession.totalVolumeKg` sigue siendo solo pesas). Lo usan el Historial (rendimiento, gráfico, volumen total y cada sesión), el detalle de una sesión, el resumen al terminar, el entreno en curso y las respuestas de AXIS (`store.sessionVolume`, `store.exerciseVolume`; `computeHistoryStats(…, volumeOf)`).
-- **No cambian:** la Carga (D-008, sigue con lo guardado y su escala) ni el resumen semanal que se comparte con la app AXIS (D-076).
+- **El problema de fondo:** los kilos movidos no se pueden comparar entre ejercicios. 10 flexiones mueven ~250 kg de cuerpo; 10 curls con 4 kg, 40 kg, y cuestan parecido. Sin el cuerpo, lo de sin pesas valía 0; con el cuerpo, las pesas no valían casi nada. Ninguna suma de kg es justa.
+- **Cuánto trabajas: series** (`lib/domain/history/strength-marks.ts`, `workingSets`). Cada serie hecha vale 1, sea del ejercicio que sea; sin calentamiento (D-086) ni series imposibles (D-106). Es lo que cuentan el gráfico del Historial («Series»), el total del periodo, cada sesión de la lista, el detalle de una sesión, el resumen al terminar y el entreno en curso. **En el Historial ya no hay kg.**
+- **Cuánto mejoras: fuerza** (`bestMarks`, `strengthChange`). Cada ejercicio tiene una marca, la de su mejor serie del periodo:
+  - con carga (pesa y/o cuerpo, `BODYWEIGHT_SHARE` en `workouts/bodyweight.ts`: flexiones 0,64, sentadilla 0,7, dominadas 1…), el 1RM estimado de Epley con las repeticiones hasta el fallo (D-056): subir peso o subir repeticiones cuentan igual;
+  - por tiempo, los segundos;
+  - sin carga que contar (gomas, core por repeticiones, sin peso conocido), las repeticiones hasta el fallo.
+- **El porcentaje** es la **media** de lo que cambió la marca de cada ejercicio hecho en los dos periodos: subir de 10 a 12 curls pesa lo mismo que subir de 10 a 12 flexiones (+5 %). Lo que va del periodo se compara con el anterior **entero** (la fuerza no se acumula como el volumen). Sin ningún ejercicio en común, no hay porcentaje: «Repite algún ejercicio del periodo anterior para comparar tu fuerza». Debajo se dice en cuántos ejercicios se basa.
+- **El peso corporal** de cada sesión es el del último pesaje hasta ese día (D-060) o el del perfil (`bodyWeightOn`); en AXIS, el de hoy. Como el porcentaje es un cociente del mismo ejercicio, un error en la tabla apenas lo mueve.
+- **AXIS** habla igual (`BriefingWeek.totalSets`, `performancePercent` = fuerza; `BriefingSession.sets`): «Esta semana llevas 3 entrenamientos, 35 series y 2h 10m. Tu fuerza respecto a la semana pasada: +4 %, de media en los ejercicios que repites.»
+- **No cambia nada guardado** (`WorkoutSession.totalVolumeKg` sigue ahí, solo pesas) y todo se calcula al mostrarlo, así que los entrenos anteriores también cuentan. Siguen con kg la Carga (D-008) y el resumen que se comparte con la app AXIS (D-076).
 
 ---
 

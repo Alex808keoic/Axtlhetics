@@ -53,7 +53,7 @@ import {
   type RepsInReserve,
 } from '@/lib/domain/workouts/types'
 import { formatDuration } from '@/lib/domain/shared/dates'
-import { formatVolume } from '@/lib/domain/history/stats'
+import { workingSets } from '@/lib/domain/history/strength-marks'
 import { useBackLayer } from '@/lib/navigation/use-back'
 import { useAxtlhetics } from '@/lib/state/store'
 import { cn } from '@/lib/utils'
@@ -83,7 +83,6 @@ export function EntrenamientoActivo() {
     cancelWork,
     finishWorkout,
     abandonWorkout,
-    sessionVolume,
   } = useAxtlhetics()
   const answer = { setReserve, setHoldReserve }
 
@@ -525,7 +524,7 @@ export function EntrenamientoActivo() {
         <div className="grid grid-cols-3 gap-2 border-t border-border pt-4 text-center">
           <Stat value={`${doneCount}/${totalExercises}`} label="Ejercicios" />
           <Stat value={`${activeWorkout.plan.estimatedMinutes} min`} label="Duración estimada" />
-          <Stat value={formatVolume(sessionVolume({ dayKey: activeWorkout.dayKey, exercises: performedExercises(activeWorkout) }))} label="Volumen" />
+          <Stat value={String(workingSets({ exercises: performedExercises(activeWorkout), durationSeconds: 0 }))} label="Series" />
         </div>
 
         <button
