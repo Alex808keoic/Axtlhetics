@@ -432,9 +432,23 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
 
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [activities, setActivities] = useState<ScheduledActivity[]>([])
-  const [recoveryInputs, setRecoveryInputs] = useState<RecoveryInputs>(() =>
+  const [recoveryInputs, setRecoveryState] = useState<RecoveryInputs>(() =>
     emptyRecoveryInputs('1970-01-01', nowIso()),
   )
+  /**
+   * La recuperación de hoy, de forma síncrona (mismo patrón que `memoryRef`).
+   *
+   * Antes el cambio se calculaba dentro del actualizador de `setState` y se
+   * guardaba lo que saliera de ahí. React no siempre ejecuta el actualizador en
+   * el momento: si había otra actualización pendiente lo deja para el render, y
+   * entonces no se guardaba nada. En pantalla se quitaban las agujetas de los
+   * gemelos, pero en disco seguían, y volvían al recargar o sincronizar.
+   */
+  const recoveryRef = useRef<RecoveryInputs>(recoveryInputs)
+  const setRecoveryInputs = useCallback((next: RecoveryInputs) => {
+    recoveryRef.current = next
+    setRecoveryState(next)
+  }, [])
   /** La recuperación de días anteriores: sin la de hoy, decide si el día es normal o ligero (D-049). */
   const [recentRecovery, setRecentRecovery] = useState<RecoveryInputs[]>([])
   const [measurements, setMeasurements] = useState<BodyMeasurement[]>([])
@@ -1056,26 +1070,22 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
   /**
    * Aplica un cambio sobre la recuperación del día.
    *
-   * El nuevo valor se calcula **dentro** del actualizador de estado, a partir del
-   * valor vigente y no del que hubiera en el closure. Sin esto, dos toques seguidos
-   * antes de que React vuelva a renderizar perderían el primero — algo perfectamente
-   * posible llenando los ocho vasos deprisa.
+   * El nuevo valor se calcula a partir de `recoveryRef`, el valor vigente y no el
+   * que hubiera en el closure: dos toques seguidos antes de que React vuelva a
+   * renderizar no pierden el primero (llenando los ocho vasos deprisa). Y se
+   * calcula fuera de `setState`, así que lo que se guarda es siempre lo que se ve.
    */
   const applyRecovery = useCallback(
     async (change: (current: RecoveryInputs) => RecoveryInputs) => {
-      let next: RecoveryInputs | null = null
-      setRecoveryInputs((current) => {
-        next = change(current)
-        return next
-      })
-      if (!next) return
+      const next = change(recoveryRef.current)
+      setRecoveryInputs(next)
       try {
         await getRepositories().recovery.save(next)
       } catch {
         setError('No se pudo guardar tu recuperación.')
       }
     },
-    [],
+    [setRecoveryInputs],
   )
 
   const updateRecovery = useCallback(
