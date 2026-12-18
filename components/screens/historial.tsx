@@ -23,7 +23,7 @@ const SUMMARY_TITLES: Record<HistoryRange, string> = {
 }
 
 export function HistorialScreen() {
-  const { historyStats, sessions } = useAxtlhetics()
+  const { historyStats, sessions, sessionVolume } = useAxtlhetics()
   const [range, setRange] = useState<HistoryRange>('semana')
   // El detalle de un entrenamiento se abre en lugar del historial (D-090).
   const [openSessionId, setOpenSessionId] = useState<string | null>(null)
@@ -139,7 +139,7 @@ export function HistorialScreen() {
                   </span>
                 </span>
                 <span className="shrink-0 text-footnote font-medium tabular-nums text-muted-foreground">
-                  {formatVolume(session.totalVolumeKg)}
+                  {formatVolume(sessionVolume(session))}
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-nontext" />
               </button>

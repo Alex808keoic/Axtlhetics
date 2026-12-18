@@ -12,13 +12,13 @@ import { sessionAward } from '@/lib/domain/progression/progression'
 import { formatDuration } from '@/lib/domain/shared/dates'
 import { findExercise } from '@/lib/domain/workouts/catalog'
 import { formatKg, formatSets, personalRecords } from '@/lib/domain/workouts/history'
-import { EFFORT_LABELS, EFFORT_LEVELS, isMainExercise, metTarget, volumeOfExercise } from '@/lib/domain/workouts/types'
+import { EFFORT_LABELS, EFFORT_LEVELS, isMainExercise, metTarget } from '@/lib/domain/workouts/types'
 import { useBackLayer } from '@/lib/navigation/use-back'
 import { useAxtlhetics } from '@/lib/state/store'
 import { cn } from '@/lib/utils'
 
 export function EntrenamientoCompletado() {
-  const { lastCompleted, sessions, rateLastSession, dismissSummary } = useAxtlhetics()
+  const { lastCompleted, sessions, rateLastSession, dismissSummary, sessionVolume, exerciseVolume } = useAxtlhetics()
   useBackLayer(lastCompleted !== null, dismissSummary)
 
   if (!lastCompleted) return null
@@ -68,7 +68,7 @@ export function EntrenamientoCompletado() {
       <div className="mt-8 grid grid-cols-3 gap-2">
         <SummaryStat index={0} value={formatDuration(lastCompleted.durationSeconds)} label="Tiempo total" />
         <SummaryStat index={1} value={String(lastCompleted.exercises.filter(isMainExercise).length)} label="Ejercicios" />
-        <SummaryStat index={2} value={formatVolume(lastCompleted.totalVolumeKg)} label="Volumen total" />
+        <SummaryStat index={2} value={formatVolume(sessionVolume(lastCompleted))} label="Volumen total" />
       </div>
 
       {/* Lo que AXIS concluye de la sesión (D-019), no el motivo con el que la propuso. */}
@@ -126,7 +126,7 @@ export function EntrenamientoCompletado() {
           <ul className="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
             {lastCompleted.exercises.map((exercise, index) => {
               const catalog = findExercise(exercise.exerciseId)
-              const volume = volumeOfExercise(exercise)
+              const volume = exerciseVolume(lastCompleted.dayKey, exercise)
               return (
                 <li
                   key={`${exercise.exerciseId}-${index}`}

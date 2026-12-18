@@ -135,13 +135,21 @@ function sessionsInRange(
   })
 }
 
-function totalVolume(sessions: readonly WorkoutSession[]): number {
-  return sessions.reduce((total, session) => total + session.totalVolumeKg, 0)
+/**
+ * Cómo se mide el volumen de una sesión. Por defecto, lo guardado (solo pesas);
+ * la app pasa el que suma también el peso corporal (D-119).
+ */
+export type VolumeOf = (session: WorkoutSession) => number
+
+const storedVolume: VolumeOf = (session) => session.totalVolumeKg
+
+function totalVolume(sessions: readonly WorkoutSession[], volumeOf: VolumeOf): number {
+  return sessions.reduce((total, session) => total + volumeOf(session), 0)
 }
 
 /** Volumen acumulado en un único día. */
-function volumeOnDay(sessions: readonly WorkoutSession[], dayKey: DayKey): number {
-  return totalVolume(sessions.filter((s) => isCompleted(s) && s.dayKey === dayKey))
+function volumeOnDay(sessions: readonly WorkoutSession[], dayKey: DayKey, volumeOf: VolumeOf): number {
+  return totalVolume(sessions.filter((s) => isCompleted(s) && s.dayKey === dayKey), volumeOf)
 }
 
 /**
@@ -158,11 +166,12 @@ function buildPoints(
   sessions: readonly WorkoutSession[],
   range: HistoryRange,
   reference: DayKey,
+  volumeOf: VolumeOf,
 ): ChartPoint[] {
   if (range === 'semana') {
     return weekDayKeys(reference).map((dayKey, index) => ({
       label: WEEKDAY_INITIALS[index],
-      value: volumeOnDay(sessions, dayKey),
+      value: volumeOnDay(sessions, dayKey, volumeOf),
       future: daysBetween(reference, dayKey) > 0,
     }))
   }
@@ -171,14 +180,14 @@ function buildPoints(
     return monthDayKeys(reference).map((dayKey) => ({
       // El número del día tal cual: 1, 2, 3… hasta el último del mes.
       label: String(fromDayKey(dayKey).getDate()),
-      value: volumeOnDay(sessions, dayKey),
+      value: volumeOnDay(sessions, dayKey, volumeOf),
       future: daysBetween(reference, dayKey) > 0,
     }))
   }
 
   return yearMonthKeys(reference).map((monthStart) => ({
     label: MONTH_INITIALS[fromDayKey(monthStart).getMonth()],
-    value: totalVolume(sessionsInRange(sessions, monthStart, endOfMonth(monthStart))),
+    value: totalVolume(sessionsInRange(sessions, monthStart, endOfMonth(monthStart)), volumeOf),
     // Un mes solo es futuro si empieza después de hoy: el mes en curso cuenta.
     future: daysBetween(reference, monthStart) > 0,
   }))
@@ -194,6 +203,7 @@ export function computePerformanceDelta(
   sessions: readonly WorkoutSession[],
   range: HistoryRange,
   reference: DayKey,
+  volumeOf: VolumeOf = storedVolume,
 ): PerformanceDelta {
   // Se compara lo transcurrido contra lo transcurrido: el día 3 del mes se mide
   // contra los tres primeros días del mes pasado, no contra el mes entero. Si no,
@@ -202,9 +212,11 @@ export function computePerformanceDelta(
 
   const current = totalVolume(
     sessionsInRange(sessions, periodStart(range, reference), reference),
+    volumeOf,
   )
   const previous = totalVolume(
     sessionsInRange(sessions, periodStart(range, previousReference), previousReference),
+    volumeOf,
   )
 
   if (previous <= 0) {
@@ -223,6 +235,7 @@ export function computeHistoryStats(
   sessions: readonly WorkoutSession[],
   range: HistoryRange,
   reference: DayKey,
+  volumeOf: VolumeOf = storedVolume,
 ): HistoryStats {
   // El resumen cubre el periodo natural completo, igual que el gráfico, para que
   // los dos no puedan contar cosas distintas.
@@ -237,9 +250,9 @@ export function computeHistoryStats(
     periodLabel: periodLabel(range, reference),
     sessionCount: inRange.length,
     totalSeconds: inRange.reduce((total, session) => total + session.durationSeconds, 0),
-    totalVolumeKg: totalVolume(inRange),
-    points: buildPoints(sessions, range, reference),
-    performance: computePerformanceDelta(sessions, range, reference),
+    totalVolumeKg: totalVolume(inRange, volumeOf),
+    points: buildPoints(sessions, range, reference, volumeOf),
+    performance: computePerformanceDelta(sessions, range, reference, volumeOf),
   }
 }
 

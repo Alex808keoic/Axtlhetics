@@ -29,6 +29,7 @@ import type { ScheduledActivity } from '../profile/types'
 import { isDatedActivity, sportsFromActivities } from '../profile/types'
 import type { RecoveryBand } from '../recovery/types'
 import { computeHistoryStats } from '../history/stats'
+import { sessionVolumeKg } from '../workouts/bodyweight'
 import { RECOVERY_FACTOR_LABELS } from '../recovery/types'
 import { formatMinutesOfDay, WEEKDAY_LABELS, weekdayOfKey, type DayKey } from '../shared/dates'
 import { projectNextWeek, projectWeek, type WeekDayView } from './week-view'
@@ -339,7 +340,9 @@ export function buildBriefing(
 ): AxisBriefing {
   const facts = deriveFacts(context)
   const load = computeTrainingLoad(sessions, context.dayKey)
-  const week = computeHistoryStats(sessions, 'semana', context.dayKey)
+  // El volumen cuenta el peso corporal (D-119), como en el Historial; aquí, con el de hoy.
+  const volumeOf = (session: WorkoutSession) => sessionVolumeKg(session.exercises, context.weightKg ?? null)
+  const week = computeHistoryStats(sessions, 'semana', context.dayKey, volumeOf)
 
   const lastCompleted =
     sessions.find((session) => session.status === 'completed' && session.dayKey !== context.dayKey) ??
@@ -400,7 +403,7 @@ export function buildBriefing(
         : { known: false },
     healthHold: needsMedicalClearance(context.profile),
     proposal: decision ? briefingProposal(decision, selected ?? null, override ?? null) : null,
-    lastSession: lastCompleted ? briefingSession(lastCompleted) : null,
+    lastSession: lastCompleted ? briefingSession(lastCompleted, volumeOf(lastCompleted)) : null,
     week: {
       sessionCount: week.sessionCount,
       totalSeconds: week.totalSeconds,
@@ -605,13 +608,13 @@ function weeklySportsOf(context: AxisContext): BriefingWeeklySport[] {
   }))
 }
 
-function briefingSession(session: WorkoutSession): BriefingSession {
+function briefingSession(session: WorkoutSession, volumeKg: number): BriefingSession {
   return {
     dayKey: session.dayKey,
     title: session.title,
     focus: session.focus,
     durationSeconds: session.durationSeconds,
-    totalVolumeKg: session.totalVolumeKg,
+    totalVolumeKg: volumeKg,
     exerciseCount: session.exercises.filter(isMainExercise).length,
     // Sin los cambios de nivel que se deshicieron ni repeticiones (auditoría CH3).
     modifications: summarizeModifications(session.modifications),

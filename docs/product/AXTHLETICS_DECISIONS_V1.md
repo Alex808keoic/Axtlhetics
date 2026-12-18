@@ -3138,6 +3138,19 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 
 ---
 
+## D-119 — El peso corporal cuenta en el volumen
+
+**Fecha:** 2026-12-18 · **Estado:** implementada · Pedida por Alex: «que el rendimiento del Historial no solo cuente los kg; si haces flexiones, que cuente la fuerza que estás haciendo, para que los ejercicios sin pesas también cuenten».
+
+- **El problema:** el volumen era repeticiones × kg de la pesa. Unas flexiones contaban 0 kg; una sesión de piernas sin pesas, 0. Entrenando en casa con una pareja de 4 kg, el rendimiento del Historial casi no veía el trabajo.
+- **Ahora** (`lib/domain/workouts/bodyweight.ts`): cada ejercicio en el que se mueve el cuerpo suma, por repetición, su parte del peso corporal (`BODYWEIGHT_SHARE`: flexiones 0,64, con rodillas 0,49, inclinadas 0,41, declinadas 0,7, fondos 0,9, remo invertido 0,6, dominadas 1, sentadilla 0,7, zancadas 0,7, búlgara 0,8, gemelos 1, puente 0,5…), más la pesa si la lleva. Son estimaciones redondeadas para comparar periodos, no una medida exacta.
+- **Fuera:** lo que va por tiempo (planchas, isométricos, colgarse, intervalos), las gomas, la movilidad, los saltos, el core por repeticiones y el calentamiento (series de aproximación, D-086).
+- **El peso corporal** es el del último pesaje hasta el día de la sesión (D-060) o, sin pesajes, el del perfil (`bodyWeightOn`). En AXIS (semana y última sesión) se usa el de hoy.
+- **Se calcula al mostrarlo**, de las series guardadas: los entrenos anteriores también cuentan y **no cambia nada guardado** (`WorkoutSession.totalVolumeKg` sigue siendo solo pesas). Lo usan el Historial (rendimiento, gráfico, volumen total y cada sesión), el detalle de una sesión, el resumen al terminar, el entreno en curso y las respuestas de AXIS (`store.sessionVolume`, `store.exerciseVolume`; `computeHistoryStats(…, volumeOf)`).
+- **No cambian:** la Carga (D-008, sigue con lo guardado y su escala) ni el resumen semanal que se comparte con la app AXIS (D-076).
+
+---
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

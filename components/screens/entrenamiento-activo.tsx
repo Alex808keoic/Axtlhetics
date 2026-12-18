@@ -17,7 +17,7 @@ import {
   completedSetsTotal,
   currentEntry,
   currentSetNumber,
-  currentVolumeKg,
+  performedExercises,
   hasProgress,
   hasTrainingProgress,
   isExerciseDone,
@@ -83,6 +83,7 @@ export function EntrenamientoActivo() {
     cancelWork,
     finishWorkout,
     abandonWorkout,
+    sessionVolume,
   } = useAxtlhetics()
   const answer = { setReserve, setHoldReserve }
 
@@ -524,7 +525,7 @@ export function EntrenamientoActivo() {
         <div className="grid grid-cols-3 gap-2 border-t border-border pt-4 text-center">
           <Stat value={`${doneCount}/${totalExercises}`} label="Ejercicios" />
           <Stat value={`${activeWorkout.plan.estimatedMinutes} min`} label="Duración estimada" />
-          <Stat value={formatVolume(currentVolumeKg(activeWorkout))} label="Volumen" />
+          <Stat value={formatVolume(sessionVolume({ dayKey: activeWorkout.dayKey, exercises: performedExercises(activeWorkout) }))} label="Volumen" />
         </div>
 
         <button
