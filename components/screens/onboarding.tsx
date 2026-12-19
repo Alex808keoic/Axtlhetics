@@ -134,11 +134,11 @@ const INTRO_POINTS = [
   { icon: Dumbbell, title: 'Tu entreno de hoy', text: 'AXIS lo prepara según cómo llegas, tu semana y tus objetivos, y te explica por qué.' },
   { icon: HeartPulse, title: 'Tu recuperación', text: 'Sueño, energía y estrés en segundos. AXIS lo tiene en cuenta para no pasarse.' },
   { icon: TrendingUp, title: 'Tu progreso', text: 'Récords, objetivos y tu nivel, semana a semana.' },
-  { icon: Lock, title: 'Tus datos, tuyos', text: 'Todo se guarda en tu móvil, sin cuenta. Si entras con Google, también en tu cuenta, para tenerlo en cualquier móvil.' },
+  { icon: Lock, title: 'Tus datos, tuyos', text: 'Todo se guarda en tu móvil y en tu cuenta de Google, para tenerlo en cualquier móvil.' },
 ] as const
 
 function OnboardingIntro({ step, onStep }: { step: 0 | 1; onStep: (next: 0 | 1 | null) => void }) {
-  const { restoreWithGoogle } = useEcosystem()
+  const { restoreWithGoogle, account } = useEcosystem()
   const [restoring, setRestoring] = useState(false)
   const [restoreError, setRestoreError] = useState<string | null>(null)
 
@@ -204,7 +204,8 @@ function OnboardingIntro({ step, onStep }: { step: 0 | 1; onStep: (next: 0 | 1 |
           {step === 0 ? 'Empezar' : 'Siguiente'}
           <ArrowRight className="h-4 w-4" />
         </PrimaryButton>
-        {step === 0 && (
+        {/* Con sesión (obligatoria para abrir AXTHLETICS, D-122) la copia de la nube ya se buscó al entrar. */}
+        {step === 0 && account.status !== 'signedIn' && (
           <>
             <button
               type="button"
@@ -383,8 +384,9 @@ function OnboardingQuestions({ onBackToIntro }: { onBackToIntro: () => void }) {
       canContinue: true,
     }
 
-    return [...base, ...perSport, axis]
-  }, [draft.name, ageChosen, draft.goals, draft.availableWeekdays, draft.background, draft.health, healthPending, measures, tape, sports])
+    // Con sesión (obligatoria desde D-122) ya se ha entrado con Google: el paso sobra.
+    return ecosystem.account.status === 'signedIn' ? [...base, ...perSport] : [...base, ...perSport, axis]
+  }, [ecosystem.account.status, draft.name, ageChosen, draft.goals, draft.availableWeekdays, draft.background, draft.health, healthPending, measures, tape, sports])
 
   const safeIndex = Math.min(index, steps.length - 1)
   const step = steps[safeIndex]

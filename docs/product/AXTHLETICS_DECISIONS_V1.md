@@ -3206,6 +3206,18 @@ En Inicio, «Tu estado de hoy» era un solo botón que llevaba a Recuperación, 
 
 El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, con las mismas sesiones y la misma fórmula que `computeTrainingLoad` (un test comprueba que suman lo mismo). Sin sesiones en la ventana no inventa nada: «Sin datos» y una nota.
 
+## D-122 — Acceso solo con suscripción de Whop y Google obligatorio
+
+**Fecha:** 2026-12-19 · **Estado:** implementada (rama `whop-acceso`, sin publicar) · Pedida por Alex. Aplica en AXTHLETICS la decisión D-036 del repositorio AXIS, común a las cuatro apps.
+
+**Cambia D-076, D-082 y el §8 de CLAUDE.md:** entrar con Google deja de ser opcional. AXTHLETICS solo se abre con la sesión de Google y una suscripción activa en Whop, a AXTHLETICS o al Pack completo, o con el email en la lista blanca (`ALLOWED_EMAILS`). Los datos del dispositivo no se tocan: con o sin acceso siguen en IndexedDB.
+
+- **Quién decide:** el servidor. `lib/access/` es copia idéntica de AXIS. `/api/access` lee la vinculación con Whop de `whop_links` con el token del usuario (RLS) y pregunta a Whop por `WHOP_PRODUCT_ID` (AXTHLETICS) o `WHOP_PACK_PRODUCT_ID`. Una comprobación buena vale 10 minutos (cookie firmada `ax_pass`), 24 h si Whop no responde, y sin conexión la app se abre con el último acceso bueno del dispositivo 3 días como máximo.
+- **Rutas protegidas:** `POST /api/axis-ai` (después del filtro de origen; sin acceso, 401/403 y el navegador responde con el determinista), `POST /api/push` (activar avisos) y `POST /api/push/test`. Quedan abiertas la clave pública, darse de baja (DELETE) y el cron, que ya va con `CRON_SECRET`. El navegador manda el token con `accessFetch` (`lib/ecosystem/ecosystem-client.ts`); el dominio solo recibe un `fetchImpl` y no sabe de sesiones.
+- **Pantalla:** `components/access-gate.tsx`, con el lenguaje de la bienvenida (BrandTile, ficha cobalto, botón primario). Entrar con Google: si el dispositivo aún no tiene perfil, al volver se recupera la copia de la nube. Sin suscripción: «Ver en Whop» y «Ya pagué: vincular mi compra», que manda a la app AXIS (`?vincular=<origen>`); AXIS vincula la compra y devuelve aquí con `?whop=linked`.
+- **Bienvenida y onboarding:** ya no dicen «sin cuenta»; con sesión se ocultan «¿Ya usas AXTHLETICS? Entrar con Google» y el paso final «Conecta con AXIS». Compartir con AXIS sigue siendo opcional y se confirma en Perfil (D-076): entrar con Google no envía resúmenes.
+- **Cerrar sesión** olvida también el acceso guardado.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

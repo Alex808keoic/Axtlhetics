@@ -487,7 +487,13 @@ export const AI_TIMEOUT_MS = 13000
  * Con `endpoint` a `null` se declara no configurado y la aplicación usa el motor
  * determinista. No hay ninguna URL por defecto ni ninguna credencial.
  */
-export function createHttpTransport(endpoint: string | null): AxisAiTransport {
+/**
+ * `fetchImpl`: la app pasa uno que añade la sesión de Google (D-036 de AXIS); el dominio no sabe de sesiones.
+ */
+export function createHttpTransport(
+  endpoint: string | null,
+  fetchImpl: typeof fetch = (...args) => fetch(...args),
+): AxisAiTransport {
   return {
     isConfigured() {
       return typeof endpoint === 'string' && endpoint.length > 0
@@ -504,7 +510,7 @@ export function createHttpTransport(endpoint: string | null): AxisAiTransport {
       signal?.addEventListener('abort', () => timeout.abort(), { once: true })
 
       try {
-        const response = await fetch(endpoint, {
+        const response = await fetchImpl(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(request),

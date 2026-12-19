@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans } from 'next/font/google'
 import { ServiceWorkerRegistrar } from '@/components/service-worker'
 import { AxtlheticsProvider } from '@/lib/state/store'
 import { EcosystemProvider } from '@/lib/ecosystem/use-ecosystem'
+import { AccessGate } from '@/components/access-gate'
 import './globals.css'
 
 // Plus Jakarta Sans (D-077): la fuente de la familia AXIS, la misma que Finax.
@@ -57,7 +58,10 @@ export default function RootLayout({
     <html lang="es" className={`${jakarta.variable} bg-neutral-100`}>
       <body className="antialiased font-sans">
         <AxtlheticsProvider>
-          <EcosystemProvider>{children}</EcosystemProvider>
+          <EcosystemProvider>
+            {/* Entrar con Google y tener suscripción (o estar en la lista blanca) antes de abrir nada (D-122). */}
+            <AccessGate>{children}</AccessGate>
+          </EcosystemProvider>
         </AxtlheticsProvider>
         <ServiceWorkerRegistrar />
       </body>

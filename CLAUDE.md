@@ -61,7 +61,7 @@ No construir un editor de rutinas ni un gestor de rutinas: la gestión avanzada 
 
 El detalle completo de entradas, salidas y restricciones está en `D-001`. Los puntos derivados (`P-001` a `P-004`, `P-009`) quedaron cerrados por `D-008` y `D-010`: el usuario negocia la sesión con AXIS y confirma cada cambio; la «rutina utilizada» es la instantánea de la propuesta guardada en cada sesión; objetivos y duración salen del perfil; y el día de descanso tiene su propio estado en Inicio y Entrenamiento.
 
-No implementar funciones futuras simplemente porque sean técnicamente posibles: cuentas, social/community, wearables, sincronización, nube, IA externa, gamificación (salvo el nivel de D-071: sin rachas, rankings, insignias ni retos), perfil completo, progreso independiente, nutrición avanzada u otras capacidades de roadmap. La única excepción aprobada es la conexión **opcional** con el ecosistema AXIS: entrar con Google (D-076, también desde la bienvenida, D-082), compartir un resumen semanal con la app AXIS (D-076) y, desde D-081, la **copia en la nube** de los datos de AXTHLETICS en la cuenta de Google del usuario, para tenerlos en otro móvil. Sin entrar con Google, nada sale del dispositivo.
+No implementar funciones futuras simplemente porque sean técnicamente posibles: cuentas, social/community, wearables, sincronización, nube, IA externa, gamificación (salvo el nivel de D-071: sin rachas, rankings, insignias ni retos), perfil completo, progreso independiente, nutrición avanzada u otras capacidades de roadmap. La única excepción aprobada es la conexión con el ecosistema AXIS: entrar con Google (D-076, también desde la bienvenida, D-082; **obligatorio desde D-122**, junto con una suscripción de Whop a AXTHLETICS o al Pack), compartir un resumen semanal con la app AXIS (D-076) y, desde D-081, la **copia en la nube** de los datos de AXTHLETICS en la cuenta de Google del usuario, para tenerlos en otro móvil. Entrar con Google no envía resúmenes: compartir con AXIS sigue siendo opcional y se confirma en Perfil.
 
 ---
 
@@ -162,7 +162,7 @@ Avoid giant components, duplicated logic and unnecessary abstractions.
 
 Core v0.1 is local-first.
 
-The application must work without an account and without a backend.
+Since D-122 the application opens only with a Google session and an active Whop subscription (AXTHLETICS or the Pack, or `ALLOWED_EMAILS`), checked by the server (`lib/access/`, `/api/access`, copy of AXIS D-036; `components/access-gate.tsx`). The data itself stays local-first: IndexedDB on the device, never deleted by the access check, and offline the app opens with the last good check for 3 days. `POST /api/axis-ai`, `POST /api/push` and `POST /api/push/test` answer 401/403 without access.
 
 IndexedDB is the current persistence layer, at schema **v10**. Stores: `profile`, `activities`, `recovery`, `sessions`, `axisMemory`, `activeWorkout`, `assessments` (D-021 evolution tests, kept apart from `sessions` on purpose), `scans` (D-023 body scans: measurements, self-report and result; the only place where their photo thumbnails live), `measurements` (D-060 weight and tape measurements, one record per day). Raising the version means adding a migration block that never loses data; migrations are pure functions and are tested without a browser. The v8, v9 and v10 migrations are forward-only. Backups are schema 4 (they carry the evolution tests, the scan results — **never the scan photos**, P-016 — and the measurements) and schema-1/2/3 files still import.
 

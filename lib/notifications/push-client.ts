@@ -6,6 +6,8 @@
  * recuerda en este dispositivo; los días salen del perfil.
  */
 
+import { accessFetch } from '../ecosystem/ecosystem-client'
+
 /** Dónde se recuerda la hora elegida, en este dispositivo. */
 export const PUSH_HOUR_KEY = 'axtlhetics.push.hour'
 export const DEFAULT_PUSH_HOUR = 17
@@ -54,7 +56,8 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
 }
 
 async function save(subscription: PushSubscription, input: PushScheduleInput): Promise<boolean> {
-  const response = await fetch('/api/push', {
+  // Con la sesión de Google: activar avisos pide suscripción (D-036 de AXIS).
+  const response = await accessFetch('/api/push', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -114,7 +117,7 @@ export async function sendTestPush(): Promise<boolean> {
   try {
     const subscription = await currentSubscription()
     if (!subscription) return false
-    const response = await fetch('/api/push/test', {
+    const response = await accessFetch('/api/push/test', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ endpoint: subscription.endpoint }),

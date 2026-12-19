@@ -129,6 +129,7 @@ import {
   type AxisDayMemory,
 } from '../domain/axis/memory'
 import { createAxisConversation, createHttpTransport, fallbackNoticeOf, suggestionsFor } from '../domain/axis/conversation'
+import { accessFetch } from '../ecosystem/ecosystem-client'
 import { AI_CONVERSATION_ID } from '../domain/axis/conversation/ai'
 import { buildAiMemory, MEMORY_DAYS } from '../domain/axis/conversation/memory-pack'
 import { changeOpeningMessage } from '../domain/axis/conversation/negotiation'
@@ -195,13 +196,14 @@ const AXIS_AI_ENDPOINT = '/api/axis-ai'
  *
  * El determinista decide siempre; el modelo, cuando está disponible, redacta.
  */
-const conversation = createAxisConversation({ aiEndpoint: AXIS_AI_ENDPOINT })
+// Con la sesión de Google: la ruta pide suscripción antes de llamar a la IA (D-036 de AXIS).
+const conversation = createAxisConversation({ transport: createHttpTransport(AXIS_AI_ENDPOINT, accessFetch) })
 
 /** El chat del entreno (D-104) usa la misma ruta gratuita, con el entreno como briefing. */
-const workoutAiTransport = createHttpTransport(AXIS_AI_ENDPOINT)
+const workoutAiTransport = createHttpTransport(AXIS_AI_ENDPOINT, accessFetch)
 
 /** La nota de salud (D-064): la lee el modelo por la misma ruta y, si falla, el dispositivo. */
-const readHealthNote = createHealthNoteReader(AXIS_AI_ENDPOINT)
+const readHealthNote = createHealthNoteReader(AXIS_AI_ENDPOINT, accessFetch)
 
 export type AxisChatStatus = 'idle' | 'thinking' | 'error'
 

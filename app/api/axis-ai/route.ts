@@ -35,6 +35,7 @@ import {
 import type { ProviderEnv } from '../../../lib/ai/providers/types'
 import { clientKeyOf, createRateLimiter } from '../../../lib/ai/rate-limit'
 import { storeConfigFromEnv } from '../../../lib/push/store'
+import { withAccess } from '../../../lib/access/server'
 
 /**
  * Configuración del route handler (Vercel Functions, runtime Node.js).
@@ -104,6 +105,13 @@ export async function POST(request: Request): Promise<Response> {
   if (!checkRequestOrigin(request.headers, trusted).ok) {
     return fail('FORBIDDEN', 403)
   }
+
+  // Solo con acceso (D-036 de AXIS): sesión de Google y suscripción de Whop (AXTHLETICS o el Pack), o la
+  // lista blanca. Sin acceso, 401/403 sin llamar a ningún proveedor; el navegador responde con el determinista.
+  return withAccess(request, () => answer(request))
+}
+
+async function answer(request: Request): Promise<Response> {
 
   const env = providerEnv()
   if (!PROVIDER_CHAIN.some((provider) => provider.configured(env))) {

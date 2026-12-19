@@ -21,6 +21,7 @@ import type { AxthleticsMetric } from '@/lib/domain/ecosystem/sharing'
 import { useAxtlhetics } from '@/lib/state/store'
 import { axthleticsSyncAdapter } from './axthletics-sync'
 import { markRestorePending, useCloudSync, type CloudSyncApi } from './use-cloud-sync'
+import { forgetAccess } from '@/lib/access/use-access'
 import {
   deleteSharedData,
   ecosystemClient,
@@ -34,7 +35,7 @@ import {
 export type EcosystemAccount =
   | { status: 'checking' }
   | { status: 'signedOut' }
-  | { status: 'signedIn'; email: string | null }
+  | { status: 'signedIn'; email: string | null; userId: string }
 
 export type EcosystemApi = {
   account: EcosystemAccount
@@ -43,6 +44,11 @@ export type EcosystemApi = {
   /** El último envío falló (sin red o AXIS no responde). */
   failed: boolean
   signIn(): Promise<string | null>
+  /**
+   * Entrar con Google desde la pantalla de acceso (obligatorio, D-036 de AXIS). Si este dispositivo aún no tiene
+   * tu perfil, al volver se recuperan tus datos de la nube; si ya lo tiene, no se toca nada.
+   */
+  enter(): Promise<string | null>
   /** «¿Ya usas la app?»: entra con Google y, al volver, recupera los datos de la nube. */
   restoreWithGoogle(): Promise<string | null>
   /** Confirma qué se comparte y envía la historia completa. */
@@ -86,7 +92,7 @@ export function EcosystemProvider({ children }: { children: ReactNode }) {
     let stop: (() => void) | undefined
     void watchEcosystemSession((next) => {
       setSession(next)
-      setAccount(next ? { status: 'signedIn', email: next.user.email ?? null } : { status: 'signedOut' })
+      setAccount(next ? { status: 'signedIn', email: next.user.email ?? null, userId: next.user.id } : { status: 'signedOut' })
     })
       .then((unsubscribe) => {
         if (active) stop = unsubscribe
@@ -144,6 +150,15 @@ export function EcosystemProvider({ children }: { children: ReactNode }) {
     return failure
   }, [cloud])
 
+  const fresh = status === 'onboarding'
+  const enter = useCallback(async () => {
+    if (!fresh) return signInWithGoogle({ returnToProfile: false })
+    markRestorePending('axthletics')
+    const failure = await signInWithGoogle({ returnToProfile: false })
+    if (failure) cloud.endRestore()
+    return failure
+  }, [fresh, cloud])
+
   // Si se esperaba recuperar pero al final no hay sesión (se canceló en Google), se sigue.
   const { restoring, endRestore } = cloud
   useEffect(() => {
@@ -169,13 +184,15 @@ export function EcosystemProvider({ children }: { children: ReactNode }) {
     return true
   }, [setEcosystemSharing])
 
+  // Al cerrar sesión se olvida también el acceso (el pase del servidor y el último acceso bueno del dispositivo).
   const signOut = useCallback(async () => {
+    await forgetAccess()
     await signOutOfEcosystem()
   }, [])
 
   const value = useMemo<EcosystemApi>(
-    () => ({ account, lastSentAt, failed, signIn, restoreWithGoogle, share, stopSharing, signOut, cloud }),
-    [account, lastSentAt, failed, signIn, restoreWithGoogle, share, stopSharing, signOut, cloud],
+    () => ({ account, lastSentAt, failed, signIn, enter, restoreWithGoogle, share, stopSharing, signOut, cloud }),
+    [account, lastSentAt, failed, signIn, enter, restoreWithGoogle, share, stopSharing, signOut, cloud],
   )
   return <EcosystemContext.Provider value={value}>{children}</EcosystemContext.Provider>
 }

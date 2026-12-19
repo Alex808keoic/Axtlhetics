@@ -13,6 +13,7 @@ import test from 'node:test'
 import { POST as handler, maxDuration, runtime } from '../../app/api/axis-ai/route'
 import { CHAIN_DEADLINE_MS } from './provider-chain'
 import { GROQ_DEFAULT_MODEL, GROQ_ENDPOINT } from './providers/groq'
+import { seal } from '../access/signed'
 
 const SITE = 'https://axthletics.vercel.app'
 const ENDPOINT = `${SITE}/api/axis-ai`
@@ -27,16 +28,26 @@ function validBody(overrides: Record<string, unknown> = {}) {
   })
 }
 
-/** Como llama el navegador desde la propia app: con su Origin. */
-async function call(init: RequestInit): Promise<{ status: number; body: Record<string, unknown> }> {
+/** Clave de prueba para firmar el pase de acceso (D-122): sin pase ni sesión, la ruta responde 401. */
+const ACCESS_SECRET = 'secreto-de-prueba'
+
+/** El pase que el servidor da a quien tiene suscripción: reciente, así que no se pregunta a nadie. */
+function accessCookie(): string {
+  return `ax_pass=${encodeURIComponent(seal({ userId: 'usuario-de-prueba', verifiedAt: Date.now() }, ACCESS_SECRET))}`
+}
+
+/** Como llama el navegador desde la propia app: con su Origin y, salvo `withoutAccess`, con acceso. */
+async function call(init: RequestInit, { withoutAccess = false } = {}): Promise<{ status: number; body: Record<string, unknown> }> {
   const headers = new Headers(init.headers)
   if (!headers.has('origin')) headers.set('origin', SITE)
+  process.env.ACCESS_COOKIE_SECRET = ACCESS_SECRET
+  if (!withoutAccess && !headers.has('cookie')) headers.set('cookie', accessCookie())
   const response = await handler(new Request(ENDPOINT, { ...init, headers }))
   return { status: response.status, body: await response.json() }
 }
 
 /** Se restauran al final para no contaminar otros tests del mismo proceso. */
-const ENV_KEYS = ['GROQ_API_KEY', 'GROQ_MODEL', 'CF_ACCOUNT_ID', 'CF_API_TOKEN', 'CF_MODEL'] as const
+const ENV_KEYS = ['GROQ_API_KEY', 'GROQ_MODEL', 'CF_ACCOUNT_ID', 'CF_API_TOKEN', 'CF_MODEL', 'ACCESS_COOKIE_SECRET'] as const
 const originalEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]))
 const originalInfo = console.info
 
@@ -77,6 +88,31 @@ test('sin credencial configurada responde que la IA no está disponible', async 
   assert.equal(status, 503)
   assert.equal(body.ok, false)
   assert.equal(body.code, 'AI_NOT_CONFIGURED')
+})
+
+test('sin acceso (ni sesión ni pase) responde 401 y no llama a ningún proveedor (D-122)', async () => {
+  process.env.GROQ_API_KEY = 'clave-de-prueba'
+  const realFetch = globalThis.fetch
+  let providerCalls = 0
+  globalThis.fetch = (async () => {
+    providerCalls++
+    return new Response('{}', { status: 500 })
+  }) as typeof fetch
+  try {
+    const { status, body } = await call({ method: 'POST', body: validBody() }, { withoutAccess: true })
+    assert.equal(status, 401)
+    assert.equal(body.error, 'NO_ACCESS')
+    assert.equal(providerCalls, 0)
+  } finally {
+    globalThis.fetch = realFetch
+  }
+})
+
+test('un pase de acceso falsificado no vale (D-122)', async () => {
+  process.env.GROQ_API_KEY = 'clave-de-prueba'
+  const forged = `ax_pass=${encodeURIComponent(seal({ userId: 'u', verifiedAt: Date.now() }, 'otra-clave'))}`
+  const { status } = await call({ method: 'POST', body: validBody(), headers: { cookie: forged } })
+  assert.equal(status, 401)
 })
 
 test('solo existe el método POST: no hay GET que consultar', async () => {
@@ -176,7 +212,7 @@ test('la propia aplicación pasa el filtro de origen aunque el entorno no diga n
 
   // Un Referer del propio sitio también vale.
   const viaReferer = await handler(
-    new Request(ENDPOINT, { method: 'POST', body: validBody(), headers: { referer: `${SITE}/` } }),
+    new Request(ENDPOINT, { method: 'POST', body: validBody(), headers: { referer: `${SITE}/`, cookie: accessCookie() } }),
   )
   assert.equal(viaReferer.status, 503)
 })
