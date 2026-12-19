@@ -12,11 +12,12 @@
 import {
   FOCUS_CATEGORIES,
   FOCUS_MUSCLE_GROUPS,
+  isEnduranceFocus,
   SESSION_FOCUS_LABELS,
   type SessionFocus,
 } from '../../workouts/types'
 
-export { FOCUS_CATEGORIES, FOCUS_MUSCLE_GROUPS, SESSION_FOCUS_LABELS }
+export { FOCUS_CATEGORIES, FOCUS_MUSCLE_GROUPS, isEnduranceFocus, SESSION_FOCUS_LABELS }
 export type { SessionFocus }
 
 /** Todos los focos, en el orden de la tabla. */
@@ -40,6 +41,13 @@ export const FOCUS_TERMS: readonly { focus: SessionFocus; terms: readonly string
   { focus: 'tren_superior', terms: ['tren superior', 'pecho', 'espalda', 'brazo', 'brazos', 'hombro', 'hombros'] },
   { focus: 'core_movilidad', terms: ['core', 'abdominal', 'movilidad', 'plancha'] },
   { focus: 'cuerpo_completo', terms: ['cuerpo completo', 'todo el cuerpo', 'full body'] },
+  // D-120: la resistencia a ritmo de conversación. Antes que «cardio», que solo son los intervalos.
+  // Solo nombres del formato: «bici» o «trotar» a secas suelen contar lo que ya se hizo
+  // («ayer hice bici, ¿podemos no hacer piernas?»), no pedir una sesión.
+  {
+    focus: 'cardio_suave',
+    terms: ['cardio suave', 'zona 2', 'aerobico suave', 'caminar rapido', 'trote suave', 'correr suave', 'bici suave', 'comba suave'],
+  },
   // D-047: la sesión de resistencia.
   { focus: 'acondicionamiento', terms: ['cardio', 'intervalos', 'acondicionamiento', 'hiit', 'resistencia'] },
 ]

@@ -189,6 +189,8 @@ const EQUIPMENT_SHORT: Record<Equipment, string | null> = {
   barra_dominadas: 'barra',
   gomas: 'goma',
   banco: 'banco',
+  comba: 'comba',
+  bici: 'bici',
 }
 
 /** «Sin material», «Con dos pesas y banco». */

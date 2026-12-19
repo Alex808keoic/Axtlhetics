@@ -90,6 +90,7 @@ import {
   setReserve as setReserveIn,
   canChangeLevel,
   canSwapExercise,
+  currentEntry,
   swapExercise as swapExerciseIn,
   skipExercise as skipExerciseIn,
   skipRest as skipRestIn,
@@ -153,7 +154,7 @@ import {
   type BodyMeasurement,
   type PerimeterKey,
 } from '../domain/body/measurements'
-import { EXERCISE_CATALOG, findExercise } from '../domain/workouts/catalog'
+import { EXERCISE_CATALOG, findExercise, isCardioExercise } from '../domain/workouts/catalog'
 import type { EcosystemSharing } from '../domain/ecosystem/sharing'
 import { useAssessments, type AssessmentsApi } from './use-assessment'
 import { useScans, type ScansApi } from './use-scans'
@@ -1302,11 +1303,14 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
         youth: isYouth(profile.age),
         bodyStartFactor: bodyStartFactor(profile.age, currentWeight(measurements, profile.weightKg)),
       })
+      // Otra forma de cardio suave hace los mismos minutos (D-120): cambia cómo, no cuánto.
+      const entry = currentEntry(current)
+      const keepMinutes = exercise.category === 'cardio' && entry !== null && isCardioExercise(entry.exerciseId)
       replaceActiveWorkout(
         swapExerciseIn(current, {
           exercise,
-          sets: work.sets,
-          reps: work.reps,
+          sets: keepMinutes ? entry.targetSets : work.sets,
+          reps: keepMinutes ? entry.targetReps : work.reps,
           weightKg: work.weightKg,
           loads: loadsFor(exercise, gearNow),
           ...(note ? { note } : {}),

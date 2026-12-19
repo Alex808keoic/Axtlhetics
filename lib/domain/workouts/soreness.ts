@@ -136,6 +136,12 @@ export const EXTRA_MUSCLES: Readonly<Record<string, readonly SoreMuscle[]>> = {
   'subidas-escalon-rapidas': ['gemelos'],
   burpees: ['gemelos'],
   'zancadas-salto': ['gemelos'],
+
+  // --- Cardio suave (D-120): aquí y no en los subgrupos, que cuentan series --
+  'caminar-rapido': ['cuadriceps', 'gemelos'],
+  'bici-suave': ['cuadriceps'],
+  'trote-suave': ['cuadriceps', 'gemelos'],
+  'comba-suave': ['gemelos'],
 }
 
 type Worked = Pick<Exercise, 'id' | 'category' | 'primaryMuscles'>
@@ -176,6 +182,7 @@ const OWN_CATEGORIES: Record<SessionFocus, readonly ExerciseCategory[]> = {
   cuerpo_completo: ['empuje', 'tiron', 'piernas', 'core'],
   core_movilidad: ['core', 'movilidad'],
   acondicionamiento: ['acondicionamiento'],
+  cardio_suave: ['cardio'],
 }
 
 /** Ejercicios descansados que hacen falta para que un foco tenga sesión. */

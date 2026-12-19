@@ -1837,7 +1837,7 @@ Se pregunta en el onboarding («¿Con qué material entrenas?», después de la 
 
 ## D-047 — Los objetivos deciden el tipo de sesión
 
-**Fecha:** 2026-10-20 · **Estado:** aprobada e implementada · Decidido por Alex: eligió **repartir la semana** entre los objetivos, **intervalos por ejercicio** para la resistencia y **una sesión de movilidad semanal**. **Sustituye** a la media de factores de repeticiones de D-007/D-010 (`blendedRepFactor`): cada sesión sirve a **un** objetivo.
+**Fecha:** 2026-10-20 · **Estado:** aprobada e implementada; **enmendada por D-120** (la resistencia ya no son siempre intervalos: alterna cardio suave e intervalos) · Decidido por Alex: eligió **repartir la semana** entre los objetivos, **intervalos por ejercicio** para la resistencia y **una sesión de movilidad semanal**. **Sustituye** a la media de factores de repeticiones de D-007/D-010 (`blendedRepFactor`): cada sesión sirve a **un** objetivo.
 
 ### El problema
 
@@ -3152,6 +3152,44 @@ Como siempre (D-030), el usuario puede pedir entrenar igual: el descanso trae se
 - **El peso corporal** de cada sesión es el del último pesaje hasta ese día (D-060) o el del perfil (`bodyWeightOn`); en AXIS, el de hoy. Como el porcentaje es un cociente del mismo ejercicio, un error en la tabla apenas lo mueve.
 - **AXIS** habla igual (`BriefingWeek.totalSets`, `performancePercent` = fuerza; `BriefingSession.sets`): «Esta semana llevas 3 entrenamientos, 35 series y 2h 10m. Tu fuerza respecto a la semana pasada: +4 %, de media en los ejercicios que repites.»
 - **No cambia nada guardado** (`WorkoutSession.totalVolumeKg` sigue ahí, solo pesas) y todo se calcula al mostrarlo, así que los entrenos anteriores también cuentan. Siguen con kg la Carga (D-008) y el resumen que se comparte con la app AXIS (D-076).
+
+---
+
+## D-120 — Cardio suave (Zona 2) y minutos activos
+
+**Fecha:** 2026-12-19 · **Estado:** implementada · **Enmienda D-047.** Propuesta 1 de la revisión de entrenador (fases 1–3), aprobada por Alex con tres condiciones: la referencia de minutos depende de la edad del perfil (OMS 2020, cifras comprobadas), las formas son caminar rápido, trote suave, bici y comba, y se sigue con material de casa.
+
+### El problema
+
+Desde D-047 la resistencia eran **siempre intervalos** de 30 s / 30 s: alta intensidad cada vez. Faltaba la base aeróbica suave, la que más salud da por minuto y la que se puede hacer a menudo sin cansar las piernas para el deporte. La app tampoco decía cuánta actividad lleva la semana frente a lo que recomienda la OMS.
+
+### El cardio suave (`cardio_suave`)
+
+- **Foco nuevo** `cardio_suave` («Cardio suave»), categoría de ejercicio `cardio`, familia `cardio-suave`. `isEnduranceFocus` agrupa los dos focos de resistencia (`acondicionamiento` y `cardio_suave`); los dos sirven al objetivo `resistencia`.
+- **Cuatro formas**, un bloque continuo por tiempo (`reps` = segundos, 1 serie): caminar rápido (dificultad 1, sin material), bici suave (2, `bici`: bici o bici estática), trote suave (3, sin material), comba suave (4, `comba`: 2 min de comba y 1 andando). La intensidad se explica con la **prueba del habla**: poder hablar en frases enteras. Comba y bici son material nuevo del perfil (`GearItem`); sigue siendo solo material de casa. El catálogo pasa de 96 a **100 ejercicios** (3 de ellos solo de calentamiento).
+- **Qué forma**: la que el usuario eligió con el selector («Cómo lo haces», D-065 por familia) si su material y sus zonas lo permiten; si no, caminar para quien empieza o un día ligero, y trote para el resto. Con rodilla, tobillo o cadera a cuidar, nada de trote; con rodilla o tobillo, nada de comba (`joints.ts`); se evitan las que no le gustan (D-037).
+- **Cuántos minutos** (`lib/domain/workouts/cardio.ts`, `cardioMinutesFor`): la primera vez 20 / 30 / 40 min según la experiencia; después **+5 min** si completó el último bloque (con un minuto de margen); si lo cortó, lo que salió, redondeado a 5 hacia abajo; un día ligero, una descarga o un «al límite» repiten. Siempre entre 15 y 60 min y nunca más que el tiempo disponible del día.
+- **La sesión**: un solo bloque, sin calentamiento (los primeros minutos suaves lo son), sin grupos musculares y **nunca día fuerte** (una intensidad «alta» baja a «moderada»). Titular: «Hoy toca cardio suave: N minutos a ritmo de conversación.»
+- **No cuenta como fuerza**: queda fuera de las series por músculo (D-034), de los subgrupos (D-053), de los récords, de las marcas de fuerza (D-119), de «Tu progreso» y de los objetivos medibles. En el entreno no se pregunta «¿Cuánto más podrías haber aguantado?». Sí cuenta en el mapa de agujetas (piernas, gemelos) y como 1 serie en Historial.
+
+### La resistencia alterna (enmienda de D-047)
+
+`resistanceFocusFor` (`weekly-plan.ts`) decide qué sesión de resistencia toca, y `focusForGoal(goal, resistance)` la usa:
+
+- **Alterna** según la última sesión de resistencia completada: después de cardio suave, intervalos; después de intervalos (o sin ninguna), **cardio suave**. La base primero.
+- Un **día ligero** o sin intervalos posibles (piernas a evitar, zonas a cuidar) es cardio suave; sin cardio suave posible, intervalos.
+- Hay una alternativa nueva **«Cardio suave»** (regla `alternative_cardio`) junto a «Acondicionamiento».
+- En el chat, «cardio suave», «zona 2», «caminar rápido», «trote suave», «bici suave»… piden este foco; solo frases de formato, no las palabras sueltas («ayer hice bici» no es una petición). «No quiero cardio» evita los dos focos de resistencia.
+
+### Los minutos activos de la semana (`lib/domain/workouts/active-minutes.ts`)
+
+- En Entrenamiento, bajo «Esta semana», una línea: los minutos activos de lunes a hoy frente a la **referencia de la OMS 2020 según la edad del perfil**: hasta los 17 años, una media de **60 min al día** (420 a la semana); desde los 18, **150–300 min a la semana** de actividad moderada. La regla de edad se aplica por usuario; no cambia lo que la app ofrece.
+- Cuentan las sesiones completadas (menos la movilidad) y las actividades del calendario **con horario** que ya terminaron. Las que no tienen horario no se inventan: se dice cuántas quedan sin contar. La línea no es una meta ni da XP; solo informa.
+- Fuentes: Bull et al., *WHO 2020 guidelines on physical activity and sedentary behaviour*, BJSM 2020; nota de prensa de la OMS del 25-11-2020.
+
+### En el entreno
+
+El bloque se ve en **minutos** en todas partes (plan, entreno activo, «La última vez», resumen, detalle del Historial, chat de AXIS): el selector va de minuto en minuto (5 min manteniendo pulsado), hasta 60 min (`MAX_CARDIO_SECONDS`), y «Empezar · 30 min» usa el cronómetro de D-054. Cambiar de forma (de caminar a bici) mantiene los minutos.
 
 ---
 

@@ -51,8 +51,8 @@ export function weeklySets(
     for (const performed of session.exercises) {
       if (!isMainExercise(performed)) continue
       const exercise = byId.get(performed.exerciseId)
-      // Ni la movilidad ni los intervalos (D-047) son series de un músculo.
-      if (!exercise || exercise.category === 'movilidad' || exercise.category === 'acondicionamiento') continue
+      // Ni la movilidad ni los intervalos (D-047) ni el cardio suave (D-120) son series de un músculo.
+      if (!exercise || exercise.category === 'movilidad' || exercise.category === 'acondicionamiento' || exercise.category === 'cardio') continue
       const done = performed.sets.filter((set) => set.completed).length
       if (done === 0) continue
       for (const group of exercise.primaryMuscles) totals[group] += done

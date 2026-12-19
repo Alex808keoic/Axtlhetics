@@ -122,6 +122,13 @@ export const EXERCISE_JOINTS: Readonly<Record<string, readonly CareZone[]>> = {
   'sentadilla-pistol': ['rodilla', 'cadera', 'tobillo'],
   'zancada-bulgara-mancuernas': ['rodilla', 'cadera', 'tobillo'],
   'curl-nordico': ['rodilla'],
+  // --- Cardio suave (D-120) ---------------------------------------------------
+  // Caminar y pedalear no cargan ninguna articulación de forma notable: son lo
+  // que queda con una zona a cuidar. Trotar y la comba son impacto.
+  'caminar-rapido': [],
+  'bici-suave': [],
+  'trote-suave': ['rodilla', 'tobillo', 'cadera'],
+  'comba-suave': ['tobillo', 'rodilla'],
 }
 
 /**

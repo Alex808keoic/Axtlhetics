@@ -58,10 +58,19 @@ test('«hoy quiero cardio» propone la sesión de acondicionamiento', () => {
   assert.equal(answer.proposedTarget?.focus, 'acondicionamiento')
 })
 
-test('con la resistencia de hoy, «no quiero cardio» propone otra sesión', () => {
+test('con la resistencia de hoy, «no quiero cardio» propone otra sesión, ni intervalos ni cardio suave (D-120)', () => {
   const { briefing, decision } = setup(['resistencia'])
-  assert.equal(decision.primary.session?.focus, 'acondicionamiento')
+  // La primera sesión de resistencia es la base: cardio suave (D-120).
+  assert.equal(decision.primary.session?.focus, 'cardio_suave')
   const answer = answerFromBriefing('hoy no quiero hacer cardio', briefing, CHANGE_MODE)
   assert.ok(answer.proposedTarget, answer.text)
   assert.notEqual(answer.proposedTarget?.focus, 'acondicionamiento')
+  assert.notEqual(answer.proposedTarget?.focus, 'cardio_suave')
+})
+
+test('«hoy quiero cardio suave» propone el bloque a ritmo de conversación (D-120)', () => {
+  const { briefing, decision } = setup(['fuerza'])
+  assert.notEqual(decision.primary.session?.focus, 'cardio_suave')
+  const answer = answerFromBriefing('hoy prefiero cardio suave', briefing, CHANGE_MODE)
+  assert.equal(answer.proposedTarget?.focus, 'cardio_suave')
 })

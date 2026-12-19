@@ -416,7 +416,8 @@ test('una carga por encima del material disponible se rechaza', () => {
 test('el catálogo real no contiene nada que necesite gimnasio', () => {
   // Salvaguarda del alcance (D-046): material de casa, nada de barra olímpica,
   // rack, máquinas ni poleas. Si alguien añade uno, este test lo caza.
-  const home = ['ninguno', 'superficie_elevada', 'pesa', 'par_pesas', 'kettlebell', 'barra_dominadas', 'gomas', 'banco']
+  // La comba y la bici (D-120) son de casa: solo abren formas de cardio suave.
+  const home = ['ninguno', 'superficie_elevada', 'pesa', 'par_pesas', 'kettlebell', 'barra_dominadas', 'gomas', 'banco', 'comba', 'bici']
   for (const exercise of EXERCISE_CATALOG) {
     assert.ok(
       exercise.equipment.every((item) => home.includes(item)),

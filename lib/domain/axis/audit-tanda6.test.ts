@@ -50,7 +50,9 @@ test('M2: con varias zonas a cuidar, ninguna alternativa sale con menos de 3 eje
     for (const proposal of [decision.primary, ...decision.alternatives]) {
       if (!proposal.session) continue
       const main = proposal.session.exercises.filter(isMainExercise)
-      assert.ok(main.length >= 3, `${careZones.join('+')}: «${proposal.rule}» con ${main.length} ejercicios`)
+      // El cardio suave es un solo bloque a propósito (D-120).
+      const minimum = proposal.session.focus === 'cardio_suave' ? 1 : 3
+      assert.ok(main.length >= minimum, `${careZones.join('+')}: «${proposal.rule}» con ${main.length} ejercicios`)
     }
   }
 })

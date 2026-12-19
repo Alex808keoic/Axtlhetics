@@ -117,6 +117,11 @@ export const EXERCISE_SUBGROUPS: Readonly<Record<string, readonly Subgroup[]>> =
   'sentadilla-pistol': ['cuadriceps'],
   'zancada-bulgara-mancuernas': ['cuadriceps'],
   'curl-nordico': ['isquios'],
+  // --- Cardio suave (D-120): no cuenta series por músculo --------------------
+  'caminar-rapido': [],
+  'bici-suave': [],
+  'trote-suave': [],
+  'comba-suave': [],
 }
 
 export function subgroupsOf(exerciseId: string): readonly Subgroup[] {

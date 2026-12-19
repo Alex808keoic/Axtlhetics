@@ -30,6 +30,7 @@ export const ANCHORS_BY_FOCUS: Record<SessionFocus, number> = {
   cuerpo_completo: 3,
   core_movilidad: 0,
   acondicionamiento: 0,
+  cardio_suave: 0,
 }
 
 export type TrainingBlock = {

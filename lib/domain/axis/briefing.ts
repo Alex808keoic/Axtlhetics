@@ -38,7 +38,7 @@ import type { Equipment, SessionFocus, WorkoutSession } from '../workouts/types'
 import { availableEquipment } from '../workouts/equipment'
 import { gearToday } from './context'
 import { isMainExercise, MUSCLE_GROUP_LABELS } from '../workouts/types'
-import { EXERCISE_CATALOG, findExercise } from '../workouts/catalog'
+import { EXERCISE_CATALOG, findExercise, isCardioExercise } from '../workouts/catalog'
 import { targetProgress, type TargetStatus } from '../workouts/targets'
 import { physiquePlan, planSummary } from '../scanner/physique'
 import { laggingGroup, weeklyVolume } from '../workouts/weekly-volume'
@@ -108,7 +108,8 @@ export type BriefingProposal = {
     focus: SessionFocus
     estimatedMinutes: number
     /** El entrenamiento, sin el calentamiento ni la vuelta a la calma (D-032). */
-    exercises: { name: string; sets: number; reps: number; isTimed: boolean; weightKg: number | null }[]
+    /** `cardio`: un bloque de cardio suave, que se dice en minutos (D-120). */
+    exercises: { name: string; sets: number; reps: number; isTimed: boolean; weightKg: number | null; cardio?: true }[]
     /** Nombres del calentamiento y de la vuelta a la calma, sin series: no son datos que razonar (D-032). */
     warmup: string[]
     cooldown: string[]
@@ -570,6 +571,7 @@ function briefingProposal(
             reps: exercise.reps,
             isTimed: exercise.isTimed,
             weightKg: exercise.suggestedWeightKg,
+            ...(isCardioExercise(exercise.exerciseId) ? { cardio: true as const } : {}),
           })),
           // Las series de aproximación repiten ejercicios del entreno: no se nombran dos veces (D-045).
           warmup: primary.session.exercises

@@ -61,7 +61,8 @@ export function trainedExercises(sessions: readonly WorkoutSession[], catalog: r
     for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1)
   }
   return catalog
-    .filter((exercise) => counts.has(exercise.id) && exercise.category !== 'movilidad')
+    // El cardio suave (D-120) se mide en minutos, no en fuerza: no tiene gráfica aquí.
+    .filter((exercise) => counts.has(exercise.id) && exercise.category !== 'movilidad' && exercise.category !== 'cardio')
     .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || a.name.localeCompare(b.name, 'es'))
 }
 

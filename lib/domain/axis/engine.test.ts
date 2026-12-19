@@ -597,10 +597,12 @@ test('solo propone ejercicios ejecutables con el equipamiento disponible', () =>
   }
 })
 
-test('el objetivo decide el tipo de sesión: fuerza con menos repeticiones, resistencia con intervalos (D-047)', () => {
+test('el objetivo decide el tipo de sesión: fuerza con menos repeticiones, resistencia con intervalos tras el cardio suave (D-047, D-120)', () => {
   const strength = decide(contextWith({ profile: profile({ goals: ['fuerza'] }), recentSessions: [session()] }))
   const hypertrophy = decide(contextWith({ profile: profile({ goals: ['hipertrofia'] }), recentSessions: [session()] }))
-  const endurance = decide(contextWith({ profile: profile({ goals: ['resistencia'] }), recentSessions: [session()] }))
+  // La resistencia alterna (D-120): tras un cardio suave tocan intervalos.
+  const cardio = session({ id: 'cardio-1', dayKey: SUNDAY_KEY, startedAt: '2026-09-06T10:00:00.000Z', focus: 'cardio_suave', title: 'Resistencia · Cardio suave', muscleGroups: [], goal: 'resistencia' })
+  const endurance = decide(contextWith({ profile: profile({ goals: ['resistencia'] }), recentSessions: [cardio, session()] }))
 
   const repsOf = (decision: ReturnType<typeof decide>) =>
     (decision.primary.session?.exercises ?? [])

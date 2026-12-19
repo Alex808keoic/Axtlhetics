@@ -45,7 +45,7 @@ import {
   volumeOfSession,
 } from './types'
 import type { Exercise, HoldReserve, RepsInReserve } from './types'
-import { findExercise } from './catalog'
+import { findExercise, isCardioExercise } from './catalog'
 import { nextHoldAfter, nextSetAfter, targetHoldReserveFor, targetReserveFor } from './strength'
 
 /** Escalón del selector de carga, en kg. */
@@ -54,6 +54,17 @@ export const MAX_WEIGHT_KG = 400
 export const MAX_REPS = 50
 /** Los ejercicios de tiempo llegan más lejos: la movilidad articular dura hasta 3 minutos (enmienda de D-045). */
 export const MAX_SECONDS = 300
+/** El cardio suave (D-120) es un solo bloque largo: hasta una hora. */
+export const MAX_CARDIO_SECONDS = 3600
+/** En el cardio suave, los botones mueven un minuto; manteniendo pulsado, cinco (D-120). */
+export const CARDIO_STEP_SECONDS = 60
+export const CARDIO_LONG_STEP_SECONDS = 300
+
+/** El tope del selector para esta entrada: repeticiones, segundos o los minutos del cardio suave (D-120). */
+export function maxRepsFor(entry: Pick<ActiveExerciseEntry, 'exerciseId' | 'isTimed'>): number {
+  if (!entry.isTimed) return MAX_REPS
+  return isCardioExercise(entry.exerciseId) ? MAX_CARDIO_SECONDS : MAX_SECONDS
+}
 
 export type ActiveExerciseEntry = {
   exerciseId: string
@@ -317,7 +328,7 @@ export function adjustWeight(workout: ActiveWorkout, delta: number): ActiveWorko
 export function adjustReps(workout: ActiveWorkout, delta: number): ActiveWorkout {
   return replaceEntry(workout, workout.exerciseIndex, (entry) => {
     const { repsLeft: _left, repsRight: _right, ...rest } = entry
-    return { ...rest, reps: clamp(entry.reps + delta, 1, entry.isTimed ? MAX_SECONDS : MAX_REPS) }
+    return { ...rest, reps: clamp(entry.reps + delta, 1, maxRepsFor(entry)) }
   })
 }
 
@@ -430,8 +441,10 @@ export function reserveQuestionFor(workout: ActiveWorkout): number | null {
   if (index === undefined || index === null) return null
   const entry = workout.entries[index]
   if (!entry || entry.phase || entry.sets.length === 0) return null
-  // Los intervalos van a tiempo fijo por rondas: no se pregunta tras cada una.
-  if (entry.isTimed && findExercise(entry.exerciseId)?.category === 'acondicionamiento') return null
+  // Los intervalos van a tiempo fijo por rondas: no se pregunta tras cada una. El cardio suave
+  // (D-120) se dosifica hablando, no por lo que quedaba: tampoco.
+  const category = entry.isTimed ? findExercise(entry.exerciseId)?.category : undefined
+  if (category === 'acondicionamiento' || category === 'cardio') return null
   // Solo justo después: la serie del ejercicio en curso, o la última del que se acaba de terminar.
   if (index === workout.exerciseIndex) return index
   // En superserie (D-116) se pasa a la pareja tras cada serie: se pregunta igual por la recién hecha.

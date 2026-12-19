@@ -17,6 +17,7 @@ import type { CareZone, ExperienceLevel, Sex, TrainingGoal } from '../profile/ty
 import { loadsCareZone } from '../workouts/joints'
 import { sorenessOfFocus, worksSoreMuscle, type SoreMuscle } from '../workouts/soreness'
 import { chosenLevel } from '../workouts/levels'
+import { CARDIO_MAX_MINUTES, cardioMinutesFor } from '../workouts/cardio'
 import { isIsolation, isPatternFallback, patternOf, warmupFamilyOf, type MovementPattern } from '../workouts/patterns'
 import { laggingSubgroups, subgroupsOf, type Subgroup } from '../workouts/subgroups'
 import type { DayKey } from '../shared/dates'
@@ -1005,6 +1006,11 @@ export function suggestWorkFor(
   },
 ): SuggestedWork {
   const { intensity, experience, history = [], deload = false, gear = LEGACY_EQUIPMENT, sex = null, youth = false, bodyStartFactor = 1 } = options
+  // El cardio suave (D-120): un bloque, y lo que progresa son los minutos.
+  if (exercise.category === 'cardio') {
+    const minutes = cardioMinutesFor({ history, experience, intensity, deload, availableMinutes: CARDIO_MAX_MINUTES })
+    return { sets: 1, reps: minutes * 60, weightKg: null }
+  }
   // Accesorios y pesas cortas no van a repeticiones bajas (D-073); un menor de 16, nada (D-096).
   const goal = workGoalFor(exercise, options.goal ?? sessionGoalFrom(options.goals ?? DEFAULT_GOALS), gear, youth)
 
@@ -1500,6 +1506,8 @@ function selectByPattern(
 const MAX_PER_PATTERN = 2
 
 export function buildSession(options: SessionBuildOptions): PlannedSession {
+  // El cardio suave es un solo bloque, sin calentamiento ni series (D-120).
+  if (options.focus === 'cardio_suave') return buildCardioSession(options)
   const {
     focus,
     intensity,
@@ -1765,6 +1773,99 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
   return session.estimatedMinutes > availableMinutes ? compact(session, availableMinutes) : session
 }
 
+// ---------------------------------------------------------------------------
+// Cardio suave (D-120)
+// ---------------------------------------------------------------------------
+
+/** Lo que se propone sin una modalidad elegida: caminar para quien empieza o en un día suave; si no, trotar. */
+const CARDIO_DEFAULT_EASY = 'caminar-rapido'
+const CARDIO_DEFAULT = 'trote-suave'
+
+/**
+ * Las formas de cardio suave que se pueden hacer hoy: con el material del día
+ * (comba, bici) y sin cargar una zona a cuidar. Caminar siempre está.
+ */
+export function cardioOptions(
+  catalog: readonly Exercise[],
+  gear: UserEquipment,
+  careZones: readonly CareZone[],
+): Exercise[] {
+  const equipment = availableEquipment(gear)
+  return exercisesForFocus('cardio_suave', catalog).filter(
+    (exercise) => isAvailable(exercise, equipment) && !loadsCareZone(exercise.id, careZones),
+  )
+}
+
+/**
+ * La forma de cardio de hoy: la que eligió el usuario (D-065, por familia) si se
+ * puede; si no, caminar para quien empieza o en un día ligero, y trotar para el
+ * resto. Lo que no gusta (D-037) se aparta mientras quede otra.
+ */
+function cardioModality(options: SessionBuildOptions, doable: readonly Exercise[]): Exercise | null {
+  if (doable.length === 0) return null
+  const catalog = options.catalog ?? EXERCISE_CATALOG
+  const equipment = availableEquipment(options.gear ?? LEGACY_EQUIPMENT)
+  const chosen = chosenLevel(doable[0], options.exerciseLevels, { catalog, equipment, careZones: options.careZones ?? [] })
+  if (chosen) return chosen
+  const disliked = options.dislikedExerciseIds ?? []
+  const liked = doable.filter((exercise) => !disliked.includes(exercise.id))
+  const pool = liked.length > 0 ? liked : doable
+  const easy = options.intensity === 'ligera' || options.experience === 'principiante'
+  const preferred = easy ? [CARDIO_DEFAULT_EASY, CARDIO_DEFAULT] : [CARDIO_DEFAULT, CARDIO_DEFAULT_EASY]
+  return preferred.map((id) => pool.find((exercise) => exercise.id === id)).find((exercise) => exercise !== undefined) ?? pool[0]
+}
+
+/**
+ * La sesión de cardio suave (D-120): un bloque continuo, sin calentamiento propio
+ * (los primeros 5 minutos, más suaves, lo son) y nunca un día fuerte. No suma
+ * grupos musculares: caminar no cansa las piernas para la fuerza del día siguiente.
+ */
+function buildCardioSession(options: SessionBuildOptions): PlannedSession {
+  const catalog = options.catalog ?? EXERCISE_CATALOG
+  const doable = cardioOptions(catalog, options.gear ?? LEGACY_EQUIPMENT, options.careZones ?? [])
+  const exercise = cardioModality(options, doable) ?? findCardioFallback(catalog)
+  const intensity: SessionIntensity = options.intensity === 'alta' ? 'moderada' : options.intensity
+  const deload = options.deload ?? false
+  const minutes = cardioMinutesFor({
+    history: options.history ?? [],
+    experience: options.experience,
+    intensity,
+    deload,
+    availableMinutes: options.availableMinutes,
+  })
+  const exercises: PlannedExercise[] = [
+    {
+      exerciseId: exercise.id,
+      name: exercise.name,
+      sets: 1,
+      reps: minutes * 60,
+      isTimed: true,
+      suggestedWeightKg: null,
+      restSeconds: exercise.work.restSeconds,
+      unilateral: false,
+      tempo: null,
+      imageUrl: exercise.imageUrl,
+    },
+  ]
+  return {
+    focus: 'cardio_suave',
+    title: titleFor('cardio_suave', intensity),
+    intensity,
+    estimatedMinutes: estimateMinutes(exercises),
+    muscleGroups: [],
+    exercises,
+    ...(deload ? { deload: true } : {}),
+    goal: 'resistencia',
+  }
+}
+
+/** Caminar: sin material ni articulaciones que cuidar, siempre se puede (un test lo vigila). */
+function findCardioFallback(catalog: readonly Exercise[]): Exercise {
+  const walk = catalog.find((exercise) => exercise.id === CARDIO_DEFAULT_EASY) ?? EXERCISE_CATALOG.find((exercise) => exercise.id === CARDIO_DEFAULT_EASY)
+  if (!walk) throw new Error('El catálogo no tiene «Caminar rápido» (D-120).')
+  return walk
+}
+
 /** Series de un compuesto por debajo de las que no se baja para hacer sitio a los accesorios (D-092). */
 const MIN_COMPOUND_SETS_FOR_ACCESSORIES = 3
 
@@ -1885,6 +1986,7 @@ const GOAL_TITLE_PREFIX: Partial<Record<TrainingGoal, string>> = {
 /** `Fuerza · Tren superior` — el formato que ya usa la interfaz aprobada. */
 export function titleFor(focus: SessionFocus, intensity: SessionIntensity, goal: TrainingGoal = DEFAULT_GOAL): string {
   if (focus === 'core_movilidad') return `Movilidad · ${SESSION_FOCUS_LABELS[focus]}`
+  if (focus === 'cardio_suave') return `${intensity === 'ligera' ? 'Sesión ligera' : 'Resistencia'} · ${SESSION_FOCUS_LABELS[focus]}`
   if (focus === 'acondicionamiento') {
     return `${intensity === 'ligera' ? 'Intervalos suaves' : 'Intervalos'} · ${SESSION_FOCUS_LABELS[focus]}`
   }

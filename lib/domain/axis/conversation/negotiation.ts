@@ -30,7 +30,7 @@ import { MIN_SESSION_MINUTES, RECENT_HISTORY_DAYS } from '../facts'
 /** Lo más largo que admite el perfil (2 horas): más no se prepara (auditoría CH5). */
 const MAX_SESSION_MINUTES = 120
 import type { AxisBriefing, BriefingAlternative } from '../briefing'
-import { describeFocus, FOCUS_MUSCLE_GROUPS, type SessionFocus } from '../knowledge/focus'
+import { describeFocus, FOCUS_MUSCLE_GROUPS, isEnduranceFocus, type SessionFocus } from '../knowledge/focus'
 import type { ReportedLoad } from '../memory'
 import { muscleGroupLabel } from '../knowledge/muscles'
 import {
@@ -345,11 +345,13 @@ function alternativeAvoiding(
   tiredFocus: SessionFocus | null = null,
 ): BriefingAlternative | null {
   const tiredGroups: readonly string[] = tiredFocus ? FOCUS_MUSCLE_GROUPS[tiredFocus] : []
+  // No querer cardio es no querer ninguno de los dos: ni intervalos ni cardio suave (D-120).
+  const sameKind = (other: SessionFocus) => other === focus || (isEnduranceFocus(focus) && isEnduranceFocus(other))
   return (
     alternatives.find(
       (a) =>
         a.focus !== null &&
-        a.focus !== focus &&
+        !sameKind(a.focus) &&
         a.focus !== 'cuerpo_completo' &&
         !FOCUS_MUSCLE_GROUPS[a.focus].some((group) => tiredGroups.includes(group)),
     ) ?? null
@@ -544,7 +546,10 @@ function evaluateAvoid(
   currentFocus: SessionFocus | null,
   alternatives: readonly BriefingAlternative[],
 ): ChangeVerdict {
-  const focus = request.focus!
+  // «No quiero cardio» con el cardio suave de hoy habla de él, aunque «cardio» a secas
+  // nombre los intervalos (D-120).
+  const asked = request.focus!
+  const focus = currentFocus && isEnduranceFocus(asked) && isEnduranceFocus(currentFocus) ? currentFocus : asked
   const label = describeFocus(focus)
 
   // Puede que ni siquiera sea lo que hay previsto.
@@ -732,7 +737,9 @@ function evaluateWant(
     const easeOff =
       focus === 'acondicionamiento'
         ? 'Ve a un ritmo que te deje hablar a medias y, si las piernas protestan, alarga los descansos.'
-        : 'Baja un punto el peso y para una o dos repeticiones antes del fallo.'
+        : focus === 'cardio_suave'
+          ? 'Ve a un ritmo que te deje hablar con frases completas y, si las piernas protestan, camina.'
+          : 'Baja un punto el peso y para una o dos repeticiones antes del fallo.'
     return match
       ? {
           outcome: 'accept',

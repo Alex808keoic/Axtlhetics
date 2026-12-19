@@ -50,6 +50,8 @@ export type SessionFocus =
   | 'core_movilidad'
   /** Intervalos de resistencia (D-047). */
   | 'acondicionamiento'
+  /** Aeróbico continuo a ritmo de conversación (D-120). */
+  | 'cardio_suave'
 
 export const SESSION_FOCUS_LABELS: Record<SessionFocus, string> = {
   tren_superior: 'Tren superior',
@@ -57,6 +59,7 @@ export const SESSION_FOCUS_LABELS: Record<SessionFocus, string> = {
   cuerpo_completo: 'Cuerpo completo',
   core_movilidad: 'Core y movilidad',
   acondicionamiento: 'Acondicionamiento',
+  cardio_suave: 'Cardio suave',
 }
 
 export const FOCUS_MUSCLE_GROUPS: Record<SessionFocus, MuscleGroup[]> = {
@@ -65,6 +68,12 @@ export const FOCUS_MUSCLE_GROUPS: Record<SessionFocus, MuscleGroup[]> = {
   cuerpo_completo: ['pecho', 'espalda', 'piernas', 'core'],
   core_movilidad: ['core'],
   acondicionamiento: ['piernas', 'core'],
+  cardio_suave: ['piernas'],
+}
+
+/** Las sesiones de resistencia (D-047, D-120): sin series por músculo, sin récords de fuerza. */
+export function isEnduranceFocus(focus: SessionFocus): boolean {
+  return focus === 'acondicionamiento' || focus === 'cardio_suave'
 }
 
 export type SessionIntensity = 'ligera' | 'moderada' | 'alta'
@@ -86,6 +95,9 @@ export type Equipment =
   | 'barra_dominadas'
   | 'gomas'
   | 'banco'
+  /** Para el cardio suave (D-120). */
+  | 'comba'
+  | 'bici'
 
 /** Lo que pide carga externa: es lo que progresa en kg. */
 export const LOAD_EQUIPMENT: readonly Equipment[] = ['pesa', 'par_pesas', 'kettlebell']
@@ -105,6 +117,8 @@ export type ExerciseCategory =
   | 'pliometria'
   /** Por tiempo, para intervalos (D-047): solo en las sesiones de acondicionamiento. */
   | 'acondicionamiento'
+  /** Un solo bloque largo a ritmo de conversación (D-120): solo en las sesiones de cardio suave. */
+  | 'cardio'
 
 export const FOCUS_CATEGORIES: Record<SessionFocus, ExerciseCategory[]> = {
   tren_superior: ['empuje', 'tiron'],
@@ -113,6 +127,7 @@ export const FOCUS_CATEGORIES: Record<SessionFocus, ExerciseCategory[]> = {
   cuerpo_completo: ['empuje', 'tiron', 'piernas', 'core'],
   core_movilidad: ['core', 'movilidad'],
   acondicionamiento: ['acondicionamiento'],
+  cardio_suave: ['cardio'],
 }
 
 /** 1 = muy accesible, 5 = exigente. Ordena progresiones y regresiones. */

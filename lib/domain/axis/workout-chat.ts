@@ -24,7 +24,8 @@ import {
   type ActiveExerciseEntry,
   type ActiveWorkout,
 } from '../workouts/active-workout'
-import { findExercise } from '../workouts/catalog'
+import { findExercise, isCardioExercise } from '../workouts/catalog'
+import { formatMinutes } from '../workouts/history'
 import type { SwapReason } from '../workouts/swap'
 import { sideWordFor } from '../workouts/types'
 
@@ -136,6 +137,8 @@ export type WorkoutSituation = {
 }
 
 function workOf(entry: ActiveExerciseEntry): string {
+  // El cardio suave, en minutos (D-120).
+  if (isCardioExercise(entry.exerciseId)) return formatMinutes(entry.reps)
   const unit = entry.isTimed ? ' s' : ' reps'
   const side = entry.unilateral ? ` ${sideWordFor(findExercise(entry.exerciseId)?.category)}` : ''
   const weight = entry.weightKg !== null && entry.weightKg > 0 ? ` · ${entry.weightKg} kg` : ''
@@ -174,7 +177,9 @@ export function workoutSituationOf(workout: ActiveWorkout, now: Date): WorkoutSi
     setsDone: entry.sets.map((set) =>
       set.left !== undefined && set.right !== undefined && set.left !== set.right
         ? `${set.left}-${set.right}`
-        : `${set.reps}${entry.isTimed ? ' s' : ''}`,
+        : isCardioExercise(entry.exerciseId)
+          ? formatMinutes(set.reps)
+          : `${set.reps}${entry.isTimed ? ' s' : ''}`,
     ),
     next: upcoming?.name ?? null,
     exercisesLeft: remaining.length,

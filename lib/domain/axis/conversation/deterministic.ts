@@ -1030,6 +1030,7 @@ const CATEGORY_LABELS = {
   movilidad: 'movilidad',
   pliometria: 'saltos',
   acondicionamiento: 'intervalos',
+  cardio: 'cardio suave',
 } as const
 
 /**
@@ -1158,10 +1159,15 @@ function unknown(intent: AxisIntent, text: string): AxisAnswer {
 }
 
 function listExercises(
-  exercises: { name: string; sets: number; reps: number; isTimed: boolean }[],
+  exercises: { name: string; sets: number; reps: number; isTimed: boolean; cardio?: true }[],
 ): string {
   return exercises
-    .map((exercise) => `${exercise.name} ${exercise.sets}×${exercise.reps}${exercise.isTimed ? ' s' : ''}`)
+    .map((exercise) =>
+      // El cardio suave, en minutos (D-120).
+      exercise.cardio
+        ? `${exercise.name} ${Math.round((exercise.sets * exercise.reps) / 60)} min`
+        : `${exercise.name} ${exercise.sets}×${exercise.reps}${exercise.isTimed ? ' s' : ''}`,
+    )
     .join(', ')
 }
 

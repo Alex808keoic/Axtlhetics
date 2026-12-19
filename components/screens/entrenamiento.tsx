@@ -13,11 +13,13 @@ import { EmptyNote, SectionHeader } from '@/components/section-header'
 import { WeekPlan } from '@/components/week-plan'
 import { WeeklyVolume } from '@/components/weekly-volume'
 import { ProgressSection } from '@/components/progress/progress-section'
-import { EXERCISE_CATALOG } from '@/lib/domain/workouts/catalog'
+import { EXERCISE_CATALOG, isCardioExercise } from '@/lib/domain/workouts/catalog'
+import { formatMinutes } from '@/lib/domain/workouts/history'
 import { weeklyVolume } from '@/lib/domain/workouts/weekly-volume'
 import { laggingGroupLine } from '@/lib/domain/axis/week-view'
 import { describeQuota, weekIndexOf, weeklyQuota } from '@/lib/domain/workouts/weekly-plan'
 import { currentBlock, describeBlock } from '@/lib/domain/workouts/blocks'
+import { activityReferenceFor, describeActiveMinutes, weekActiveMinutes } from '@/lib/domain/workouts/active-minutes'
 import { isTrainingRecommendation } from '@/lib/domain/axis/types'
 import { formatDuration, formatRelativeDay } from '@/lib/domain/shared/dates'
 import {
@@ -61,6 +63,12 @@ export function EntrenamientoScreen({
   // El reparto de la semana entre los objetivos (D-047), en una frase.
   const quota = profile ? weeklyQuota(profile.goals, plannedSessions, weekIndexOf(today)) : []
   const hard = session?.intensity === 'alta'
+  // Los minutos activos de la semana frente a la referencia de la OMS por edad (D-120).
+  const now = new Date()
+  const activeMinutesLine = describeActiveMinutes(
+    weekActiveMinutes({ sessions, activities, today, nowMinute: now.getHours() * 60 + now.getMinutes() }),
+    activityReferenceFor(profile?.age),
+  )
 
   // La sesión por fases: el calentamiento y la vuelta a la calma se pliegan para
   // que lo principal, lo que mide el progreso, se vea primero (D-075).
@@ -246,6 +254,8 @@ export function EntrenamientoScreen({
       {quota.length > 1 && <p className="text-footnote text-muted-foreground text-pretty">{describeQuota(quota)}</p>}
       {/* El bloque en que estás (D-057). */}
       <p className="text-footnote text-muted-foreground text-pretty">{describeBlock(currentBlock(sessions, today))}</p>
+      {/* Los minutos activos frente a la OMS (D-120): una referencia de salud, no una meta. */}
+      <p className="text-footnote text-muted-foreground text-pretty">{activeMinutesLine}</p>
       <WeekPlan
         key={today}
         days={weekView}
@@ -291,8 +301,11 @@ function MetaPill({ icon: Icon, children }: { icon: typeof Clock; children: Reac
   )
 }
 
-/** Series × repeticiones (o segundos) y, debajo, la carga sugerida si la hay. */
+/** Series × repeticiones (o segundos) y, debajo, la carga sugerida si la hay. El cardio suave, en minutos (D-120). */
 function Dose({ exercise }: { exercise: PlannedExercise }) {
+  if (isCardioExercise(exercise.exerciseId)) {
+    return <span className="shrink-0 text-right text-footnote tabular-nums text-muted-foreground">{formatMinutes(exercise.sets * exercise.reps)}</span>
+  }
   return (
     <span className="shrink-0 text-right text-footnote tabular-nums text-muted-foreground">
       {exercise.sets} × {exercise.reps}

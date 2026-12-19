@@ -674,6 +674,36 @@ export const FIGURES: Readonly<Record<string, FigureSpec>> = {
     props: [{ kind: 'box', x: 30, y: 172, w: 38, h: 25 }],
     frames: [nordicFrame(0, { a: 20, b: 60 }), nordicFrame(45, { a: 60, b: 90 })],
   },
+  // --- Cardio suave (D-120) ----------------------------------------------------
+  // Un paso: los pies en el suelo, se cruzan piernas y brazos.
+  'caminar-rapido': {
+    frames: [
+      { hip: [118, STAND_HIP_Y + 3], torso: 178, arm: { a: 25, b: 60 }, farArm: { a: -25, b: -10 }, leg: { to: [138, 194], bend: -1 }, farLeg: { to: [98, 192], bend: -1 }, foot: 90, farFoot: 60 },
+      { hip: [118, STAND_HIP_Y + 3], torso: 178, arm: { a: -25, b: -10 }, farArm: { a: 25, b: 60 }, leg: { to: [98, 192], bend: -1 }, farLeg: { to: [138, 194], bend: -1 }, foot: 60, farFoot: 90 },
+    ],
+  },
+  // Sentado en el sillín, las manos al manillar y las piernas alternando la pedalada.
+  'bici-suave': {
+    props: [{ kind: 'box', x: 92, y: 128, w: 26, h: 69 }],
+    frames: [
+      { hip: [106, 124], torso: 150, arm: { to: [166, 102], bend: 1 }, leg: { a: 70, b: -10 }, farLeg: { a: 25, b: 15 }, foot: 95, farFoot: 80 },
+      { hip: [106, 124], torso: 150, arm: { to: [166, 102], bend: 1 }, leg: { a: 25, b: 15 }, farLeg: { a: 70, b: -10 }, foot: 80, farFoot: 95 },
+    ],
+  },
+  // Trote: un poco inclinado, codos doblados y la pierna de atrás recogiendo.
+  'trote-suave': {
+    frames: [
+      { hip: [118, STAND_HIP_Y - 2], torso: 174, arm: { a: 30, b: 120 }, farArm: { a: -35, b: 50 }, leg: { a: 30, b: 0 }, farLeg: { a: -20, b: -75 }, foot: 90, farFoot: 20 },
+      { hip: [118, STAND_HIP_Y - 2], torso: 174, arm: { a: -35, b: 50 }, farArm: { a: 30, b: 120 }, leg: { a: -20, b: -75 }, farLeg: { a: 30, b: 0 }, foot: 20, farFoot: 90 },
+    ],
+  },
+  // Comba: saltos bajos sobre la punta de los pies, las manos a los lados de la cadera.
+  'comba-suave': {
+    frames: [
+      { hip: [118, STAND_HIP_Y], torso: 180, arm: { a: 15, b: 70 }, leg: { a: 4, b: -4 }, foot: 60 },
+      { hip: [118, STAND_HIP_Y - 8], torso: 180, arm: { a: 15, b: 100 }, leg: { a: 2, b: -2 }, foot: 35 },
+    ],
+  },
 }
 
 export function figureFor(exerciseId: string): FigureSpec | null {

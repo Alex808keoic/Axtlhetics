@@ -12,6 +12,7 @@
  */
 
 import { daysBetween, type DayKey } from '../shared/dates'
+import { isCardioExercise } from './catalog'
 import type { CompletedSet, Exercise, HoldReserve, PerformedExercise, RepsInReserve, WorkoutSession } from './types'
 import { isMainExercise, metTarget } from './types'
 import { estimateOneRepMax, repsToFailure, RESERVE_REPS } from './strength'
@@ -148,13 +149,20 @@ export function formatKg(kg: number): string {
   return kg.toLocaleString('es-ES', { maximumFractionDigits: 1 })
 }
 
+/** El cardio suave se dice en minutos (D-120): «30 min», no «1800 s». Menos de un minuto, en segundos. */
+export function formatMinutes(seconds: number): string {
+  return seconds < 60 ? `${Math.max(0, Math.round(seconds))} s` : `${Math.round(seconds / 60)} min`
+}
+
 /**
  * Las series de un ejercicio en una línea: `3 × 10 · 5 kg`, `10, 8, 6 · 5 kg`,
  * `3 × 30 s`. Si las repeticiones no fueron iguales en todas, se dicen todas:
- * resumirlas en una sola sería contar algo que no pasó.
+ * resumirlas en una sola sería contar algo que no pasó. El cardio suave, en
+ * minutos hechos: `32 min` (D-120).
  */
-export function formatSets(sets: readonly CompletedSet[], options: { isTimed: boolean }): string {
+export function formatSets(sets: readonly CompletedSet[], options: { isTimed: boolean; cardio?: boolean }): string {
   if (sets.length === 0) return ''
+  if (options.cardio) return formatMinutes(sets.filter((set) => set.completed).reduce((total, set) => total + set.reps, 0))
   const unit = options.isTimed ? ' s' : ''
   // Un unilateral con un lado distinto del otro en alguna serie: cada serie, izquierdo-derecho (D-103).
   const uneven = sets.some((set) => set.left !== undefined && set.right !== undefined && set.left !== set.right)
@@ -212,6 +220,8 @@ export function personalRecords(
   const records: PersonalRecord[] = []
 
   for (const exercise of session.exercises.filter(isMainExercise)) {
+    // Más minutos de cardio suave no son un récord (D-120): es lo que la sesión ya pedía.
+    if (isCardioExercise(exercise.exerciseId)) continue
     const now = bestOf(exercise.sets)
     if (!now) continue
 

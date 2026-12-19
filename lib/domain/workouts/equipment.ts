@@ -14,16 +14,19 @@ import { isArrayOf, isFiniteNumber, isOneOf, isRecord } from '../shared/guards'
 import type { Equipment, Exercise } from './types'
 
 /** El material que no es una pesa. */
-export type GearItem = 'barra_dominadas' | 'gomas' | 'banco'
+/** La comba y la bici (D-120) solo abren opciones de cardio suave. */
+export type GearItem = 'barra_dominadas' | 'gomas' | 'banco' | 'comba' | 'bici'
 
 export const GEAR_ITEM_LABELS: Record<GearItem, string> = {
   barra_dominadas: 'Barra de dominadas',
   gomas: 'Gomas elásticas',
   banco: 'Banco',
+  comba: 'Comba',
+  bici: 'Bici o bici estática',
 }
 
 /** Orden estable para enseñar y para guardar. */
-export const GEAR_ITEM_ORDER: readonly GearItem[] = ['barra_dominadas', 'gomas', 'banco']
+export const GEAR_ITEM_ORDER: readonly GearItem[] = ['barra_dominadas', 'gomas', 'banco', 'comba', 'bici']
 
 export type WeightKind = 'mancuerna' | 'kettlebell'
 

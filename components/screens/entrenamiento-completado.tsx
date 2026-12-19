@@ -148,7 +148,7 @@ export function EntrenamientoCompletado() {
                   <div className="min-w-0 flex-1">
                     <p className="text-callout font-medium">{exercise.name}</p>
                     <p className="text-caption text-muted-foreground tabular-nums">
-                      {formatSets(exercise.sets, { isTimed: catalog?.work.isTimed ?? false })}
+                      {formatSets(exercise.sets, { isTimed: catalog?.work.isTimed ?? false, cardio: catalog?.category === 'cardio' })}
                     </p>
                   </div>
                 </li>

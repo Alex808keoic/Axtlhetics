@@ -22,6 +22,7 @@ import {
   GOAL_NOUNS,
   goalForToday,
   isStrengthGoal,
+  resistanceFocusFor,
   weekIndexOf,
   weeklyQuota,
   weekProgress,
@@ -39,7 +40,7 @@ import { hasGentleOptions, loadsCareZone } from '../workouts/joints'
 import { soreMuscleNames, soreMusclesIn, type SoreMuscle } from '../workouts/soreness'
 import { listNames } from '../shared/text'
 import type { PlannedSession, SessionFocus, SessionIntensity } from '../workouts/types'
-import { FOCUS_MUSCLE_GROUPS, isMainExercise, MUSCLE_GROUP_LABELS, SESSION_FOCUS_LABELS } from '../workouts/types'
+import { FOCUS_MUSCLE_GROUPS, isEnduranceFocus, isMainExercise, MUSCLE_GROUP_LABELS, SESSION_FOCUS_LABELS } from '../workouts/types'
 import { startOfWeek } from '../shared/dates'
 import { deriveFacts, MIN_SESSION_MINUTES } from './facts'
 import { isMuscleGroup } from './knowledge/muscles'
@@ -82,7 +83,6 @@ export function decide(context: AxisContext): AxisDecision {
   const week = weekPlanFor(context)
   const blocked = blockedFocuses(context)
   const goal = goalOfTheDay(context, facts, outcome.type, week, blocked)
-  const plan: DayPlan = { week, goal, blocked }
   const deloadWhy = deloadReason(context.recentSessions, context.dayKey)
   const deload = deloadWhy !== null
 
@@ -90,8 +90,17 @@ export function decide(context: AxisContext): AxisDecision {
   const clearance = needsMedicalClearance(context.profile)
   const rampUp = isRampUp(context.profile, context.recentSessions)
 
-  // Día fuerte (D-048): un día normal en el que todo acompaña.
-  const hard = !clearance && !rampUp && isHardDay({
+  // La resistencia, en cardio suave o en intervalos (D-120). Un día suave, nunca intervalos.
+  const resistance = resistanceFocusFor(context.recentSessions, {
+    light: outcome.type === 'LIGHT_TRAINING' || clearance,
+    intervalsBlocked: intervalsBlocked(facts, blocked),
+    cardioBlocked: blocked.includes('cardio_suave'),
+  })
+  const plan: DayPlan = { week, goal, blocked, resistance }
+
+  // Día fuerte (D-048): un día normal en el que todo acompaña. El cardio suave nunca lo es (D-120).
+  const cardioToday = goal === 'resistencia' && resistance === 'cardio_suave'
+  const hard = !clearance && !rampUp && !cardioToday && isHardDay({
     facts,
     rule: outcome.rule,
     goal,
@@ -109,7 +118,7 @@ export function decide(context: AxisContext): AxisDecision {
   const screeningFactor = training ? (clearance ? healthFactor() : rampUp ? rampUpFactor() : null) : null
   const sportFactor = training ? yesterdaySportFactor(facts, plan) : null
   // En una semana de cuerpo completo (D-116), el día de piernas es uno de cuerpo completo.
-  const legFocus = focusForGoal(plan.goal) ?? chooseFocus(facts, plan.blocked)
+  const legFocus = focusForGoal(plan.goal, plan.resistance) ?? chooseFocus(facts, plan.blocked)
   const legFactor = training && facts.legDayDue && (legFocus === 'tren_inferior' || (facts.fullBodyWeek === true && legFocus === 'cuerpo_completo')) ? legDayFactor() : null
   const bodyFactor = training ? bodyBuildFactor(facts) : null
   const ageFactor = training ? youthFactor(facts, goal) : null
@@ -196,7 +205,7 @@ function yesterdaySportFactor(facts: AxisFacts, plan: DayPlan): AxisFactor | nul
   if (activity?.intensity !== 'alta') return null
   const loaded = activity.loadsMuscleGroups.filter(isMuscleGroup)
   if (loaded.length === 0) return null
-  const focus = focusForGoal(plan.goal) ?? chooseFocus(facts, plan.blocked)
+  const focus = focusForGoal(plan.goal, plan.resistance) ?? chooseFocus(facts, plan.blocked)
   if (FOCUS_MUSCLE_GROUPS[focus].some((group) => loaded.includes(group))) return null
   const names = listNames(loaded.map((group) => MUSCLE_GROUP_LABELS[group].toLowerCase()))
   return {
@@ -292,24 +301,32 @@ function goalOfTheDay(
   const legsTired = facts.yesterdayActivity?.intensity === 'alta' && facts.yesterdayActivity.loadsMuscleGroups.includes('piernas')
   const legsBusy = legsTired || muscleGroupsToAvoid(facts).includes('piernas')
   const resting = !isTrainingRecommendation(type)
-  // Sin intervalos posibles por una zona a cuidar, no toca resistencia (D-051).
-  // Ni si las agujetas están donde trabajan la mayoría (D-117).
-  const soreForConditioning = facts.soreFocuses?.acondicionamiento
-  const noConditioning =
-    blocked.includes('acondicionamiento') ||
-    soreForConditioning?.blocked === true ||
-    (soreForConditioning?.share ?? 0) >= SORE_CONDITIONING_SHARE
+  // Sin intervalos ni cardio suave posibles, no toca resistencia (D-051, D-117, D-120).
+  const noConditioning = intervalsBlocked(facts, blocked) && blocked.includes('cardio_suave')
   return goalForToday(week, context.recentSessions, {
     light: type === 'LIGHT_TRAINING' || resting,
     exclude: legsBusy || resting || noConditioning ? ['resistencia'] : [],
   })
 }
 
-/** Con agujetas en esta parte de los intervalos, hoy no toca resistencia (D-117). */
+/** Con agujetas en esta parte de los intervalos, hoy no hay intervalos (D-117). */
 const SORE_CONDITIONING_SHARE = 0.5
 
-/** El reparto, el objetivo de hoy y los focos sin ejercicios, que comparten la propuesta y sus alternativas. */
-type DayPlan = { week: GoalProgress[]; goal: TrainingGoal; blocked: SessionFocus[] }
+/**
+ * Sin intervalos hoy: una zona a cuidar los deja sin ejercicios (D-051) o las
+ * agujetas están donde trabajan la mayoría (D-117). La resistencia, entonces,
+ * en cardio suave (D-120).
+ */
+function intervalsBlocked(facts: AxisFacts, blocked: readonly SessionFocus[]): boolean {
+  const sore = facts.soreFocuses?.acondicionamiento
+  return blocked.includes('acondicionamiento') || sore?.blocked === true || (sore?.share ?? 0) >= SORE_CONDITIONING_SHARE
+}
+
+/**
+ * El reparto, el objetivo de hoy, los focos sin ejercicios y con qué se entrena
+ * hoy la resistencia (D-120), que comparten la propuesta y sus alternativas.
+ */
+type DayPlan = { week: GoalProgress[]; goal: TrainingGoal; blocked: SessionFocus[]; resistance: SessionFocus }
 
 /** Ejercicios mínimos para que un foco tenga sesión. */
 const MIN_FOCUS_EXERCISES = 3
@@ -323,11 +340,12 @@ export function blockedFocuses(context: AxisContext): SessionFocus[] {
   if (zones.length === 0) return []
   const catalog = context.catalog.length > 0 ? context.catalog : EXERCISE_CATALOG
   const equipment = availableEquipment(gearToday(context))
-  const focuses: SessionFocus[] = ['tren_superior', 'tren_inferior', 'cuerpo_completo', 'acondicionamiento']
+  const focuses: SessionFocus[] = ['tren_superior', 'tren_inferior', 'cuerpo_completo', 'acondicionamiento', 'cardio_suave']
   return focuses.filter(
     (focus) =>
       exercisesForFocus(focus, catalog).filter((exercise) => isAvailable(exercise, equipment) && !loadsCareZone(exercise.id, zones))
-        .length < MIN_FOCUS_EXERCISES,
+        // El cardio suave es un solo bloque: le basta una forma de hacerlo (D-120).
+        .length < (focus === 'cardio_suave' ? 1 : MIN_FOCUS_EXERCISES),
   )
 }
 
@@ -353,7 +371,7 @@ function careZonesFactor(zones: readonly CareZone[]): AxisFactor | null {
  * de fuerza, el de hoy si es de fuerza y si no el de fuerza que más falte.
  */
 function goalForFocus(focus: SessionFocus, plan: DayPlan, context: AxisContext): TrainingGoal {
-  if (focus === 'acondicionamiento') return 'resistencia'
+  if (isEnduranceFocus(focus)) return 'resistencia'
   if (focus === 'core_movilidad') return 'movilidad'
   if (isStrengthGoal(plan.goal)) return plan.goal
   return goalForToday(plan.week, context.recentSessions, { exclude: ['resistencia', 'movilidad'] })
@@ -434,7 +452,7 @@ function planSession(
   overrides: ProposalOverrides,
 ): PlannedSession {
   // El objetivo decide el tipo de sesión (D-047); la fuerza elige su zona como siempre.
-  const focus = overrides.focus ?? focusForGoal(plan.goal) ?? chooseFocus(facts, plan.blocked)
+  const focus = overrides.focus ?? focusForGoal(plan.goal, plan.resistance) ?? chooseFocus(facts, plan.blocked)
   const goal = overrides.focus ? goalForFocus(overrides.focus, plan, context) : plan.goal
   // Sin visto bueno del médico, solo sesiones suaves (D-107).
   const intensity = needsMedicalClearance(context.profile) ? 'ligera' : (overrides.intensity ?? intensityFor(type))
@@ -554,7 +572,7 @@ function buildAlternatives(
 ): AxisProposal[] {
   const alternatives: AxisProposal[] = []
   // El foco de la propuesta, que ya puede no ser de fuerza (D-047); sin sesión, el que tocaría.
-  const primaryFocus = primary.session?.focus ?? focusForGoal(plan.goal) ?? chooseFocus(facts, plan.blocked)
+  const primaryFocus = primary.session?.focus ?? focusForGoal(plan.goal, plan.resistance) ?? chooseFocus(facts, plan.blocked)
 
   if (isTrainingRecommendation(primaryType)) {
     // En un día fuerte, la misma sesión a intensidad normal (D-048).
@@ -606,6 +624,22 @@ function buildAlternatives(
           SESSION_FOCUS_LABELS.acondicionamiento,
           'alternative_conditioning',
           { focus: 'acondicionamiento' },
+        ),
+      )
+    }
+
+    // Y cardio suave, la base de la resistencia y de la salud (D-120).
+    if (primaryFocus !== 'cardio_suave' && !plan.blocked.includes('cardio_suave')) {
+      alternatives.push(
+        buildProposal(
+          context,
+          facts,
+          plan,
+          primaryType === 'LIGHT_TRAINING' ? 'LIGHT_TRAINING' : 'MODIFIED_TRAINING',
+          cardioFactors(),
+          SESSION_FOCUS_LABELS.cardio_suave,
+          'alternative_cardio',
+          { focus: 'cardio_suave' },
         ),
       )
     }
@@ -748,6 +782,17 @@ function conditioningFactors(): AxisFactor[] {
   ]
 }
 
+function cardioFactors(): AxisFactor[] {
+  return [
+    {
+      key: 'goal',
+      label: 'Cardio suave',
+      detail: 'Un bloque seguido a ritmo de conversación: caminar rápido, trote suave, bici o comba.',
+      direction: 'neutral',
+    },
+  ]
+}
+
 function recoveryChoiceFactors(): AxisFactor[] {
   return [
     {
@@ -796,6 +841,19 @@ export function headlineFor(
     return session.focus === 'acondicionamiento'
       ? 'Día fuerte: intervalos de acondicionamiento.'
       : `Día fuerte: entrena ${focusName}.`
+  }
+
+  // El cardio suave, con sus minutos y cómo se dosifica (D-120). Nunca es un día fuerte.
+  if (session?.focus === 'cardio_suave') {
+    const minutes = session.estimatedMinutes
+    switch (type) {
+      case 'TRAINING':
+        return `Hoy toca cardio suave: ${minutes} minutos a ritmo de conversación.`
+      case 'LIGHT_TRAINING':
+        return `Hoy, cardio suave: ${minutes} minutos tranquilos.`
+      case 'MODIFIED_TRAINING':
+        return `Cardio suave adaptado a tu día: ${minutes} minutos.`
+    }
   }
 
   // Los intervalos se dicen por su nombre (D-047).

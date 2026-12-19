@@ -13,7 +13,8 @@ import {
   SINGLE_WEIGHT_BILATERAL_IDS,
   variantOf,
 } from './catalog'
-import { MAX_REPS, MAX_SECONDS } from './active-workout'
+import { MAX_CARDIO_SECONDS, MAX_REPS, MAX_SECONDS } from './active-workout'
+import { loadsCareZone } from './joints'
 import { availableEquipment } from './equipment'
 import { repCapFor } from '../axis/session-builder'
 import type { ExerciseCategory, MuscleGroup } from './types'
@@ -25,7 +26,7 @@ import { FOCUS_CATEGORIES, usesLoad } from './types'
 
 test('todo el catálogo es ejecutable con el material de casa completo (D-046)', () => {
   const full = availableEquipment({
-    items: ['barra_dominadas', 'gomas', 'banco'],
+    items: ['barra_dominadas', 'gomas', 'banco', 'comba', 'bici'],
     weights: [{ kind: 'mancuerna', kg: 10, pair: true }, { kind: 'kettlebell', kg: 12, pair: false }],
   })
   for (const exercise of EXERCISE_CATALOG) {
@@ -97,14 +98,16 @@ test('el catálogo cubre los cinco patrones de movimiento, más la pliometría (
   const categories = new Set<ExerciseCategory>(EXERCISE_CATALOG.map((item) => item.category))
   assert.deepEqual(
     [...categories].sort(),
-    ['acondicionamiento', 'core', 'empuje', 'movilidad', 'piernas', 'pliometria', 'tiron'],
+    ['acondicionamiento', 'cardio', 'core', 'empuje', 'movilidad', 'piernas', 'pliometria', 'tiron'],
   )
 })
 
 test('cada foco de sesión tiene ejercicios suficientes', () => {
-  for (const focus of ['tren_superior', 'tren_inferior', 'cuerpo_completo', 'core_movilidad', 'acondicionamiento'] as const) {
+  for (const focus of ['tren_superior', 'tren_inferior', 'cuerpo_completo', 'core_movilidad', 'acondicionamiento', 'cardio_suave'] as const) {
     const candidates = exercisesForFocus(focus).filter((exercise) => isAvailable(exercise))
-    assert.ok(candidates.length >= 3, `${focus} solo tiene ${candidates.length} ejercicios`)
+    // El cardio suave es un solo bloque (D-120): le basta una forma, y sin material tiene dos.
+    const minimum = focus === 'cardio_suave' ? 2 : 3
+    assert.ok(candidates.length >= minimum, `${focus} solo tiene ${candidates.length} ejercicios`)
     for (const exercise of candidates) {
       assert.ok(FOCUS_CATEGORIES[focus].includes(exercise.category))
     }
@@ -232,15 +235,34 @@ test('sin grupos que evitar no se filtra nada', () => {
 // Validaciones del catálogo ampliado (D-020)
 // ---------------------------------------------------------------------------
 
-test('el catálogo tiene 96 ejercicios: 23 de D-008, 16 de D-020, 4 de D-020.1, 1 de D-025, 5 de D-033, 3 de D-045, 25 de D-046, 9 de D-047 y 10 de D-091', () => {
-  // Cada ampliación es una decisión: antes este test fijaba 39, luego 43, 44, 49, 51, 76, 85 y 86.
-  assert.equal(EXERCISE_CATALOG.length, 96)
+test('el catálogo tiene 100 ejercicios: 23 de D-008, 16 de D-020, 4 de D-020.1, 1 de D-025, 5 de D-033, 3 de D-045, 25 de D-046, 9 de D-047, 10 de D-091 y 4 de D-120', () => {
+  // Cada ampliación es una decisión: antes este test fijaba 39, luego 43, 44, 49, 51, 76, 85, 86 y 96.
+  assert.equal(EXERCISE_CATALOG.length, 100)
 })
 
 test('con una sola pesa, lo nuevo de D-046 pide material que no hay; el acondicionamiento (D-047) no pide nada', () => {
   const legacy = availableExercises(EXERCISE_CATALOG, DEFAULT_EQUIPMENT)
   // 61 hasta D-091, que suma 9 que se hacen con una pesa o sin nada (las dominadas con lastre piden barra).
-  assert.equal(legacy.length, 70)
+  // D-120 suma caminar y trotar; la bici y la comba piden su material.
+  assert.equal(legacy.length, 72)
+})
+
+test('el cardio suave (D-120): cuatro formas de lo mismo, un bloque por tiempo, sin carga ni progresión entre ellas', () => {
+  const cardio = EXERCISE_CATALOG.filter((exercise) => exercise.category === 'cardio')
+  assert.deepEqual(cardio.map((exercise) => exercise.id).sort(), ['bici-suave', 'caminar-rapido', 'comba-suave', 'trote-suave'])
+  for (const exercise of cardio) {
+    assert.ok(exercise.work.isTimed, exercise.id)
+    assert.equal(exercise.work.sets, 1, exercise.id)
+    assert.ok(!usesLoad(exercise), exercise.id)
+    assert.equal(exercise.family, 'cardio-suave', exercise.id)
+    assert.equal(exercise.progressionId, null, exercise.id)
+    assert.equal(exercise.regressionId, null, exercise.id)
+    assert.match(exercise.instructions, /hablar|conversación/, `${exercise.id}: la prueba del habla`)
+  }
+  // Caminar se puede siempre: sin material y sin cargar ninguna zona a cuidar.
+  const walk = findExercise('caminar-rapido')!
+  assert.deepEqual(walk.equipment, ['ninguno'])
+  assert.ok(!loadsCareZone(walk.id, ['rodilla', 'tobillo', 'cadera', 'espalda_baja', 'hombro', 'codo', 'muneca', 'cuello']))
 })
 
 test('el acondicionamiento es por tiempo y sin carga (D-047)', () => {
@@ -299,7 +321,8 @@ test('ningún ejercicio sin músculo principal ni sin descanso', () => {
 
 test('ningún objetivo ni techo de progresión pasa del límite del selector de reps o segundos', () => {
   for (const exercise of EXERCISE_CATALOG) {
-    const max = exercise.work.isTimed ? MAX_SECONDS : MAX_REPS
+    // El cardio suave es un bloque largo, con su propio tope (D-120).
+    const max = exercise.work.isTimed ? (exercise.category === 'cardio' ? MAX_CARDIO_SECONDS : MAX_SECONDS) : MAX_REPS
     assert.ok(exercise.work.reps <= max, `${exercise.name}: ${exercise.work.reps} de base`)
     assert.ok(repCapFor(exercise) <= max, `${exercise.name}: techo ${repCapFor(exercise)} > ${max}`)
   }
@@ -435,7 +458,7 @@ test('las familias son pocas, semánticas y solo agrupan variantes del mismo pat
   assert.deepEqual(
     [...families.keys()].sort(),
     [
-      'burpee', 'curl', 'deltoide-posterior', 'dominada', 'flexion', 'gemelos', 'peso-muerto', 'plancha', 'press-hombro',
+      'burpee', 'cardio-suave', 'curl', 'deltoide-posterior', 'dominada', 'flexion', 'gemelos', 'peso-muerto', 'plancha', 'press-hombro',
       'press-pecho', 'puente', 'remo', 'salto-vertical', 'sentadilla', 'triceps', 'zancada',
     ],
   )

@@ -31,6 +31,8 @@ import {
   sideReps,
   SECONDS_STEP,
   SECONDS_LONG_STEP,
+  CARDIO_STEP_SECONDS,
+  CARDIO_LONG_STEP_SECONDS,
   restState,
   workState,
   type WorkState,
@@ -39,9 +41,9 @@ import {
   type ActiveExerciseEntry,
   type RestState,
 } from '@/lib/domain/workouts/active-workout'
-import { findExercise } from '@/lib/domain/workouts/catalog'
+import { findExercise, isCardioExercise } from '@/lib/domain/workouts/catalog'
 import { LevelPicker } from '@/components/workout/level-picker'
-import { formatKg, formatSets, lastPerformedExercise } from '@/lib/domain/workouts/history'
+import { formatKg, formatMinutes, formatSets, lastPerformedExercise } from '@/lib/domain/workouts/history'
 import {
   HOLD_RESERVE_LABELS,
   HOLD_RESERVE_ORDER,
@@ -128,6 +130,8 @@ export function EntrenamientoActivo() {
   if (!activeWorkout) return null
 
   const entry = currentEntry(activeWorkout)
+  // El cardio suave (D-120): un bloque en minutos.
+  const cardio = entry !== null && isCardioExercise(entry.exerciseId)
   const upcoming = nextEntry(activeWorkout)
   const totalExercises = activeWorkout.entries.length
   const doneExercises = activeWorkout.exerciseIndex
@@ -367,6 +371,7 @@ export function EntrenamientoActivo() {
 
           <LevelPicker
             options={levelOptions}
+            kind={cardio ? 'forma' : 'nivel'}
             currentId={entry.exerciseId}
             // Por id y no por posición: un cambio a mitad de ejercicio (D-095) añade uno a la sesión.
             recommendedId={
@@ -425,17 +430,30 @@ export function EntrenamientoActivo() {
                   increaseLabel={`Aumentar carga ${formatKg(WEIGHT_STEP_KG)} kg`}
                 />
               )}
-              {/* Por tiempo, de 5 en 5 segundos; manteniendo pulsado, de 10 en 10 (D-103). */}
-              <ValueStepper
-                value={String(entry.reps)}
-                unit={entry.isTimed ? (entry.unilateral ? `seg ${sideWord(entry)}` : 'seg') : 'reps'}
-                onDecrease={() => adjustReps(entry.isTimed ? -SECONDS_STEP : -1)}
-                onIncrease={() => adjustReps(entry.isTimed ? SECONDS_STEP : 1)}
-                onLongDecrease={entry.isTimed ? () => adjustReps(-SECONDS_LONG_STEP) : undefined}
-                onLongIncrease={entry.isTimed ? () => adjustReps(SECONDS_LONG_STEP) : undefined}
-                decreaseLabel={entry.isTimed ? `Reducir ${SECONDS_STEP} segundos` : 'Reducir repeticiones'}
-                increaseLabel={entry.isTimed ? `Aumentar ${SECONDS_STEP} segundos` : 'Aumentar repeticiones'}
-              />
+              {/* Por tiempo, de 5 en 5 segundos; manteniendo pulsado, de 10 en 10 (D-103). El cardio suave, de minuto en minuto (D-120). */}
+              {cardio ? (
+                <ValueStepper
+                  value={String(Math.round(entry.reps / 60))}
+                  unit="min"
+                  onDecrease={() => adjustReps(-CARDIO_STEP_SECONDS)}
+                  onIncrease={() => adjustReps(CARDIO_STEP_SECONDS)}
+                  onLongDecrease={() => adjustReps(-CARDIO_LONG_STEP_SECONDS)}
+                  onLongIncrease={() => adjustReps(CARDIO_LONG_STEP_SECONDS)}
+                  decreaseLabel="Reducir un minuto"
+                  increaseLabel="Aumentar un minuto"
+                />
+              ) : (
+                <ValueStepper
+                  value={String(entry.reps)}
+                  unit={entry.isTimed ? (entry.unilateral ? `seg ${sideWord(entry)}` : 'seg') : 'reps'}
+                  onDecrease={() => adjustReps(entry.isTimed ? -SECONDS_STEP : -1)}
+                  onIncrease={() => adjustReps(entry.isTimed ? SECONDS_STEP : 1)}
+                  onLongDecrease={entry.isTimed ? () => adjustReps(-SECONDS_LONG_STEP) : undefined}
+                  onLongIncrease={entry.isTimed ? () => adjustReps(SECONDS_LONG_STEP) : undefined}
+                  decreaseLabel={entry.isTimed ? `Reducir ${SECONDS_STEP} segundos` : 'Reducir repeticiones'}
+                  increaseLabel={entry.isTimed ? `Aumentar ${SECONDS_STEP} segundos` : 'Aumentar repeticiones'}
+                />
+              )}
             </div>
           )}
 
@@ -448,7 +466,7 @@ export function EntrenamientoActivo() {
                 className="ax-press mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-full bg-primary text-callout font-semibold text-primary-foreground tabular-nums"
               >
                 <Play className="h-[18px] w-[18px]" strokeWidth={2.25} />
-                Empezar · {entry.reps} s
+                Empezar · {cardio ? formatMinutes(entry.reps) : `${entry.reps} s`}
               </button>
               <button
                 type="button"
@@ -508,7 +526,9 @@ export function EntrenamientoActivo() {
               <span className="block text-caption text-muted-foreground tabular-nums">
                 {upcoming.phase
                   ? `${phaseLabel(upcoming)} · ${upcoming.targetReps} ${upcoming.isTimed ? 'seg' : 'reps'}`
-                  : `${upcoming.targetSets} series × ${upcoming.targetReps} ${upcoming.isTimed ? 'seg' : 'reps'}${upcoming.unilateral ? ` ${sideWord(upcoming)}` : ''}`}
+                  : isCardioExercise(upcoming.exerciseId)
+                    ? formatMinutes(upcoming.targetReps)
+                    : `${upcoming.targetSets} series × ${upcoming.targetReps} ${upcoming.isTimed ? 'seg' : 'reps'}${upcoming.unilateral ? ` ${sideWord(upcoming)}` : ''}`}
               </span>
             </span>
           </div>
@@ -594,7 +614,7 @@ function LastTime({
   if (!last) return null
   return (
     <p className="mt-1 text-footnote text-muted-foreground tabular-nums">
-      La última vez: {formatSets(last.sets, { isTimed: entry.isTimed })}
+      La última vez: {formatSets(last.sets, { isTimed: entry.isTimed, cardio: isCardioExercise(entry.exerciseId) })}
     </p>
   )
 }

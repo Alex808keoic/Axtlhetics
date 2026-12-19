@@ -1829,7 +1829,85 @@ export const EXERCISE_CATALOG: readonly Exercise[] = [
     work: { sets: 4, reps: 30, restSeconds: 30, isTimed: true, tempo: null },
     imageUrl: null,
   },
-
+  // ---------------------------------------------------------------------------
+  // CARDIO SUAVE (D-120)
+  //
+  // Un solo bloque continuo a ritmo de conversación. No progresan entre sí: son
+  // cuatro formas de hacer lo mismo, y el usuario elige la suya en «Nivel», que
+  // se recuerda por familia (D-065). Lo que progresa son los minutos.
+  // ---------------------------------------------------------------------------
+  {
+    id: 'caminar-rapido',
+    name: 'Caminar rápido',
+    category: 'cardio',
+    primaryMuscles: ['piernas'],
+    secondaryMuscles: [],
+    equipment: ['ninguno'],
+    unilateral: false,
+    difficulty: 1,
+    progressionId: null,
+    regressionId: null,
+    stimulus: 'resistencia',
+    instructions:
+      'Camina a paso vivo, como si llegaras tarde: respiras más fuerte, pero puedes hablar con frases completas. Los 5 primeros minutos, más tranquilo. Si podrías cantar, acelera un poco; si solo te salen palabras sueltas, afloja.',
+    work: { sets: 1, reps: 1800, restSeconds: 60, isTimed: true, tempo: null },
+    imageUrl: null,
+    family: 'cardio-suave',
+  },
+  {
+    id: 'bici-suave',
+    name: 'Bici suave',
+    category: 'cardio',
+    primaryMuscles: ['piernas'],
+    secondaryMuscles: [],
+    equipment: ['bici'],
+    unilateral: false,
+    difficulty: 2,
+    progressionId: null,
+    regressionId: null,
+    stimulus: 'resistencia',
+    instructions:
+      'Pedalea, en la calle o en una estática, a un ritmo en el que puedas hablar con frases completas. Los 5 primeros minutos, más suave. Mejor un desarrollo ligero y pedalada ágil que fuerza en cada pedalada. En la calle, casco y por donde no haya tráfico rápido.',
+    work: { sets: 1, reps: 1800, restSeconds: 60, isTimed: true, tempo: null },
+    imageUrl: null,
+    family: 'cardio-suave',
+  },
+  {
+    id: 'trote-suave',
+    name: 'Trote suave',
+    category: 'cardio',
+    primaryMuscles: ['piernas'],
+    secondaryMuscles: ['core'],
+    equipment: ['ninguno'],
+    unilateral: false,
+    difficulty: 3,
+    progressionId: null,
+    regressionId: null,
+    stimulus: 'resistencia',
+    instructions:
+      'Corre muy despacio, a un ritmo en el que puedas mantener una conversación. Pasos cortos y ligeros, sin golpear con el talón. Empieza caminando 5 minutos. Si te falta el aire para hablar, camina un minuto y vuelve a trotar: el reloj sigue.',
+    work: { sets: 1, reps: 1800, restSeconds: 60, isTimed: true, tempo: null },
+    imageUrl: null,
+    family: 'cardio-suave',
+  },
+  {
+    id: 'comba-suave',
+    name: 'Comba suave',
+    category: 'cardio',
+    primaryMuscles: ['piernas'],
+    secondaryMuscles: ['hombros'],
+    equipment: ['comba'],
+    unilateral: false,
+    difficulty: 4,
+    progressionId: null,
+    regressionId: null,
+    stimulus: 'resistencia',
+    instructions:
+      'Salta bajo y relajado, sobre la punta de los pies, girando la cuerda con las muñecas. A ritmo suave cuesta mantenerla seguida: alterna 2 minutos de comba con 1 caminando en el sitio, sin parar el reloj. Si te falta el aire para hablar, alarga la parte de caminar.',
+    work: { sets: 1, reps: 1800, restSeconds: 60, isTimed: true, tempo: null },
+    imageUrl: null,
+    family: 'cardio-suave',
+  },
 ]
 
 // ---------------------------------------------------------------------------
@@ -1841,6 +1919,11 @@ export function findExercise(
   catalog: readonly Exercise[] = EXERCISE_CATALOG,
 ): Exercise | null {
   return catalog.find((exercise) => exercise.id === id) ?? null
+}
+
+/** `true` si el ejercicio es un bloque de cardio suave (D-120): se mide en minutos, no en series. */
+export function isCardioExercise(id: string, catalog: readonly Exercise[] = EXERCISE_CATALOG): boolean {
+  return findExercise(id, catalog)?.category === 'cardio'
 }
 
 /** `true` si todo lo que el ejercicio necesita está disponible. */

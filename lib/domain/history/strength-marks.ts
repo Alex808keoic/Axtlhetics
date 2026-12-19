@@ -58,7 +58,10 @@ function setMark(set: CompletedSet, timed: boolean, bodyLoadKg: number): number 
  */
 export function exerciseMark(exercise: PerformedExercise, bodyWeightKg: number | null): number | null {
   if (!isMainExercise(exercise)) return null
-  const timed = findExercise(exercise.exerciseId)?.work.isTimed === true
+  const known = findExercise(exercise.exerciseId)
+  // Caminar más minutos no es más fuerza (D-120).
+  if (known?.category === 'cardio') return null
+  const timed = known?.work.isTimed === true
   const share = BODYWEIGHT_SHARE[exercise.exerciseId] ?? 0
   const bodyLoad = share > 0 && bodyWeightKg !== null && bodyWeightKg > 0 ? share * bodyWeightKg : 0
   let best: number | null = null

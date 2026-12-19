@@ -13,22 +13,26 @@ export function LevelPicker({
   currentId,
   recommendedId,
   onChange,
+  kind = 'nivel',
 }: {
   options: readonly Exercise[]
   currentId: string
   /** La que propuso AXIS para esta sesión. */
   recommendedId: string | null
   onChange: (exerciseId: string) => void
+  /** En el cardio suave (D-120) no son niveles sino formas de hacer lo mismo. */
+  kind?: 'nivel' | 'forma'
 }) {
   if (options.length === 0) return null
   const recommended = recommendedId !== currentId ? options.find((option) => option.id === recommendedId) : undefined
+  const form = kind === 'forma'
 
   return (
     <section className="mt-5">
-      <h3 className="text-overline font-semibold tracking-[0.16em] text-muted-foreground">NIVEL</h3>
+      <h3 className="text-overline font-semibold tracking-[0.16em] text-muted-foreground">{form ? 'CÓMO LO HACES' : 'NIVEL'}</h3>
       <div
         role="radiogroup"
-        aria-label="Nivel del ejercicio"
+        aria-label={form ? 'Forma de hacer el cardio' : 'Nivel del ejercicio'}
         className="-mx-5 mt-2 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]"
       >
         {options.map((option) => {
@@ -51,9 +55,11 @@ export function LevelPicker({
         })}
       </div>
       <p className="mt-1.5 text-caption leading-relaxed text-muted-foreground text-pretty">
-        {recommended
-          ? `AXIS proponía ${recommended.name.toLowerCase()}. Recordaré tu nivel para la próxima vez.`
-          : 'Si no es tu nivel, cámbialo antes de la primera serie. Lo recordaré.'}
+        {form
+          ? 'Elige cómo lo haces hoy, antes de empezar: los minutos son los mismos y lo recordaré.'
+          : recommended
+            ? `AXIS proponía ${recommended.name.toLowerCase()}. Recordaré tu nivel para la próxima vez.`
+            : 'Si no es tu nivel, cámbialo antes de la primera serie. Lo recordaré.'}
       </p>
     </section>
   )

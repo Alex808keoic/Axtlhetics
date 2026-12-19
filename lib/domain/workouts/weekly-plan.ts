@@ -6,7 +6,8 @@
  *
  * - Movilidad, con otros objetivos: una sesión (con 2 días o más). Sola, la
  *   mitad, y el resto de fuerza general.
- * - Resistencia sola: el 60 % de acondicionamiento y el resto de fuerza general.
+ * - Resistencia sola: el 60 % de resistencia y el resto de fuerza general. Las
+ *   sesiones de resistencia alternan cardio suave e intervalos (D-120).
  * - El resto, a partes iguales entre los demás objetivos. Lo que no se reparte
  *   exacto —y quién se queda sin sesión si hay menos días que objetivos— rota
  *   cada semana. Ningún objetivo manda sobre otro.
@@ -20,7 +21,7 @@ import {
   type TrainingGoal,
 } from '../profile/types'
 import { daysBetween, startOfWeek, type DayKey } from '../shared/dates'
-import type { SessionFocus, WorkoutSession } from './types'
+import { isEnduranceFocus, type SessionFocus, type WorkoutSession } from './types'
 
 /** El objetivo de las sesiones que no son de ninguno de los del usuario. */
 export const GENERAL_GOAL: TrainingGoal = 'salud_general'
@@ -55,11 +56,40 @@ export function isStrengthGoal(goal: TrainingGoal): boolean {
   return !NON_STRENGTH.includes(goal)
 }
 
-/** El foco propio del objetivo, o `null` si se entrena con un foco de fuerza. */
-export function focusForGoal(goal: TrainingGoal): SessionFocus | null {
-  if (goal === 'resistencia') return 'acondicionamiento'
+/**
+ * El foco propio del objetivo, o `null` si se entrena con un foco de fuerza. La
+ * resistencia tiene dos (D-120): `resistance` dice cuál toca hoy; sin él, intervalos.
+ */
+export function focusForGoal(goal: TrainingGoal, resistance: SessionFocus = 'acondicionamiento'): SessionFocus | null {
+  if (goal === 'resistencia') return resistance
   if (goal === 'movilidad') return 'core_movilidad'
   return null
+}
+
+export type ResistanceChoice = {
+  /** Día suave (ligero, recuperación): la resistencia, solo a ritmo de conversación. */
+  light: boolean
+  /** Sin intervalos posibles hoy: zonas a cuidar, agujetas o material (D-051, D-117). */
+  intervalsBlocked: boolean
+  /** Sin ninguna forma de cardio suave posible hoy. */
+  cardioBlocked: boolean
+}
+
+/**
+ * Con qué se entrena la resistencia hoy (D-120). El cardio suave a ritmo de
+ * conversación es la base, con la evidencia más sólida para la salud (OMS 2020),
+ * y los intervalos, el estímulo intenso. Se alternan, empezando por la base; un
+ * día suave o sin intervalos posibles es siempre cardio suave, nunca intervalos.
+ */
+export function resistanceFocusFor(sessions: readonly WorkoutSession[], choice: ResistanceChoice): SessionFocus {
+  if (choice.cardioBlocked) return 'acondicionamiento'
+  if (choice.light || choice.intervalsBlocked) return 'cardio_suave'
+  let last: WorkoutSession | null = null
+  for (const session of sessions) {
+    if (session.status !== 'completed' || !isEnduranceFocus(session.focus)) continue
+    if (!last || session.dayKey > last.dayKey || (session.dayKey === last.dayKey && session.startedAt > last.startedAt)) last = session
+  }
+  return last?.focus === 'cardio_suave' ? 'acondicionamiento' : 'cardio_suave'
 }
 
 /** Un lunes fijo: cuenta las semanas para que el reparto rote. */
@@ -112,13 +142,13 @@ export function weeklyQuota(
 
 /**
  * A qué objetivo sirvió una sesión. Las anteriores a D-047 no lo guardan: se
- * deduce del foco cuando se puede (movilidad, acondicionamiento), y si no, no
- * cuenta para nadie.
+ * deduce del foco cuando se puede (movilidad, acondicionamiento, cardio suave),
+ * y si no, no cuenta para nadie.
  */
 export function goalOfSession(session: Pick<WorkoutSession, 'goal' | 'focus'>): TrainingGoal | null {
   if (session.goal) return session.goal
   if (session.focus === 'core_movilidad') return 'movilidad'
-  if (session.focus === 'acondicionamiento') return 'resistencia'
+  if (isEnduranceFocus(session.focus)) return 'resistencia'
   return null
 }
 
