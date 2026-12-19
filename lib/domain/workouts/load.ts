@@ -18,7 +18,7 @@
  * se devuelve `insufficient_data` y la interfaz muestra «—».
  */
 
-import { daysBetween, type DayKey } from '../shared/dates'
+import { addDays, daysBetween, type DayKey } from '../shared/dates'
 import { clamp, safeDivide } from '../shared/ids'
 import type { SessionIntensity, WorkoutSession } from './types'
 
@@ -163,3 +163,65 @@ export function computeTrainingLoad(
   }
 }
 
+
+/** Lo que una sesión de la ventana aporta a la Carga, para enseñarlo en su detalle. */
+export type TrainingLoadContribution = {
+  id: string
+  dayKey: DayKey
+  title: string
+  minutes: number
+  intensity: SessionIntensity
+  /** 1–5 (D-019) o `null` si no se valoró. */
+  effort: number | null
+  /** Puntos de la escala 0–100 que suma esta sesión, sin redondear. */
+  points: number
+}
+
+export type TrainingLoadBreakdown = {
+  /** Los días de la ventana, del más antiguo a hoy, con los puntos que suma cada uno. */
+  days: { dayKey: DayKey; points: number }[]
+  /** Las sesiones de la ventana, de la más reciente a la más antigua. */
+  sessions: TrainingLoadContribution[]
+  /** Puntos del día que sale de la cuenta mañana (el más antiguo de la ventana). */
+  leavingTomorrow: number
+}
+
+function unitsToPoints(units: number): number {
+  return safeDivide(units, LOAD_FULL_SCALE_UNITS, 0) * 100
+}
+
+/**
+ * Desglose de la Carga: de dónde sale el número. Usa exactamente las mismas
+ * sesiones y la misma fórmula que `computeTrainingLoad`, así que la suma de los
+ * puntos (recortada a 100 y redondeada) es la Carga que se muestra.
+ */
+export function trainingLoadBreakdown(
+  sessions: readonly WorkoutSession[],
+  reference: DayKey,
+  windowDays: number = TRAINING_LOAD_WINDOW_DAYS,
+): TrainingLoadBreakdown {
+  const inWindow = sessionsInLoadWindow(sessions, reference, windowDays)
+
+  const contributions: TrainingLoadContribution[] = inWindow
+    .map((session) => ({
+      id: session.id,
+      dayKey: session.dayKey,
+      title: session.title,
+      minutes: Math.round(Math.max(0, safeDivide(session.durationSeconds, 60, 0))),
+      intensity: session.intensity,
+      effort: session.effort ?? null,
+      points: unitsToPoints(sessionLoadUnits(session)),
+    }))
+    .sort((a, b) => (a.dayKey === b.dayKey ? 0 : a.dayKey < b.dayKey ? 1 : -1))
+
+  const days = Array.from({ length: windowDays }, (_, index) => {
+    const age = windowDays - 1 - index
+    const dayKey = addDays(reference, -age)
+    const points = contributions
+      .filter((item) => item.dayKey === dayKey)
+      .reduce((total, item) => total + item.points, 0)
+    return { dayKey, points }
+  })
+
+  return { days, sessions: contributions, leavingTomorrow: days[0]?.points ?? 0 }
+}

@@ -54,9 +54,11 @@ export function InicioScreen({
   onGoHistorial,
   onOpenPerfil,
   onOpenAxis,
+  onOpenCarga,
 }: {
   onStartTraining: () => void
   onGoRecuperacion: () => void
+  onOpenCarga: () => void
   onGoHistorial: () => void
   onOpenPerfil: () => void
   onOpenAxis: () => void
@@ -211,15 +213,12 @@ export function InicioScreen({
       </div>
 
       <div className="lg:[&>*:first-child]:mt-0">
-      {/* Estado de hoy: un solo módulo, que lleva a Recuperación. */}
+      {/* Estado de hoy: un solo módulo. Recuperación y sueño llevan a Recuperación; la Carga, a su detalle. */}
       <SectionHeader title="Tu estado de hoy" action="Ver todo" onAction={onGoRecuperacion} />
-      <button
-        type="button"
-        onClick={onGoRecuperacion}
-        aria-label="Ver tu recuperación"
-        className="ax-press grid w-full grid-cols-3 rounded-2xl border border-border bg-surface py-5 shadow-card"
-      >
+      <div className="grid w-full grid-cols-3 rounded-2xl border border-border bg-surface py-5 shadow-card">
         <StateMetric
+          onClick={onGoRecuperacion}
+          ariaLabel="Ver tu recuperación"
           index={0}
           label="Recuperación"
           status={recoveryScore.status === 'ok' ? BAND_SHORT[recoveryScore.band] : 'Sin datos'}
@@ -240,6 +239,8 @@ export function InicioScreen({
         </StateMetric>
 
         <StateMetric
+          onClick={onGoRecuperacion}
+          ariaLabel="Ver tu sueño en Recuperación"
           index={1}
           label="Sueño"
           status={recoveryInputs.sleepHours === null ? 'Sin datos' : 'Registrado'}
@@ -258,6 +259,8 @@ export function InicioScreen({
 
         {/* Carga de los últimos días. Sin entrenamientos recientes no se inventa nada. */}
         <StateMetric
+          onClick={onOpenCarga}
+          ariaLabel="Ver el detalle de tu carga"
           index={2}
           label="Carga"
           status={
@@ -283,7 +286,7 @@ export function InicioScreen({
             </span>
           </CircularMetric>
         </StateMetric>
-      </button>
+      </div>
 
       {/* Esta semana */}
       <SectionHeader title="Esta semana" />
@@ -327,8 +330,12 @@ function StateMetric({
   statusColor,
   index,
   divided = false,
+  onClick,
+  ariaLabel,
   children,
 }: {
+  onClick: () => void
+  ariaLabel: string
   label: string
   status: string
   statusColor: string
@@ -337,16 +344,19 @@ function StateMetric({
   children: React.ReactNode
 }) {
   return (
-    <div
-      className={`ax-stagger flex flex-col items-center gap-3 text-center ${divided ? 'border-l border-border' : ''}`}
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      className={`ax-stagger ax-press flex flex-col items-center gap-3 text-center ${divided ? 'border-l border-border' : ''}`}
       style={{ '--ax-index': index } as CSSProperties}
     >
       {children}
-      <div>
-        <p className="text-caption text-muted-foreground">{label}</p>
-        <p className={`text-caption font-semibold ${statusColor}`}>{status}</p>
-      </div>
-    </div>
+      <span>
+        <span className="block text-caption text-muted-foreground">{label}</span>
+        <span className={`block text-caption font-semibold ${statusColor}`}>{status}</span>
+      </span>
+    </button>
   )
 }
 

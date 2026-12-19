@@ -10,6 +10,7 @@ import {
   sessionLoadUnits,
   sessionsInLoadWindow,
   TRAINING_LOAD_WINDOW_DAYS,
+  trainingLoadBreakdown,
 } from './load'
 import type { SessionIntensity, WorkoutSession } from './types'
 
@@ -239,4 +240,43 @@ test('la Carga sube con el esfuerzo: «al límite» suma más que «muy fácil»
   const unrated = sessionLoadUnits(session({ perceivedEffort: null }))
   assert.ok(easy < unrated)
   assert.ok(unrated < hard)
+})
+
+test('el desglose de la Carga suma lo mismo que la Carga', () => {
+  const sessions = [
+    session({ id: 'a', dayKey: TODAY, durationSeconds: 45 * 60, intensity: 'alta', effort: 4 }),
+    session({ id: 'b', dayKey: YESTERDAY, durationSeconds: 30 * 60, intensity: 'ligera' }),
+    session({ id: 'c', dayKey: LAST_WEEK }),
+    session({ id: 'd', dayKey: YESTERDAY, status: 'abandoned' }),
+  ]
+  const load = computeTrainingLoad(sessions, TODAY)
+  const breakdown = trainingLoadBreakdown(sessions, TODAY)
+
+  assert.equal(load.status, 'ok')
+  assert.deepEqual(breakdown.sessions.map((item) => item.id), ['a', 'b'])
+  const total = breakdown.sessions.reduce((sum, item) => sum + item.points, 0)
+  assert.equal(Math.round(total), load.status === 'ok' ? load.value : -1)
+  assert.equal(breakdown.sessions[0].minutes, 45)
+  assert.equal(breakdown.sessions[0].effort, 4)
+  assert.equal(breakdown.sessions[1].effort, null)
+})
+
+test('el desglose recorre los 7 días de la ventana y dice cuánto sale mañana', () => {
+  const oldest = '2026-09-02'
+  const sessions = [session({ id: 'x', dayKey: oldest }), session({ id: 'y', dayKey: TODAY })]
+  const breakdown = trainingLoadBreakdown(sessions, TODAY)
+
+  assert.equal(breakdown.days.length, TRAINING_LOAD_WINDOW_DAYS)
+  assert.equal(breakdown.days[0].dayKey, oldest)
+  assert.equal(breakdown.days.at(-1)?.dayKey, TODAY)
+  assert.ok(breakdown.leavingTomorrow > 0)
+  assert.equal(breakdown.leavingTomorrow, breakdown.days[0].points)
+  assert.equal(breakdown.days.filter((day) => day.points > 0).length, 2)
+})
+
+test('sin sesiones, el desglose está vacío y no inventa nada', () => {
+  const breakdown = trainingLoadBreakdown([], TODAY)
+  assert.equal(breakdown.sessions.length, 0)
+  assert.equal(breakdown.leavingTomorrow, 0)
+  assert.ok(breakdown.days.every((day) => day.points === 0))
 })

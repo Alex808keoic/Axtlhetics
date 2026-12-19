@@ -3193,6 +3193,19 @@ El bloque se ve en **minutos** en todas partes (plan, entreno activo, «La últi
 
 ---
 
+## D-121 — El detalle de la Carga
+
+**Fecha:** 2026-12-19 · **Estado:** implementada · Pedida por Alex.
+
+En Inicio, «Tu estado de hoy» era un solo botón que llevaba a Recuperación, y allí no hay nada de la Carga. Ahora cada métrica es su propio botón: Recuperación y Sueño siguen llevando a Recuperación, y **Carga abre su detalle** (`components/screens/carga.tsx`), una pantalla interna con vuelta atrás, como el perfil (no es una pestaña):
+
+- el número sobre 100, su banda y qué quiere decir (en la Carga «más» no es «mejor», D-008), y cuántas sesiones cuentan;
+- **día a día** los puntos de los últimos 7 días, y cuánto bajará mañana al dejar de contar el día más antiguo si no se entrena;
+- **lo que suma** cada sesión completada de la ventana: día, minutos, intensidad, esfuerzo y puntos;
+- **cómo se calcula**, sin fórmulas, y la escala Baja 0–39 · Moderada 40–74 · Alta 75–100.
+
+El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, con las mismas sesiones y la misma fórmula que `computeTrainingLoad` (un test comprueba que suman lo mismo). Sin sesiones en la ventana no inventa nada: «Sin datos» y una nota.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

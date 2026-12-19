@@ -15,6 +15,7 @@ import { InicioScreen } from '@/components/screens/inicio'
 import { OnboardingScreen } from '@/components/screens/onboarding'
 import { PerfilScreen } from '@/components/screens/perfil'
 import { RecuperacionScreen } from '@/components/screens/recuperacion'
+import { CargaScreen } from '@/components/screens/carga'
 import { TestEvolucionScreen } from '@/components/screens/test-evolucion'
 import { EscanerScreen } from '@/components/screens/escaner'
 import { useAxtlhetics } from '@/lib/state/store'
@@ -31,6 +32,8 @@ export default function Page() {
   const setTab = (next: Tab) => goToTab(next)
   const [perfilOpen, setPerfilOpen] = useState(false)
   const [axisOpen, setAxisOpen] = useState(false)
+  // El detalle de la Carga: se abre tocándola en Inicio, con su vuelta atrás.
+  const [cargaOpen, setCargaOpen] = useState(false)
   // El test de evolución (D-021): un flujo dentro de Entrenamiento, no una pestaña.
   const [testOpen, setTestOpen] = useState(false)
   // El escáner corporal (D-023): otro flujo dentro de Entrenamiento.
@@ -54,6 +57,7 @@ export default function Page() {
   }
   useBackLayer(axisOpen, closeAxis)
   useBackLayer(perfilOpen, () => setPerfilOpen(false))
+  useBackLayer(cargaOpen, () => setCargaOpen(false))
 
   const goToRecuperacion = () => setTab('recuperacion')
 
@@ -72,7 +76,8 @@ export default function Page() {
     !inSummary &&
     (testOpen || store.assessments.active !== null || store.assessments.summary !== null)
   const inScan = !inWorkout && !inSummary && !inTest && scanOpen
-  const immersive = inWorkout || inSummary || inTest || inScan || perfilOpen || axisOpen || store.status !== 'ready'
+  const inCarga = !inWorkout && !inSummary && !inTest && !inScan && cargaOpen
+  const immersive = inWorkout || inSummary || inTest || inScan || inCarga || perfilOpen || axisOpen || store.status !== 'ready'
 
   /*
    * Todas las vistas comparten el mismo `main` con scroll. Sin esto, abrir el
@@ -82,7 +87,7 @@ export default function Page() {
   const testPhase = store.assessments.summary ? 'summary' : store.assessments.active ? 'active' : 'intro'
   const view = [
     store.status,
-    axisOpen ? 'axis' : perfilOpen ? 'perfil' : inWorkout ? 'workout' : inSummary ? 'summary' : inTest ? `test-${testPhase}` : inScan ? 'scan' : tab,
+    axisOpen ? 'axis' : perfilOpen ? 'perfil' : inWorkout ? 'workout' : inSummary ? 'summary' : inTest ? `test-${testPhase}` : inScan ? 'scan' : inCarga ? 'carga' : tab,
   ].join(':')
   const mainRef = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -171,7 +176,13 @@ export default function Page() {
                 </div>
               )}
 
-              {!inWorkout && !inSummary && !inTest && !inScan && (
+              {inCarga && (
+                <div key="carga" className="ax-enter">
+                  <CargaScreen onBack={() => setCargaOpen(false)} />
+                </div>
+              )}
+
+              {!inWorkout && !inSummary && !inTest && !inScan && !inCarga && (
                 <div key={tab} className="ax-enter">
                   {tab === 'inicio' && (
                     <InicioScreen
@@ -180,6 +191,7 @@ export default function Page() {
                       onGoHistorial={() => setTab('historial')}
                       onOpenPerfil={() => setPerfilOpen(true)}
                       onOpenAxis={() => setAxisOpen(true)}
+                      onOpenCarga={() => setCargaOpen(true)}
                     />
                   )}
                   {tab === 'entrenamiento' && (
