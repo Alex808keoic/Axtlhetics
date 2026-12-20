@@ -73,6 +73,7 @@ import { equipmentOf, formatWeightKg, GEAR_ITEM_LABELS, NO_EQUIPMENT } from '@/l
 import { useAxtlhetics, type ActivityDraft } from '@/lib/state/store'
 import { isSkippedOn, skippableDayIn } from '@/lib/domain/profile/skips'
 import { cn } from '@/lib/utils'
+import { LegalLinks } from '@/components/legal/legal-page'
 
 /**
  * Perfil y actividades.
@@ -529,6 +530,8 @@ function PerfilRoot({ onOpen }: { onOpen: (view: PerfilView) => void }) {
         <SettingsRow icon={Download} title="Copia de seguridad" summary="Descargar o restaurar un archivo" onClick={() => onOpen('backup')} />
         <SettingsRow icon={Trash2} title="Borrar mis datos de este móvil" tone="danger" onClick={() => onOpen('delete')} />
       </SettingsGroup>
+
+      <LegalLinks className="mt-2" />
     </>
   )
 }

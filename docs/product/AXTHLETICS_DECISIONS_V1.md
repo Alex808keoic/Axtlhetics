@@ -3247,6 +3247,14 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Puntuación** (`recovery/scales.ts`), para todas las edades con su banda (menores de 13: 9–11 h; 13–18: 8–10 h; 19+: 7–9 h): dentro de la banda **o hasta 1 h por encima** → 100 (`SLEEP_OVERSHOOT_GRACE_HOURS`); más allá, −5 por hora con suelo en 80, como antes. Con 15 años: 11 h → 100, 12 h → 95, 14 h → 85. Por debajo no cambia (6 h → 50).
 - **Pantalla** (Recuperación, bajo las horas, `sleepStatusText`): «Dentro de tu referencia (8–10 h)», «Por debajo de tu referencia (8–10 h)» o «Por encima de tu referencia (8–10 h): bien si recuperas sueño; si te pasa a menudo, puede que arrastres cansancio». Antes decía siempre «Referencia 8–10 h».
 
+## D-126 — Privacidad, Términos y Reembolsos
+
+**Fecha:** 2026-12-20 · **Estado:** implementada · Pedido por Alex, igual en las cuatro apps (D-037 de AXIS).
+
+- `/privacidad`, `/terminos` y `/reembolsos` (`app/*/page.tsx`, `components/legal/legal-page.tsx`), enlazadas desde el pie de la pantalla de acceso y al final de Perfil.
+- Se leen **sin cuenta ni suscripción**: como `AccessGate` envuelve todo el layout (D-122), deja pasar esas tres rutas (`isLegalPath`).
+- Texto común en `lib/legal/content.ts` (titular Alex Gisbert Salminen, alexgisbertsalminen@gmail.com, reembolso en 14 días desde el primer pago); lo propio de AXTHLETICS en `lib/legal/app.ts`: datos del dispositivo, copia en la nube, resumen para AXIS, IA (Cloudflare → Groq), recordatorios (Upstash) y el aviso de que no es consejo médico. Si cambia lo que sale del dispositivo (§8 de CLAUDE.md), se actualiza `app.ts`.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

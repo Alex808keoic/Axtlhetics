@@ -12,11 +12,14 @@
  * a `AXIS/?vincular=<este origen>` y AXIS devuelve aquí con `?whop=linked` (o `error`, `cancelled`).
  */
 import { useEffect, useState, type ReactNode } from 'react'
+import { usePathname } from 'next/navigation'
 import { ArrowRight, ExternalLink, Link2, WifiOff } from 'lucide-react'
 import { AxisMark, BrandTile } from '@/components/axis-mark'
 import { PrimaryButton } from '@/components/profile/controls'
 import { AppLoading } from '@/components/screens/app-loading'
 import { useAccess } from '@/lib/access/use-access'
+import { isLegalPath } from '@/lib/legal/content'
+import { LegalLinks } from '@/components/legal/legal-page'
 import { AXIS_URL, ecosystemToken, storedUserId } from '@/lib/ecosystem/ecosystem-client'
 import { useEcosystem } from '@/lib/ecosystem/use-ecosystem'
 
@@ -67,7 +70,10 @@ export function AccessGate({ children }: { children: ReactNode }) {
   const offline = useOffline()
   const userId = eco.account.status === 'signedIn' ? eco.account.userId : eco.account.status === 'signedOut' && offline ? storedUserId() : null
   const access = useAccess(userId, getToken)
+  // Privacidad, Términos y Reembolsos se leen sin cuenta ni suscripción.
+  const legal = isLegalPath(usePathname())
 
+  if (legal) return <>{children}</>
   if (eco.account.status === 'checking') return <Frame><AppLoading text="Cargando…" /></Frame>
   if (!userId) return <SignIn />
   if (access.status === 'checking') return <Frame><AppLoading text="Comprobando tu suscripción…" /></Frame>
@@ -129,6 +135,7 @@ function Screen({ icon, title, text, children, foot }: { icon?: ReactNode; title
         <div className="grid gap-2">
           {children}
           {foot}
+          <LegalLinks />
         </div>
       </div>
     </Frame>
