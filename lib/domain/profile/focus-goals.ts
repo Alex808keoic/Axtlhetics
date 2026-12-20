@@ -126,6 +126,62 @@ export function focusGroupsOf(goals: readonly FocusGoal[] | undefined, today: Da
   return FOCUS_GROUP_ORDER.filter((group) => active.some((goal) => goal.groups.includes(group)))
 }
 
+// ---------------------------------------------------------------------------
+// El plan: qué se prioriza ahora y qué se mantiene (D-124)
+// ---------------------------------------------------------------------------
+
+/**
+ * Cuánto antes de su fecha un enfoque pasa a prioridad aunque haya otro más
+ * cercano: 10 semanas, lo que tarda en notarse un bloque de trabajo.
+ */
+export const FOCUS_PEAK_DAYS = 70
+
+/** Lo que busca a la semana una zona en base: un 20 % más, para no partir de cero. */
+export const FOCUS_BASE_VOLUME_FACTOR = 1.2
+
+/**
+ * `principal`: se prioriza ahora (+50 % de series y un ejercicio en cada sesión
+ * donde encaja). `base`: se mantiene (+20 %) hasta que le toque.
+ */
+export type FocusPhase = 'principal' | 'base'
+
+export type FocusPlanItem = {
+  goal: FocusGoal
+  phase: FocusPhase
+  /** Desde cuándo es principal: hoy si ya lo es. */
+  priorityFrom: DayKey
+}
+
+/**
+ * Cómo se reparte el trabajo entre los enfoques en marcha (D-124): como un
+ * entrenador, primero lo que llega antes. El de fecha más cercana es principal;
+ * los demás se mantienen en base y pasan a principal cuando termina el que va
+ * antes o cuando les quedan `FOCUS_PEAK_DAYS`, lo que llegue primero. Con la
+ * misma fecha, los dos son principales.
+ */
+export function focusPlan(goals: readonly FocusGoal[] | undefined, today: DayKey): FocusPlanItem[] {
+  const active = activeFocusGoals(goals, today).sort((a, b) => a.deadline.localeCompare(b.deadline))
+  const nearest = active[0]?.deadline
+  return active.map((goal) => {
+    const earlier = active.filter((other) => other.deadline < goal.deadline)
+    const peak = addDays(goal.deadline, -FOCUS_PEAK_DAYS)
+    const afterEarlier = earlier.length > 0 ? addDays(earlier[earlier.length - 1].deadline, 1) : today
+    const from = [afterEarlier, peak].sort()[0]
+    const principal = goal.deadline === nearest || from <= today
+    return { goal, phase: principal ? 'principal' : 'base', priorityFrom: principal ? today : from }
+  })
+}
+
+/** Las zonas principales y las de base, sin repetir: una zona principal no está en base. */
+export function focusPriority(goals: readonly FocusGoal[] | undefined, today: DayKey): { principal: MuscleGroup[]; base: MuscleGroup[] } {
+  const plan = focusPlan(goals, today)
+  const principal = FOCUS_GROUP_ORDER.filter((group) => plan.some((item) => item.phase === 'principal' && item.goal.groups.includes(group)))
+  const base = FOCUS_GROUP_ORDER.filter(
+    (group) => !principal.includes(group) && plan.some((item) => item.phase === 'base' && item.goal.groups.includes(group)),
+  )
+  return { principal, base }
+}
+
 export function canAddFocusGoal(goals: readonly FocusGoal[] | undefined, today: DayKey): boolean {
   return activeFocusGoals(goals, today).length < MAX_FOCUS_GOALS
 }

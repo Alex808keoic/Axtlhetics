@@ -40,7 +40,7 @@ import { gearToday } from './context'
 import { isMainExercise, MUSCLE_GROUP_LABELS } from '../workouts/types'
 import { EXERCISE_CATALOG, findExercise, isCardioExercise } from '../workouts/catalog'
 import { targetProgress, type TargetStatus } from '../workouts/targets'
-import { activeFocusGoals } from '../profile/focus-goals'
+import { focusPlan, type FocusPhase } from '../profile/focus-goals'
 import { physiquePlan, planSummary } from '../scanner/physique'
 import { laggingGroup, weeklyVolume } from '../workouts/weekly-volume'
 import { blockedFocuses } from './engine'
@@ -183,10 +183,10 @@ export type AxisBriefing = {
       status: TargetStatus
     }[]
     /**
-     * Los enfoques en marcha (D-123): lo que dijo, las zonas que se priorizan y
-     * hasta cuándo. `aesthetic`: habla de cómo se ve; nunca se responde con dietas.
+     * Los enfoques en marcha (D-123): lo que dijo, las zonas, hasta cuándo y su
+     * fase (D-124): `principal` se prioriza ahora; `base` se mantiene hasta `priorityFrom`. `aesthetic`: habla de cómo se ve; nunca se responde con dietas.
      */
-    focusGoals: { text: string; zones: MuscleGroup[]; deadline: DayKey; aesthetic: boolean }[]
+    focusGoals: { text: string; zones: MuscleGroup[]; deadline: DayKey; aesthetic: boolean; phase: FocusPhase; priorityFrom: DayKey }[]
   } | null
   recovery: BriefingRecovery
   load: BriefingLoad
@@ -400,11 +400,14 @@ export function buildBriefing(
               status: progress.status,
             }
           }),
-          focusGoals: activeFocusGoals(context.profile.focusGoals, context.dayKey).map((goal) => ({
+          // Con su fase (D-124): lo que se prioriza ahora y lo que se mantiene de base hasta cuándo.
+          focusGoals: focusPlan(context.profile.focusGoals, context.dayKey).map(({ goal, phase, priorityFrom }) => ({
             text: goal.text,
             zones: [...goal.groups],
             deadline: goal.deadline,
             aesthetic: goal.aesthetic,
+            phase,
+            priorityFrom,
           })),
         }
       : null,

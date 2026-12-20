@@ -285,10 +285,13 @@ export type AxisFacts = {
   /** Lo que el último escaneo pide a las sesiones (D-041), o `null` sin escaneo reciente. */
   physique: PhysiquePlan | null
   /**
-   * Las zonas de los enfoques en marcha (D-123): buscan más series a la semana
-   * y entran en cada sesión donde encajan. Opcional: vacío si no hay ninguno.
+   * Las zonas de los enfoques que se priorizan ahora (D-123, principales según
+   * D-124): buscan más series a la semana y entran en cada sesión donde encajan.
+   * Opcional: vacío si no hay ninguno.
    */
   focusGroups?: MuscleGroup[]
+  /** Las de los enfoques que se mantienen hasta que les toque (D-124): +20 % de series, nada más. */
+  focusBaseGroups?: MuscleGroup[]
   /**
    * Días seguidos con entreno o deporte justo antes de hoy (D-096), de ayer
    * hacia atrás, como mucho 7. El deporte de ayer que no se jugó no cuenta.

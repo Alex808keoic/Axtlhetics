@@ -241,3 +241,34 @@ test('D-123: AXIS avisa los 3 días siguientes a que termine un enfoque, salvo q
   // Renovado (otro en marcha con sus zonas), tampoco.
   assert.equal(endedFocusGoal({ ...PROFILE, focusGoals: [ended, focus(['brazos', 'core'], { id: 'new' })] }, TODAY), null)
 })
+
+test('D-124: en base, solo un poco más de series; el core no se fuerza en cada sesión hasta que le toque', () => {
+  assert.equal(volumeFactorFor('core', [], ['brazos'], ['core']), 1.2)
+  assert.equal(volumeFactorFor('core', ['core'], [], ['core']), 1.25, 'manda el mayor')
+  const arms = focus(['brazos'], { id: 'arms', deadline: '2027-02-20' })
+  const abs = focus(['core'], { id: 'abs', deadline: '2027-06-21' })
+  const { context, decision } = setup({ ...PROFILE, experience: 'principiante', focusGoals: [abs, arms] })
+  assert.ok(context.profile)
+  const factor = decision.primary.factors.find((item) => item.key === 'focus_goal')
+  assert.ok(factor)
+  assert.match(factor!.detail, /brazos hasta el sábado 20 de febrero/)
+  assert.match(factor!.detail, /El core lo mantengo de base y paso a priorizarlo desde el domingo 21 de febrero/)
+})
+
+test('D-124: al añadir el segundo por el chat, AXIS dice cómo los reparte', () => {
+  const arms = focus(['brazos'], { id: 'arms', deadline: '2027-05-01' })
+  const { briefing } = setup({ ...PROFILE, focusGoals: [arms] })
+  const later = answerFromBriefing('quiero un six pack para el verano', briefing)
+  assert.match(later.text, /Como brazos llega antes, primero priorizo eso hasta el sábado 1 de mayo/)
+  // A 10 semanas del verano sube, aunque los brazos sigan.
+  assert.match(later.text, /El core lo mantengo de base.*desde el lunes 12 de abril/)
+  // Uno antes que los brazos: los brazos a base solo hasta 10 semanas antes de su fecha.
+  const sooner3 = answerFromBriefing('quiero centrarme en el pecho en 3 meses', briefing)
+  assert.match(sooner3.text, /Brazos pasa a base hasta el sábado 20 de febrero/)
+  // Los dos cerca: a la vez.
+  const { briefing: near } = setup({ ...PROFILE, focusGoals: [focus(['brazos'], { id: 'arms', deadline: '2027-03-06' })] })
+  assert.match(answerFromBriefing('este mes me quiero centrar en el pecho', near).text, /trabajo los dos a la vez/)
+  const sooner = answerFromBriefing('este mes me quiero centrar en el pecho', briefing)
+  assert.match(sooner.text, /Este llega antes, así que va primero/)
+  assert.match(sooner.text, /Brazos pasa a base hasta el/)
+})

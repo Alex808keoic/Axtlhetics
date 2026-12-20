@@ -42,7 +42,7 @@ import { listNames } from '../shared/text'
 import type { PlannedSession, SessionFocus, SessionIntensity } from '../workouts/types'
 import { FOCUS_MUSCLE_GROUPS, isEnduranceFocus, isMainExercise, MUSCLE_GROUP_LABELS, SESSION_FOCUS_LABELS, type MuscleGroup } from '../workouts/types'
 import { formatDayInSentence, startOfWeek } from '../shared/dates'
-import { activeFocusGoals } from '../profile/focus-goals'
+import { focusPlan } from '../profile/focus-goals'
 import { deriveFacts, MIN_SESSION_MINUTES } from './facts'
 import { isMuscleGroup } from './knowledge/muscles'
 import {
@@ -181,16 +181,32 @@ function focusGoalFactor(proposal: AxisProposal, groups: readonly MuscleGroup[],
   })
   if (worked.length === 0) return null
   const touched = groups.filter((group) => worked.some((item) => item.groups.includes(group)))
-  const goals = activeFocusGoals(context.profile?.focusGoals, context.dayKey).filter((goal) => goal.groups.some((group) => touched.includes(group)))
-  const until = goals.map((goal) => goal.deadline).sort()[0]
-  const zones = listNames(touched.map((group) => (group === 'core' ? 'el core' : MUSCLE_GROUP_LABELS[group].toLowerCase())))
+  const plan = focusPlan(context.profile?.focusGoals, context.dayKey)
+  const until = plan
+    .filter((item) => item.phase === 'principal' && item.goal.groups.some((group) => touched.includes(group)))
+    .map((item) => item.goal.deadline)
+    .sort()[0]
+  const zones = zoneNames(touched)
   const names = listNames(worked.slice(0, 2).map((item) => item.name.toLowerCase()))
+  // Lo que se mantiene en base y cuándo le toca (D-124): primero lo que llega antes.
+  const later = plan.filter((item) => item.phase === 'base').sort((a, b) => a.priorityFrom.localeCompare(b.priorityFrom))[0]
+  const next = later
+    ? ` ${capitalize(zoneNames(later.goal.groups))} lo mantengo de base y paso a priorizarlo desde el ${formatDayInSentence(later.priorityFrom)}.`
+    : ''
   return {
     key: 'focus_goal',
     label: 'Tu enfoque',
-    detail: `Te estás enfocando en ${zones}${until ? ` hasta el ${formatDayInSentence(until)}` : ''}: hoy entra ${names} y esa zona busca más series esta semana.`,
+    detail: `Te estás enfocando en ${zones}${until ? ` hasta el ${formatDayInSentence(until)}` : ''}: hoy entra ${names} y esa zona busca más series esta semana.${next}`,
     direction: 'neutral',
   }
+}
+
+function zoneNames(groups: readonly MuscleGroup[]): string {
+  return listNames(groups.map((group) => (group === 'core' ? 'el core' : MUSCLE_GROUP_LABELS[group].toLowerCase())))
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 /** Con deporte de pierna, el día de piernas que no se queda sin hacer (D-108). */

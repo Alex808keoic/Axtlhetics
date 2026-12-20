@@ -997,7 +997,9 @@ function answerGoals(briefing: AxisBriefing): AxisAnswer {
     // Los enfoques (D-123): lo que dijo, qué priorizo y hasta cuándo.
     ...(briefing.profile?.focusGoals ?? []).map(
       (goal) =>
-        `Tu enfoque «${goal.text}»: priorizo ${listNames(goal.zones.map((zone) => (zone === 'core' ? 'el core' : muscleGroupLabel(zone))))} hasta el ${formatDayInSentence(goal.deadline)}.`,
+        goal.phase === 'base'
+          ? `Tu enfoque «${goal.text}»: ${listNames(goal.zones.map((zone) => (zone === 'core' ? 'el core' : muscleGroupLabel(zone))))} de base hasta el ${formatDayInSentence(goal.priorityFrom)}; desde ahí lo priorizo hasta el ${formatDayInSentence(goal.deadline)}.`
+          : `Tu enfoque «${goal.text}»: priorizo ${listNames(goal.zones.map((zone) => (zone === 'core' ? 'el core' : muscleGroupLabel(zone))))} hasta el ${formatDayInSentence(goal.deadline)}.`,
     ),
   ])
 }

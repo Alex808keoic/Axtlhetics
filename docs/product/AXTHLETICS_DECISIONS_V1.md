@@ -3232,6 +3232,14 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Cuando termina:** los 3 días siguientes AXIS lo dice primero (nota D-038 `focus_ended`, después del peso que baja y antes de la revisión del mes): «Tu enfoque «…» terminó el …: ya no priorizo …; si quieres seguir, renuévalo». En «Tus enfoques» el terminado tiene **«Renovar»**: el mismo texto, zonas y plazo desde hoy (con fecha a mano, la misma duración), sustituyendo al viejo en una sola escritura (`renewFocusGoal`). No avisa si ya hay otro en marcha con sus zonas.
 - **AXIS lo sabe:** el briefing lleva los enfoques en marcha (texto, zonas, fecha, estético) y «¿cuáles son mis objetivos?» los nombra.
 
+## D-124 — Varios enfoques: primero lo que llega antes
+
+**Fecha:** 2026-12-20 · **Estado:** implementada · Pedida por Alex: «si en diciembre quiero más brazo en unos 2 meses y para el verano buenos abdominales, que AXTHLETICS sepa distribuir el trabajo de forma inteligente en vez de seguir órdenes exactas: primero brazo y, cuando quede poco para el verano, abdominales». **Amplía** D-123.
+
+- **El plan** (`focusPlan`, `focusPriority` en `lib/domain/profile/focus-goals.ts`): el enfoque con la fecha más cercana es **principal** (lo de D-123: +50 % de series y un ejercicio de su zona en cada sesión donde encaja). Los demás van **de base**: +20 % de series (`FOCUS_BASE_VOLUME_FACTOR`), sin ejercicio obligatorio, para no partir de cero. Uno de base pasa a principal cuando termina el que va antes o cuando le quedan **10 semanas** (`FOCUS_PEAK_DAYS` = 70), lo que llegue primero; con la misma fecha, los dos son principales. Una zona principal no cuenta como de base.
+- **Ejemplo de Alex** (20-12-2026): brazos hasta el 20-02-2027 principal; core (verano, 21-06-2027) de base y principal desde el 21-02-2027.
+- **Se explica:** el porqué del día añade «El core lo mantengo de base y paso a priorizarlo desde el …»; «Tus enfoques» ordena por fecha y dice «Ahora priorizo …» o «De base hasta el …, luego lo priorizo»; al añadir el segundo por el chat, AXIS dice cuál va primero y desde cuándo el otro; «¿cuáles son mis objetivos?» y el briefing llevan la fase.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

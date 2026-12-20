@@ -10,6 +10,7 @@ import {
   FOCUS_HORIZON_LABELS,
   FOCUS_HORIZON_ORDER,
   focusDaysLeft,
+  focusPlan,
   isFocusActive,
   MAX_FOCUS_DAYS,
   MAX_FOCUS_GOALS,
@@ -17,6 +18,7 @@ import {
   MAX_FOCUS_TEXT_LENGTH,
   MIN_FOCUS_DAYS,
   type FocusGoal,
+  type FocusPlanItem,
   type FocusHorizon,
 } from '@/lib/domain/profile/focus-goals'
 import { describeFocusReading, type FocusReading } from '@/lib/domain/profile/focus-reading'
@@ -44,14 +46,18 @@ function zonesText(groups: readonly MuscleGroup[]): string {
 export function FocusSection() {
   const { profile, today, removeFocusGoal, renewFocusGoal } = useAxtlhetics()
   const goals = profile?.focusGoals ?? []
-  const shown = goals.filter((goal) => isFocusActive(goal, today) || (goal.deadline < today && daysBetween(goal.deadline, today) <= ENDED_VISIBLE_DAYS))
+  // Primero lo que llega antes, como se entrena (D-124).
+  const plan = focusPlan(goals, today)
+  const shown = goals
+    .filter((goal) => isFocusActive(goal, today) || (goal.deadline < today && daysBetween(goal.deadline, today) <= ENDED_VISIBLE_DAYS))
+    .sort((a, b) => a.deadline.localeCompare(b.deadline))
   const canAdd = canAddFocusGoal(goals, today)
 
   return (
     <>
       <p className="mt-9 text-subhead font-semibold">Tus enfoques</p>
       <p className="mt-1 mb-3 text-footnote leading-relaxed text-muted-foreground text-pretty">
-        Lo que quieres conseguir, con tus palabras y para cuándo. AXIS lo tiene en cuenta en cada entreno.
+        Lo que quieres conseguir, con tus palabras y para cuándo. Con dos, AXIS prioriza primero el que llega antes y mantiene el otro de base.
       </p>
 
       {shown.length > 0 && (
@@ -61,6 +67,7 @@ export function FocusSection() {
               key={goal.id}
               goal={goal}
               today={today}
+              planned={plan.find((item) => item.goal.id === goal.id) ?? null}
               canRenew={canAdd}
               onRemove={() => void removeFocusGoal(goal.id)}
               onRenew={() => void renewFocusGoal(goal.id)}
@@ -83,12 +90,14 @@ export function FocusSection() {
 function FocusGoalRow({
   goal,
   today,
+  planned,
   canRenew,
   onRemove,
   onRenew,
 }: {
   goal: FocusGoal
   today: DayKey
+  planned: FocusPlanItem | null
   canRenew: boolean
   onRemove: () => void
   onRenew: () => void
@@ -102,7 +111,12 @@ function FocusGoalRow({
         <span className="mt-0.5 block text-caption text-muted-foreground">
           {active ? (
             <>
-              <span className="text-primary">Priorizo {zonesText(goal.groups)}</span> · hasta el {formatDayInSentence(goal.deadline)} ·{' '}
+              {planned?.phase === 'base' ? (
+                <span>De base hasta el {formatDayInSentence(planned.priorityFrom)}, luego lo priorizo</span>
+              ) : (
+                <span className="text-primary">Ahora priorizo {zonesText(goal.groups)}</span>
+              )}{' '}
+              · hasta el {formatDayInSentence(goal.deadline)} ·{' '}
               {left === 1 ? 'último día' : `quedan ${left} días`}
             </>
           ) : (

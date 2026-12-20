@@ -207,3 +207,36 @@ test('D-123: renovar repite el plazo desde hoy; con fecha a mano, la misma durac
   const custom = goal({ horizon: 'fecha', startDate: '2027-01-01', deadline: '2027-01-31' })
   assert.equal(renewedFocusDraft(custom, '2027-02-01').deadline, '2027-03-03')
 })
+
+// ---------------------------------------------------------------------------
+// El plan (D-124)
+// ---------------------------------------------------------------------------
+
+test('D-124: brazos en 2 meses y abdominales para el verano: primero brazos, el core de base hasta que acaben', async () => {
+  const { focusPlan, focusPriority } = await import('./focus-goals')
+  const arms = goal({ id: 'arms', groups: ['brazos'], horizon: '2_meses', deadline: '2027-02-20', aesthetic: false })
+  const abs = goal({ id: 'abs', groups: ['core'] })
+  const now = focusPlan([abs, arms], TODAY)
+  assert.deepEqual(now.map((item) => [item.goal.id, item.phase, item.priorityFrom]), [
+    ['arms', 'principal', TODAY],
+    ['abs', 'base', '2027-02-21'],
+  ])
+  assert.deepEqual(focusPriority([abs, arms], TODAY), { principal: ['brazos'], base: ['core'] })
+  // Acabados los brazos, el core pasa a principal.
+  assert.deepEqual(focusPriority([abs, arms], '2027-02-21'), { principal: ['core'], base: [] })
+})
+
+test('D-124: el lejano pasa a principal a 10 semanas de su fecha aunque el otro siga', async () => {
+  const { focusPlan } = await import('./focus-goals')
+  const arms = goal({ id: 'arms', groups: ['brazos'], horizon: '6_meses', deadline: '2027-06-20' })
+  const abs = goal({ id: 'abs', groups: ['core'], deadline: '2027-08-10', horizon: 'fecha' })
+  assert.equal(focusPlan([arms, abs], TODAY).find((item) => item.goal.id === 'abs')?.priorityFrom, '2027-06-01')
+  // A 10 semanas, los dos a la vez.
+  assert.deepEqual(focusPlan([arms, abs], '2027-06-01').map((item) => item.phase), ['principal', 'principal'])
+  // Si el primero acaba antes de esas 10 semanas, el segundo sube al día siguiente.
+  const far = goal({ id: 'far', groups: ['core'], deadline: '2027-08-31', horizon: 'fecha' })
+  assert.equal(focusPlan([arms, far], TODAY).find((item) => item.goal.id === 'far')?.priorityFrom, '2027-06-21')
+  // Con la misma fecha, los dos desde ya.
+  const same = goal({ id: 'chest', groups: ['pecho'], deadline: '2027-06-20' })
+  assert.deepEqual(focusPlan([arms, same], TODAY).map((item) => item.phase), ['principal', 'principal'])
+})

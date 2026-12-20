@@ -12,10 +12,11 @@
  * dice de la grasa y de las dietas no se deja redactar a otro.
  */
 
-import { deadlineFor, MAX_FOCUS_GOALS, MAX_FOCUS_TEXT_LENGTH, type FocusHorizon } from '../../profile/focus-goals'
+import { deadlineFor, focusPlan, MAX_FOCUS_GOALS, MAX_FOCUS_TEXT_LENGTH, type FocusGoal, type FocusHorizon } from '../../profile/focus-goals'
 import { aestheticNote, describeFocusEffect, detectFocusReading } from '../../profile/focus-reading'
-import { formatDayInSentence } from '../../shared/dates'
-import type { MuscleGroup } from '../../workouts/types'
+import { formatDayInSentence, type DayKey } from '../../shared/dates'
+import { listNames } from '../../shared/text'
+import { MUSCLE_GROUP_LABELS, type MuscleGroup } from '../../workouts/types'
 import type { AxisBriefing } from '../briefing'
 import { normalizeQuestion } from './intents'
 import type { AxisAnswer } from './types'
@@ -63,6 +64,51 @@ export function detectFocusRequest(question: string, original: string = question
 /** El plazo cuando no se dice: un mes, el más corto, y se avisa. */
 export const DEFAULT_CHAT_HORIZON = '1_mes' as const
 
+/** Un enfoque del briefing como enfoque, solo para calcular el plan. */
+function asGoal(id: string, groups: readonly MuscleGroup[], deadline: DayKey, today: DayKey): FocusGoal {
+  return { id, text: '', groups: [...groups], aesthetic: false, horizon: 'fecha', startDate: today, deadline, createdAt: today }
+}
+
+function zones(groups: readonly MuscleGroup[]): string {
+  return listNames(groups.map((group) => (group === 'core' ? 'el core' : MUSCLE_GROUP_LABELS[group].toLowerCase())))
+}
+
+/**
+ * Qué hace con el nuevo junto a los que ya hay (D-124): primero lo que llega
+ * antes; lo demás, de base hasta que le toque.
+ */
+function planSentences(
+  groups: readonly MuscleGroup[],
+  deadline: DayKey,
+  current: readonly { zones: MuscleGroup[]; deadline: DayKey }[],
+  today: DayKey,
+): string[] {
+  if (current.length === 0) return [describeFocusEffect(groups)]
+  const goals = [...current.map((item, index) => asGoal(`current-${index}`, item.zones, item.deadline, today)), asGoal('new', groups, deadline, today)]
+  const plan = focusPlan(goals, today)
+  const mine = plan.find((item) => item.goal.id === 'new')!
+  const others = plan.filter((item) => item.goal.id !== 'new')
+  if (mine.phase === 'base') {
+    const first = others.find((item) => item.phase === 'principal')
+    return [
+      `Como ${first ? zones(first.goal.groups) : 'el otro'} llega antes, primero priorizo eso${first ? ` hasta el ${formatDayInSentence(first.goal.deadline)}` : ''}.`,
+      `${capitalize(zones(groups))} lo mantengo de base, con algo más de series, y desde el ${formatDayInSentence(mine.priorityFrom)} paso a priorizarlo: más series y ${groups.length === 1 ? 'un ejercicio de esa zona' : 'ejercicios de esas zonas'} en cada sesión donde encajen.`,
+    ]
+  }
+  const toBase = others.filter((item) => item.phase === 'base')
+  if (toBase.length > 0) {
+    return [
+      `Este llega antes, así que va primero. ${describeFocusEffect(groups)}`,
+      `${capitalize(zones(toBase[0].goal.groups))} pasa a base hasta el ${formatDayInSentence(toBase[0].priorityFrom)}, y entonces vuelvo a priorizarlo.`,
+    ]
+  }
+  return [describeFocusEffect(groups), 'Los dos llegan pronto, así que trabajo los dos a la vez.']
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 /** La respuesta: lo propone con su botón, o dice por qué no se puede apuntar. */
 export function answerFocusRequest(request: FocusRequest, briefing: AxisBriefing): AxisAnswer {
   const plain = (text: string): AxisAnswer => ({ text, intent: 'focus_goal', unknown: false, proposedTarget: null })
@@ -78,7 +124,7 @@ export function answerFocusRequest(request: FocusRequest, briefing: AxisBriefing
   const deadline = deadlineFor(horizon, briefing.dayKey)
   const parts = [
     `Entendido: hasta el ${formatDayInSentence(deadline)}.`,
-    describeFocusEffect(request.groups),
+    ...planSentences(request.groups, deadline, profile.focusGoals, briefing.dayKey),
     ...(request.aesthetic ? [aestheticNote(request.groups, profile.age)] : []),
     ...(request.horizon === null ? ['Lo pongo para un mes; si lo quieres para más, dime el plazo («para el verano», «3 meses»).'] : []),
     'Confírmalo y lo tengo en cuenta desde hoy.',
