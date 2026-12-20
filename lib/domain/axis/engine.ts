@@ -40,8 +40,9 @@ import { hasGentleOptions, loadsCareZone } from '../workouts/joints'
 import { soreMuscleNames, soreMusclesIn, type SoreMuscle } from '../workouts/soreness'
 import { listNames } from '../shared/text'
 import type { PlannedSession, SessionFocus, SessionIntensity } from '../workouts/types'
-import { FOCUS_MUSCLE_GROUPS, isEnduranceFocus, isMainExercise, MUSCLE_GROUP_LABELS, SESSION_FOCUS_LABELS } from '../workouts/types'
-import { startOfWeek } from '../shared/dates'
+import { FOCUS_MUSCLE_GROUPS, isEnduranceFocus, isMainExercise, MUSCLE_GROUP_LABELS, SESSION_FOCUS_LABELS, type MuscleGroup } from '../workouts/types'
+import { formatDayInSentence, startOfWeek } from '../shared/dates'
+import { activeFocusGoals } from '../profile/focus-goals'
 import { deriveFacts, MIN_SESSION_MINUTES } from './facts'
 import { isMuscleGroup } from './knowledge/muscles'
 import {
@@ -157,9 +158,39 @@ export function decide(context: AxisContext): AxisDecision {
   // Los isquios de quien salta (D-108): se explica solo si de verdad entran hoy.
   const hamstring = primary.session?.exercises.find((item) => isMainExercise(item) && HAMSTRING_EXERCISES.includes(item.exerciseId))
   if (hamstring && protectsHamstrings(context)) primary.factors.push(hamstringFactor(hamstring.name))
+  // Un enfoque (D-123): se explica solo si hoy entra algo de su zona.
+  const focusFactor = focusGoalFactor(primary, facts.focusGroups ?? [], context)
+  if (focusFactor) primary.factors.push(focusFactor)
   const alternatives = buildAlternatives(context, facts, plan, outcome.type, primary)
 
   return { primary, alternatives }
+}
+
+/**
+ * Tu enfoque (D-123): qué entra hoy por él y hasta cuándo. Solo cuando la sesión
+ * de hoy lleva un ejercicio principal de sus zonas: un día de descanso o de
+ * otra zona no lo menciona.
+ */
+function focusGoalFactor(proposal: AxisProposal, groups: readonly MuscleGroup[], context: AxisContext): AxisFactor | null {
+  if (groups.length === 0 || !proposal.session) return null
+  const catalog = context.catalog.length > 0 ? context.catalog : EXERCISE_CATALOG
+  const worked = proposal.session.exercises.filter(isMainExercise).flatMap((item) => {
+    const exercise = catalog.find((entry) => entry.id === item.exerciseId)
+    const hits = exercise ? groups.filter((group) => exercise.primaryMuscles.includes(group)) : []
+    return hits.length > 0 ? [{ name: item.name, groups: hits }] : []
+  })
+  if (worked.length === 0) return null
+  const touched = groups.filter((group) => worked.some((item) => item.groups.includes(group)))
+  const goals = activeFocusGoals(context.profile?.focusGoals, context.dayKey).filter((goal) => goal.groups.some((group) => touched.includes(group)))
+  const until = goals.map((goal) => goal.deadline).sort()[0]
+  const zones = listNames(touched.map((group) => (group === 'core' ? 'el core' : MUSCLE_GROUP_LABELS[group].toLowerCase())))
+  const names = listNames(worked.slice(0, 2).map((item) => item.name.toLowerCase()))
+  return {
+    key: 'focus_goal',
+    label: 'Tu enfoque',
+    detail: `Te estás enfocando en ${zones}${until ? ` hasta el ${formatDayInSentence(until)}` : ''}: hoy entra ${names} y esa zona busca más series esta semana.`,
+    direction: 'neutral',
+  }
 }
 
 /** Con deporte de pierna, el día de piernas que no se queda sin hacer (D-108). */
@@ -488,6 +519,8 @@ function planSession(
       .map((target) => targetProgress(target, context.recentSessions, context.dayKey, context.assessments ?? []))
       .filter(isOpenTarget)
       .map((progress) => progress.target.exerciseId),
+    // Las zonas de los enfoques en marcha (D-123).
+    focusGroups: facts.focusGroups ?? [],
     // Los principales del bloque abren la sesión (D-057).
     anchorExerciseIds: blockAnchors(context.recentSessions, context.dayKey, focus, catalog),
     // Lo que el escaneo pide (D-041).

@@ -40,6 +40,7 @@ import { answerScan, asksAboutScan } from './scan-answer'
 import { CRISIS_TEXT, detectCrisis } from './crisis'
 import { detectGeneral, GENERAL_FALLBACK_TEXT } from './general'
 import { answerWeekSkip, detectWeekSkip } from './skip-week'
+import { answerFocusRequest, detectFocusRequest } from './focus-goal'
 import { answerSocial, detectSocial } from './social'
 import { understandMessage } from './understand'
 import { detectDiscomfortZone, detectPreference, type ExercisePreference } from './preferences'
@@ -122,6 +123,10 @@ export function answerFromBriefing(
      * proteína, ¿qué mejoro?» lleva palabras de otras intenciones y el motor
      * contestaría otra cosa. Lo contesta la IA; sin ella, se dice.
      */
+    // «Quiero un six pack para el verano» (D-123): antes que lo general, que lo leería como una pregunta.
+    const focusRequest = detectFocusRequest(question, message)
+    if (focusRequest) return answerFocusRequest(focusRequest, briefing)
+
     if (detectGeneral(question)) return { text: GENERAL_FALLBACK_TEXT, intent: 'general', unknown: true }
 
     // «No me gustan las zancadas»: se apunta antes de leerlo como un cambio (D-037).
@@ -279,6 +284,7 @@ export function answerFromBriefing(
     case 'preference':
     case 'social':
     case 'general':
+    case 'focus_goal':
     case 'unknown':
       return answerUnknown()
   }
@@ -988,6 +994,11 @@ function answerGoals(briefing: AxisBriefing): AxisAnswer {
     `Tus objetivos son ${listNames(goals.map((goal) => TRAINING_GOAL_LABELS[goal].toLowerCase()))}.`,
     'Los reparto en la semana: cada sesión trabaja uno, y el que lleva más pendiente entra primero.',
     ...(briefing.profile?.targets ?? []).map(describeTarget),
+    // Los enfoques (D-123): lo que dijo, qué priorizo y hasta cuándo.
+    ...(briefing.profile?.focusGoals ?? []).map(
+      (goal) =>
+        `Tu enfoque «${goal.text}»: priorizo ${listNames(goal.zones.map((zone) => (zone === 'core' ? 'el core' : muscleGroupLabel(zone))))} hasta el ${formatDayInSentence(goal.deadline)}.`,
+    ),
   ])
 }
 

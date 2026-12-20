@@ -36,7 +36,9 @@ import { isSkippedOn, skippableDayIn, skippableDays, withSkippedDay, type SkipWe
 import { EXERCISE_CATALOG } from '../workouts/catalog'
 import { equipmentOf, heaviestLoad, LEGACY_EQUIPMENT, type UserEquipment } from '../workouts/equipment'
 import { gearToday } from './context'
-import type { Exercise, SessionFocus } from '../workouts/types'
+import { MUSCLE_GROUP_LABELS, type Exercise, type SessionFocus } from '../workouts/types'
+import { canAddFocusGoal, MAX_FOCUS_GOALS, normalizeFocusDraft, type FocusGoal, type FocusGoalDraft } from '../profile/focus-goals'
+import { listNames } from '../shared/text'
 import { addDays, formatDayInSentence, weekdayOfKey, type DayKey } from '../shared/dates'
 import { createId, nowIso } from '../shared/ids'
 import { assessmentActivityOn } from './assessment'
@@ -57,6 +59,7 @@ import type { AxisContext, AxisDecision, AxisProposal, AxisRecommendationType } 
  * - `add_dated_activity`: registrar el partido de mañana.
  * - `train_without_equipment`: hoy, solo con el cuerpo y una silla (D-046).
  * - `skip_activity`: esta semana (o la que viene) no hay una actividad semanal (D-112).
+ * - `add_focus_goal`: guardar un enfoque dicho en la conversación (D-123).
  */
 export type AxisActionType =
   | 'change_training'
@@ -65,6 +68,7 @@ export type AxisActionType =
   | 'add_dated_activity'
   | 'train_without_equipment'
   | 'skip_activity'
+  | 'add_focus_goal'
 
 /** La opción concreta a la que se quiere cambiar, en términos estables. */
 export type AxisActionTarget = {
@@ -123,6 +127,13 @@ export type SkipActivityAction = AxisActionBase & {
   days: SkippedActivityDay[]
 }
 
+/**
+ * Un enfoque dicho en la conversación (D-123), ya resuelto: con su id y sus
+ * fechas, para que confirmar guarde exactamente lo que se enseñó y deshacer
+ * sepa qué quitar.
+ */
+export type AddFocusGoalAction = AxisActionBase & { type: 'add_focus_goal'; goal: FocusGoal }
+
 export type AxisActionProposal =
   | ChangeTrainingAction
   | MoveToTomorrowAction
@@ -130,6 +141,7 @@ export type AxisActionProposal =
   | AddDatedActivityAction
   | WithoutEquipmentAction
   | SkipActivityAction
+  | AddFocusGoalAction
 
 /** Las acciones que eligen una alternativa del motor: siempre tienen destino. */
 export type TargetedAction = ChangeTrainingAction | MoveToTomorrowAction
@@ -145,6 +157,7 @@ export type AxisActionEffect =
   | { kind: 'add_dated_activity'; intensity: ActivityIntensity }
   | { kind: 'train_without_equipment' }
   | { kind: 'skip_activity'; activityName: string; week: SkipWeek }
+  | { kind: 'add_focus_goal'; draft: FocusGoalDraft }
 
 /**
  * Estado de una acción dentro de la conversación. Vive en la memoria del día.
@@ -305,7 +318,28 @@ export function validateAction(
       return validateWithoutEquipment(context)
     case 'skip_activity':
       return validateSkipActivity(action, context)
+    case 'add_focus_goal':
+      return validateFocusGoal(action, context)
   }
+}
+
+/** Un enfoque (D-123): bien formado, aún no guardado y con hueco (como mucho dos en marcha). */
+function validateFocusGoal(action: AddFocusGoalAction, context: AxisContext): AxisActionValidation {
+  const current = context.profile?.focusGoals ?? []
+  if (!context.profile) {
+    return { ok: false, reason: 'no_permitida', message: 'Todavía no tengo tu perfil: créalo y te lo apunto.' }
+  }
+  if (current.some((goal) => goal.id === action.goal.id)) {
+    return { ok: false, reason: 'sin_efecto', message: 'Ese enfoque ya lo tengo apuntado.' }
+  }
+  if (!canAddFocusGoal(current, context.dayKey)) {
+    return {
+      ok: false,
+      reason: 'no_permitida',
+      message: `Ya tienes ${MAX_FOCUS_GOALS} enfoques en marcha. Quita uno en Entrenamiento, en «Tus enfoques», y te apunto este.`,
+    }
+  }
+  return { ok: true, target: null }
 }
 
 /** «Esta semana no hay» (D-112): cada día sigue siendo de esa actividad, marcable y sin marcar. */
@@ -679,6 +713,26 @@ export function activitiesChangedBy(
   })
 }
 
+/** Guardar un enfoque (D-123): el enfoque entero se crea aquí, para enseñar y guardar lo mismo. */
+export function buildAddFocusGoalAction(params: {
+  context: AxisContext
+  origin: AxisProposal
+  draft: FocusGoalDraft
+  reason: string
+}): AxisActionProposal {
+  const { context, origin, draft, reason } = params
+  const normalized = normalizeFocusDraft(draft, context.dayKey)
+  const goal: FocusGoal = { id: createId(), ...normalized, startDate: context.dayKey, createdAt: nowIso() }
+  const zones = listNames(goal.groups.map((group) => (group === 'core' ? 'el core' : MUSCLE_GROUP_LABELS[group].toLowerCase())))
+  return {
+    ...baseOf(context, origin, reason),
+    type: 'add_focus_goal',
+    label: 'Guardar enfoque',
+    summary: `Priorizar ${zones} hasta el ${formatDayInSentence(goal.deadline)}`,
+    goal,
+  }
+}
+
 export function buildAddDatedActivityAction(params: {
   context: AxisContext
   origin: AxisProposal
@@ -749,6 +803,9 @@ export function dayChangesFor(
       return { withoutEquipment: true, override: null }
     case 'skip_activity':
       // Sin ese deporte el día puede cambiar: la elección anterior se retira y manda la decisión nueva.
+      return { override: null }
+    case 'add_focus_goal':
+      // Un enfoque cambia qué zona toca y qué entra en la sesión: manda la decisión nueva.
       return { override: null }
   }
 }

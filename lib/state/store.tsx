@@ -68,6 +68,8 @@ import { CARE_ZONE_LABELS, PRIMARY_PROFILE_ID, type CareZone } from '../domain/p
 import { withSkippedDay } from '../domain/profile/skips'
 import { withSportKnowledge } from '../domain/profile/sport-knowledge'
 import { createHealthNoteReader, type HealthReading } from '../domain/profile/health-note'
+import { createFocusReader, type FocusReading } from '../domain/profile/focus-reading'
+import { canAddFocusGoal, isFocusDraftValid, normalizeFocusDraft, renewedFocusDraft, type FocusGoal, type FocusGoalDraft } from '../domain/profile/focus-goals'
 import { computeRecoveryScore } from '../domain/recovery/score'
 import type { RecoveryInputs, RecoveryScore } from '../domain/recovery/types'
 import { emptyRecoveryInputs, HYDRATION_GLASS_COUNT } from '../domain/recovery/types'
@@ -205,6 +207,9 @@ const workoutAiTransport = createHttpTransport(AXIS_AI_ENDPOINT, accessFetch)
 /** La nota de salud (D-064): la lee el modelo por la misma ruta y, si falla, el dispositivo. */
 const readHealthNote = createHealthNoteReader(AXIS_AI_ENDPOINT, accessFetch)
 
+/** Un enfoque (D-123): lo lee el modelo por la misma ruta y, si falla, el dispositivo. */
+const readFocusText = createFocusReader(AXIS_AI_ENDPOINT, accessFetch)
+
 export type AxisChatStatus = 'idle' | 'thinking' | 'error'
 
 export type AppStatus = 'loading' | 'onboarding' | 'ready'
@@ -258,6 +263,13 @@ type AxtlheticsStore = {
   /** Añade un objetivo medible (D-035). Su punto de partida es la mejor serie de hoy. */
   addTarget(draft: { exerciseId: string; target: number; deadline: DayKey }): Promise<void>
   removeTarget(id: string): Promise<void>
+  /** Lee lo que el usuario quiere conseguir (D-123). No guarda nada: lo confirma el usuario. */
+  readFocusText(text: string): Promise<FocusReading>
+  /** Guarda un enfoque ya confirmado (D-123). `false` si ya hay dos en marcha o no es válido. */
+  addFocusGoal(draft: FocusGoalDraft): Promise<boolean>
+  removeFocusGoal(id: string): Promise<void>
+  /** Un enfoque terminado, otra vez desde hoy (D-123): sustituye al viejo en una sola escritura. */
+  renewFocusGoal(id: string): Promise<boolean>
   /** Añade de una vez los objetivos que AXIS propone tras el primer test (D-040). */
   addTargets(drafts: readonly { exerciseId: string; target: number; deadline: DayKey; startValue: number; replaces?: string }[]): Promise<void>
   /** Lo que AXIS dice sin que se lo pregunten (D-038), o `null` si no hay nada. */
@@ -881,6 +893,8 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
         ...draft,
         // El formulario no edita los objetivos (D-035) ni lo que no gusta (D-037): se conservan.
         ...(profile?.targets ? { targets: profile.targets } : {}),
+        // Ni los enfoques (D-123), con sus propias acciones.
+        ...(profile?.focusGoals ? { focusGoals: profile.focusGoals } : {}),
         ...(profile?.dislikedExercises ? { dislikedExercises: profile.dislikedExercises } : {}),
         ...(profile?.exerciseLevels ? { exerciseLevels: profile.exerciseLevels } : {}),
         // Ni la alimentación (D-061), que tiene sus propias acciones.
@@ -899,7 +913,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
         setError('No se pudo guardar tu perfil en este dispositivo.')
       }
     },
-    [profile?.createdAt, profile?.targets, profile?.dislikedExercises, profile?.exerciseLevels, profile?.nutrition, profile?.ecosystem],
+    [profile?.createdAt, profile?.targets, profile?.focusGoals, profile?.dislikedExercises, profile?.exerciseLevels, profile?.nutrition, profile?.ecosystem],
   )
 
   /**
@@ -1008,6 +1022,48 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
   const removeTarget = useCallback(
     (id: string) => saveTargets((current) => current.filter((target) => target.id !== id)),
     [saveTargets],
+  )
+
+  // Tus enfoques (D-123): con sus propias acciones, como los objetivos medibles.
+  const addFocusGoal = useCallback(
+    async (draft: FocusGoalDraft) => {
+      if (!profile) return false
+      const normalized = normalizeFocusDraft(draft, today)
+      if (!isFocusDraftValid(normalized) || !canAddFocusGoal(profile.focusGoals, today)) return false
+      const goal: FocusGoal = { id: createId(), ...normalized, startDate: today, createdAt: nowIso() }
+      await updateProfile(
+        (current) => ({ ...current, focusGoals: [...(current.focusGoals ?? []), goal] }),
+        'No se pudo guardar tu enfoque en este dispositivo.',
+      )
+      return true
+    },
+    [profile, today, updateProfile],
+  )
+
+  const renewFocusGoal = useCallback(
+    async (id: string) => {
+      const old = profile?.focusGoals?.find((goal) => goal.id === id)
+      if (!profile || !old) return false
+      const others = (profile.focusGoals ?? []).filter((goal) => goal.id !== id)
+      const draft = normalizeFocusDraft(renewedFocusDraft(old, today), today)
+      if (!isFocusDraftValid(draft) || !canAddFocusGoal(others, today)) return false
+      const goal: FocusGoal = { id: createId(), ...draft, startDate: today, createdAt: nowIso() }
+      await updateProfile(
+        (current) => ({ ...current, focusGoals: [...(current.focusGoals ?? []).filter((item) => item.id !== id), goal] }),
+        'No se pudo renovar tu enfoque en este dispositivo.',
+      )
+      return true
+    },
+    [profile, today, updateProfile],
+  )
+
+  const removeFocusGoal = useCallback(
+    (id: string) =>
+      updateProfile(
+        (current) => ({ ...current, focusGoals: (current.focusGoals ?? []).filter((goal) => goal.id !== id) }),
+        'No se pudo quitar el enfoque en este dispositivo.',
+      ),
+    [updateProfile],
   )
 
   const addActivity = useCallback(async (draft: ActivityDraft) => {
@@ -1687,6 +1743,22 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
         await getRepositories().activities.save(changed)
         setActivities((current) => sortActivities(current.map((item) => (item.id === changed.id ? changed : item))))
       },
+      // Un enfoque dicho en la conversación (D-123), y su vuelta atrás. Se lee el perfil guardado,
+      // no el de la pantalla, para no pisar un cambio que aún no se ha reflejado.
+      async addFocusGoal(goal) {
+        const stored = await getRepositories().profile.get()
+        if (!stored) throw new Error('Todavía no tengo tu perfil guardado.')
+        const next: UserProfile = { ...stored, focusGoals: [...(stored.focusGoals ?? []).filter((item) => item.id !== goal.id), goal], updatedAt: nowIso() }
+        await getRepositories().profile.save(next)
+        setProfile(next)
+      },
+      async removeFocusGoal(id) {
+        const stored = await getRepositories().profile.get()
+        if (!stored) return
+        const next: UserProfile = { ...stored, focusGoals: (stored.focusGoals ?? []).filter((item) => item.id !== id), updatedAt: nowIso() }
+        await getRepositories().profile.save(next)
+        setProfile(next)
+      },
     }),
     [],
   )
@@ -2008,6 +2080,10 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       applyNutritionAdjustment,
       setEcosystemSharing,
       removeTarget,
+      readFocusText,
+      addFocusGoal,
+      removeFocusGoal,
+      renewFocusGoal,
       addActivity,
       updateActivity,
       removeActivity,
@@ -2106,6 +2182,9 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       applyNutritionAdjustment,
       setEcosystemSharing,
       removeTarget,
+      addFocusGoal,
+      removeFocusGoal,
+      renewFocusGoal,
       addActivity,
       updateActivity,
       removeActivity,

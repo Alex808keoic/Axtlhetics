@@ -24,10 +24,12 @@
  */
 
 import type { ScheduledActivity } from '../profile/types'
+import { isFocusGoal, type FocusGoal } from '../profile/focus-goals'
 import {
   activityCreatedBy,
   activitiesChangedBy,
   buildAddDatedActivityAction,
+  buildAddFocusGoalAction,
   buildSkipActivityAction,
   buildChangeTrainingAction,
   buildMoveToTomorrowAction,
@@ -98,6 +100,9 @@ export function proposeAction(
   }
   if (effect?.kind === 'skip_activity') {
     return buildSkipActivityAction({ ...base, activityName: effect.activityName, week: effect.week })
+  }
+  if (effect?.kind === 'add_focus_goal') {
+    return buildAddFocusGoalAction({ ...base, draft: effect.draft })
   }
   if (effect?.kind === 'add_dated_activity') {
     return buildAddDatedActivityAction({ ...base, activity: datedActivityDraft(day.context, effect.intensity) })
@@ -204,6 +209,8 @@ export type ApplyResult =
       createdActivity: ScheduledActivity | null
       /** Las actividades que hay que guardar cambiadas (D-112). */
       changedActivities: ScheduledActivity[]
+      /** El enfoque que hay que guardar, si la acción guarda uno (D-123). */
+      createdFocusGoal: FocusGoal | null
     }
   | { ok: false; memory: AxisDayMemory; reason: ActionCheckRejection; message: string }
 
@@ -240,13 +247,15 @@ export function applyAction(
   const createdActivity = activityCreatedBy(action, now)
   const changedActivities = activitiesChangedBy(action, day.context, now)
   const replaced = changedActivities.flatMap((changed) => day.context.activities.filter((item) => item.id === changed.id))
-  const applied = applyDayChanges(memory, action.id, changes, createdActivity, now, replaced)
+  const createdFocusGoal = action.type === 'add_focus_goal' ? action.goal : null
+  const applied = applyDayChanges(memory, action.id, changes, createdActivity, now, replaced, createdFocusGoal?.id ?? null)
   return {
     ok: true,
     memory: supersedeOtherActions(applied, action.id, now),
     override: applied.override,
     createdActivity,
     changedActivities,
+    createdFocusGoal,
   }
 }
 
@@ -319,6 +328,8 @@ function hasTypeFields(value: Record<string, unknown>): boolean {
       return isDatedActivityDraft(value.activity)
     case 'train_without_equipment':
       return true
+    case 'add_focus_goal':
+      return isFocusGoal(value.goal)
     case 'skip_activity':
       return (
         typeof value.activityName === 'string' &&
@@ -381,6 +392,9 @@ export type AxisMemoryPort = {
   removeActivity?(id: string): Promise<void>
   /** Guardar una actividad ya existente con cambios (D-112: «esta semana no hay»). */
   saveActivity?(activity: ScheduledActivity): Promise<void>
+  /** Guardar y quitar un enfoque del perfil (D-123). Sin ellos, esa acción falla sin tocar nada. */
+  addFocusGoal?(goal: FocusGoal): Promise<void>
+  removeFocusGoal?(id: string): Promise<void>
 }
 
 export type ExecuteResult =
@@ -390,6 +404,7 @@ export type ExecuteResult =
       override: DayPlanOverride | null
       createdActivity: ScheduledActivity | null
       changedActivities: ScheduledActivity[]
+      createdFocusGoal: FocusGoal | null
     }
   | {
       ok: false
@@ -456,11 +471,25 @@ export async function executeAction(
     }
   }
 
+  // El enfoque (D-123), también antes que la memoria.
+  const focusGoal = applied.createdFocusGoal
+  if (focusGoal) {
+    if (!port.addFocusGoal || !port.removeFocusGoal) return failed(null)
+    try {
+      await port.addFocusGoal(focusGoal)
+    } catch (cause) {
+      if (activity) await port.removeActivity?.(activity.id).catch(() => undefined)
+      if (changed.length > 0) await restore()
+      return failed(cause)
+    }
+  }
+
   try {
     await port.save(applied.memory)
   } catch (cause) {
     if (activity) await port.removeActivity?.(activity.id).catch(() => undefined)
     if (changed.length > 0) await restore()
+    if (focusGoal) await port.removeFocusGoal?.(focusGoal.id).catch(() => undefined)
     return failed(cause)
   }
 
@@ -520,6 +549,7 @@ export async function undoAction(
 
   const created = memory.lastApplied.createdActivity
   const replaced = memory.lastApplied.replacedActivities ?? []
+  const createdFocusGoalId = memory.lastApplied.createdFocusGoalId ?? null
   const next = undoLastApplied(memory, actionId, now)
   const failed = (cause: unknown): UndoResult => ({
     ok: false,
@@ -542,6 +572,16 @@ export async function undoAction(
     if (!port.saveActivity) return failed(null)
     try {
       for (const item of replaced) await port.saveActivity(item)
+    } catch (cause) {
+      return failed(cause)
+    }
+  }
+
+  // El enfoque que guardó (D-123) se quita.
+  if (createdFocusGoalId) {
+    if (!port.removeFocusGoal) return failed(null)
+    try {
+      await port.removeFocusGoal(createdFocusGoalId)
     } catch (cause) {
       return failed(cause)
     }

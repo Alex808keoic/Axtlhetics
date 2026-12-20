@@ -12,6 +12,7 @@ import { isUserEquipment, type UserEquipment } from '../workouts/equipment'
 import { isHealthScreen, isTrainingBackground, type HealthScreen, type TrainingBackground } from './screening'
 import { isNutritionPlan, type NutritionPlan } from '../nutrition/targets'
 import { isEcosystemSharing, type EcosystemSharing } from '../ecosystem/sharing'
+import { isFocusGoal, type FocusGoal } from './focus-goals'
 import {
   isArrayOf,
   isDayKey,
@@ -213,6 +214,12 @@ export type UserProfile = {
    * propias acciones.
    */
   targets?: GoalTarget[]
+  /**
+   * Tus enfoques (D-123): lo que quiere conseguir, con sus palabras y un plazo,
+   * traducido a zonas. Ausente en los perfiles anteriores. Como los objetivos
+   * medibles, tienen sus propias acciones: el formulario del perfil no los toca.
+   */
+  focusGoals?: FocusGoal[]
   /**
    * Ejercicios que el usuario ha dicho que no le gustan (D-037). AXIS no los
    * propone mientras haya alternativas. Ausente en los perfiles anteriores.
@@ -416,6 +423,7 @@ export function isUserProfile(value: unknown): value is UserProfile {
   if (!isOneOf(value.experience, EXPERIENCE_ORDER)) return false
   if (!isArrayOf(value.availableWeekdays, isWeekday)) return false
   if (value.targets !== undefined && !isArrayOf(value.targets, isGoalTarget)) return false
+  if (value.focusGoals !== undefined && !isArrayOf(value.focusGoals, isFocusGoal)) return false
   if (value.dislikedExercises !== undefined && !isArrayOf(value.dislikedExercises, (item): item is string => typeof item === 'string')) {
     return false
   }

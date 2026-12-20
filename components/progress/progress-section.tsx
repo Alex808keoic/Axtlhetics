@@ -5,6 +5,7 @@ import { ChevronDown } from 'lucide-react'
 import { StrengthChart } from '@/components/progress/strength-chart'
 import { BodySection } from '@/components/progress/body-section'
 import { LevelSection } from '@/components/progress/level-section'
+import { FocusSection } from '@/components/progress/focus-section'
 import { TargetRecommendations } from '@/components/assessment/target-recommendations'
 import { isFirstCompletedTest } from '@/lib/domain/assessment/targets'
 import { formatShortDate } from '@/lib/domain/shared/dates'
@@ -48,6 +49,9 @@ export function ProgressSection() {
 
       {/* Tu nivel (D-071) */}
       <LevelSection />
+
+      {/* Tus enfoques (D-123): lo que quieres conseguir y para cuándo. */}
+      <FocusSection />
 
       {/* Objetivos medibles (D-035) */}
       <p className="mt-9 mb-3 text-subhead font-semibold">Tus objetivos</p>

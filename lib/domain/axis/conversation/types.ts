@@ -49,6 +49,8 @@ export type AxisIntent =
   | 'social'
   /** Pregunta general (D-097): alimentación o conocimiento de entrenamiento que el motor no sabe. La contesta la IA. */
   | 'general'
+  /** «Quiero un six pack para el verano» (D-123): un enfoque, con su botón de guardar. Determinista. */
+  | 'focus_goal'
   | 'unknown'
 
 export type AxisMessageRole = 'user' | 'axis'

@@ -336,6 +336,12 @@ export type SessionBuildOptions = {
    */
   priorityExerciseIds?: readonly string[]
   /**
+   * Las zonas de los enfoques en marcha (D-123): cada sesión de fuerza en la que
+   * encajan lleva al menos un ejercicio principal de cada una. El core encaja en
+   * cualquiera: si su foco no lo trae, entra como uno más al final.
+   */
+  focusGroups?: readonly MuscleGroup[]
+  /**
    * Los principales del bloque (D-057): abren la sesión, en su orden, mientras
    * se puedan hacer hoy. Lo demás rota como siempre.
    */
@@ -500,6 +506,76 @@ function withPriority(
     else result.push(wanted)
   }
   return result
+}
+
+/** Las sesiones de fuerza: las únicas en las que un enfoque mete su zona (D-123). */
+const FOCUS_STRENGTH_FOCUSES: readonly SessionFocus[] = ['tren_superior', 'tren_inferior', 'cuerpo_completo']
+
+/**
+ * Las zonas de los enfoques (D-123) en la sesión. Por cada zona que la sesión no
+ * trabaja como principal: si el foco de hoy tiene ejercicios de esa zona (un
+ * cuerpo completo tiene curl y fondos), el menos usado ocupa un hueco como un
+ * objetivo medible (`withPriority`: nunca el único empuje, tirón o pierna); si
+ * es el core y el foco no lo trae, entra como uno más al final, y la duración se
+ * ajusta después como siempre. Lo que el foco no permite no entra: un día de
+ * piernas no lleva pecho.
+ */
+export function withFocusGroups(
+  selected: readonly Exercise[],
+  options: {
+    groups: readonly MuscleGroup[]
+    pool: readonly Exercise[]
+    coreExtras: readonly Exercise[]
+    keep: readonly string[]
+    adapt: (exercise: Exercise) => Exercise
+    usage: Map<string, ExerciseUsage>
+    exhausted: (exercise: Exercise) => boolean
+  },
+): Exercise[] {
+  const { groups, pool, coreExtras, adapt, usage, exhausted } = options
+  let result = [...selected]
+  const keep = [...options.keep]
+  const fits = (group: MuscleGroup) => (exercise: Exercise) =>
+    exercise.primaryMuscles.includes(group) &&
+    !exhausted(exercise) &&
+    !result.some((other) => other.id === exercise.id || (exercise.family !== undefined && other.family === exercise.family))
+  for (const group of groups) {
+    if (result.some((exercise) => exercise.primaryMuscles.includes(group))) continue
+    // De lo que el foco de hoy ya permite: un hueco, como un objetivo medible.
+    const own = leastUsed(pool.filter(fits(group)), usage)
+    // El core, que encaja en cualquiera: uno más al final.
+    const extra = own || group !== 'core' ? null : leastUsed(coreExtras.filter(fits(group)), usage)
+    const candidate = own ?? extra
+    if (!candidate) continue
+    const wanted = adapt(candidate)
+    if (result.some((exercise) => exercise.id === wanted.id)) continue
+    if (own) {
+      result = withPriority(result, [wanted], [...keep, wanted.id])
+    } else {
+      result.push(wanted)
+    }
+    keep.push(wanted.id)
+  }
+  return result
+}
+
+/** El que hace más que no se usa; nunca usado, primero. Desempata el orden del catálogo. */
+function leastUsed(exercises: readonly Exercise[], usage: Map<string, ExerciseUsage>): Exercise | null {
+  let best: Exercise | null = null
+  for (const exercise of exercises) {
+    if (!best) {
+      best = exercise
+      continue
+    }
+    const a = usage.get(exercise.id)
+    const b = usage.get(best.id)
+    if (!a) {
+      if (b) best = exercise
+      continue
+    }
+    if (b && (a.lastUse < b.lastUse || (a.lastUse === b.lastUse && a.uses < b.uses))) best = exercise
+  }
+  return best
 }
 
 /** Lo que una sesión no se queda sin tener por meter un objetivo o un isquio (D-116). */
@@ -1524,6 +1600,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
     balanceWarmup = false,
     protectHamstrings = false,
     priorityExerciseIds = [],
+    focusGroups = [],
     anchorExerciseIds = [],
     dislikedExerciseIds = [],
     exerciseLevels = {},
@@ -1565,6 +1642,21 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
   // Lo que no gusta se aparta si quedan suficientes; antes una sesión completa que una corta (D-037).
   const liked = usable.filter((exercise) => !dislikedExerciseIds.includes(exercise.id))
   const pool = liked.length >= MIN_EXERCISES ? liked : usable
+  // El core de un enfoque (D-123) también en las sesiones cuyo foco no lo trae, con los mismos filtros.
+  const focusCoreExtras = focusGroups.includes('core') && !FOCUS_CATEGORIES[focus].includes('core')
+    ? exercisesAvoidingGroups(
+        exercisesForFocus('core_movilidad', catalog).filter(
+          (exercise) =>
+            exercise.category === 'core' &&
+            isAvailable(exercise, equipment) &&
+            safe(exercise) &&
+            !heavy(exercise) &&
+            !worksSoreMuscle(exercise, soreMuscles) &&
+            !dislikedExerciseIds.includes(exercise.id),
+        ),
+        avoidMuscleGroups,
+      )
+    : []
 
   const goal = options.goal ?? sessionGoalFrom(goals)
   const conditioning = focus === 'acondicionamiento'
@@ -1680,7 +1772,19 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
     const hamstring = protectHamstrings && !selected.some((exercise) => HAMSTRING_EXERCISES.includes(exercise.id))
       ? hamstringFor(usable, dislikedExerciseIds)
       : null
-    const withGoals = withPriority(selected, usable, [...priorityExerciseIds, ...(hamstring ? [hamstring.id] : [])])
+    const withTargets = withPriority(selected, usable, [...priorityExerciseIds, ...(hamstring ? [hamstring.id] : [])])
+    // Las zonas de un enfoque (D-123): si la sesión no trae ninguno de esa zona, entra uno.
+    const withGoals = FOCUS_STRENGTH_FOCUSES.includes(focus)
+      ? withFocusGroups(withTargets, {
+          groups: focusGroups,
+          pool,
+          coreExtras: focusCoreExtras,
+          keep: [...priorityExerciseIds, ...(hamstring ? [hamstring.id] : [])],
+          adapt,
+          usage,
+          exhausted,
+        })
+      : withTargets
     // Con diferencia entre lados, al menos un ejercicio a una mano o una pierna (D-041).
     const prioritized = preferUnilateral && !conditioning ? withUnilateral(withGoals, pool, priorityExerciseIds) : withGoals
 

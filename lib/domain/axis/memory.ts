@@ -132,6 +132,8 @@ export type LastApplied = {
    * semana no hay»). Deshacer las vuelve a guardar así. Ausente: ninguna.
    */
   replacedActivities?: ScheduledActivity[]
+  /** El enfoque que guardó la acción (D-123), si guardó uno: deshacer lo quita. Ausente: ninguno. */
+  createdFocusGoalId?: string
 }
 
 export const EMPTY_THREAD: AxisThreadState = {
@@ -203,7 +205,8 @@ function isLastAppliedShape(value: unknown): boolean {
     isOptionalFlag(previous.withoutEquipment) &&
     (value.createdActivity === null || isScheduledActivity(value.createdActivity)) &&
     (value.replacedActivities === undefined ||
-      (Array.isArray(value.replacedActivities) && value.replacedActivities.every(isScheduledActivity)))
+      (Array.isArray(value.replacedActivities) && value.replacedActivities.every(isScheduledActivity))) &&
+    (value.createdFocusGoalId === undefined || typeof value.createdFocusGoalId === 'string')
   )
 }
 
@@ -451,6 +454,7 @@ export function applyDayChanges(
   createdActivity: ScheduledActivity | null,
   now: string = nowIso(),
   replacedActivities: readonly ScheduledActivity[] = [],
+  createdFocusGoalId: string | null = null,
 ): AxisDayMemory {
   const state = memory.actionStatuses[actionId]?.state
   if (state === 'applied' || state === 'undone') return memory
@@ -465,6 +469,7 @@ export function applyDayChanges(
     },
     createdActivity,
     ...(replacedActivities.length > 0 ? { replacedActivities: [...replacedActivities] } : {}),
+    ...(createdFocusGoalId ? { createdFocusGoalId } : {}),
   }
 
   return touch(

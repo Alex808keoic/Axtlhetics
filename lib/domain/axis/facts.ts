@@ -20,6 +20,7 @@ import { isMuscleGroup } from './knowledge/muscles'
 import { computeTrainingLoad } from '../workouts/load'
 import { fulfilmentOf, weeklyVolume } from '../workouts/weekly-volume'
 import { latestScan, physiquePlan, PRIORITY_VOLUME_FACTOR } from '../scanner/physique'
+import { FOCUS_VOLUME_FACTOR, focusGroupsOf } from '../profile/focus-goals'
 import type { ScheduledActivity } from '../profile/types'
 import { plannedSessionsPerWeek } from '../workouts/weekly-cap'
 import { bodyBuild } from '../body/build'
@@ -73,6 +74,8 @@ export function deriveFacts(context: AxisContext): AxisFacts {
   // Lo que el último escaneo pide a las sesiones (D-041).
   const scan = latestScan(context.scans ?? [], dayKey)
   const physique = scan ? physiquePlan(scan) : null
+  // Las zonas de los enfoques en marcha (D-123).
+  const focusGroups = focusGroupsOf(profile?.focusGoals, dayKey)
 
   const completedSessions = recentSessions.filter((session) => session.status === 'completed')
   const lastSession = completedSessions[0] ?? null
@@ -248,13 +251,14 @@ export function deriveFacts(context: AxisContext): AxisFacts {
         const volume = { ...gym, sets: gym.sets + (sportSets[gym.group] ?? 0) }
         return [
           volume.group,
-          physique?.priorityGroups.includes(volume.group) ? fulfilmentOf(volume) / PRIORITY_VOLUME_FACTOR : fulfilmentOf(volume),
+          fulfilmentOf(volume) / volumeFactorFor(volume.group, physique?.priorityGroups ?? [], focusGroups),
         ]
       }),
     ) as Record<MuscleGroup, number>,
     gymFulfilment,
     legDayDue,
     physique,
+    focusGroups,
     activeStreak,
     sessionsThisWeek,
     weeklySessionCap,
@@ -269,6 +273,16 @@ export function deriveFacts(context: AxisContext): AxisFacts {
       return load.status === 'ok' ? load.band : null
     })(),
   }
+}
+
+/**
+ * Cuánto más busca un grupo a la semana: el 25 % del escaneo (D-041) o el 50 %
+ * de un enfoque (D-123). Si coinciden, manda el mayor: no se multiplican.
+ */
+export function volumeFactorFor(group: MuscleGroup, scanPriority: readonly MuscleGroup[], focusGroups: readonly MuscleGroup[]): number {
+  if (focusGroups.includes(group)) return FOCUS_VOLUME_FACTOR
+  if (scanPriority.includes(group)) return PRIORITY_VOLUME_FACTOR
+  return 1
 }
 
 /** Lo que las agujetas de hoy dejan de cada foco (D-117), con su material y sus zonas a cuidar. */

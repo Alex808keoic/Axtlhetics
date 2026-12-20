@@ -13,13 +13,15 @@
  * 2. El lunes, la semana pasada: el resumen de su revisión (D-059) o, sin
  *    ella, sesiones, series y la zona más atrasada.
  * 3. El primer día de una semana de descarga (D-031): avisarla.
- * 4. Con el objetivo de ganar músculo, el peso que baja (D-116), antes que la
- *    revisión del mes (D-067).
- * 5. Un objetivo medible (D-035) que va por detrás.
- * 6. Los martes, si tus pesas más pesadas ya se quedan cortas en varios
+ * 4. Con el objetivo de ganar músculo, el peso que baja (D-116).
+ * 5. Un enfoque (D-123) que terminó hace 3 días o menos: ofrecer renovarlo.
+ *    Va antes que la revisión del mes (D-067), que puede esperar.
+ * 6. La revisión del mes.
+ * 7. Un objetivo medible (D-035) que va por detrás.
+ * 8. Los martes, si tus pesas más pesadas ya se quedan cortas en varios
  *    ejercicios (D-106): decirlo una vez por semana.
- * 7. Con ese objetivo, más de una semana sin pesarse (D-116).
- * 8. La recuperación de hoy sin registrar.
+ * 9. Con ese objetivo, más de una semana sin pesarse (D-116).
+ * 10. La recuperación de hoy sin registrar.
  */
 
 import type { Assessment } from '../assessment/types'
@@ -28,12 +30,13 @@ import { needsMedicalClearance } from '../profile/screening'
 import { monthlyCheckDue, monthlyCheckText } from '../body/goal-measures'
 import type { BodyMeasurement } from '../body/measurements'
 import { reviewHeadline, type WeeklyReview } from './weekly-review'
-import { addDays, startOfWeek, weekdayOfKey, type DayKey } from '../shared/dates'
+import { addDays, daysBetween, formatDayInSentence, startOfWeek, weekdayOfKey, type DayKey } from '../shared/dates'
+import { activeFocusGoals, type FocusGoal } from '../profile/focus-goals'
 import { findExercise } from '../workouts/catalog'
 import { equipmentOf, loadsFor } from '../workouts/equipment'
 import { isDeloadWeek } from '../workouts/deload'
 import { targetProgress } from '../workouts/targets'
-import { isMainExercise, MUSCLE_GROUP_LABELS, type Exercise, type WorkoutSession } from '../workouts/types'
+import { isMainExercise, MUSCLE_GROUP_LABELS, type Exercise, type MuscleGroup, type WorkoutSession } from '../workouts/types'
 import { laggingGroup, weeklyVolume } from '../workouts/weekly-volume'
 import { weeklySetTotals } from '../workouts/progress'
 import { weightNote } from './weight-note'
@@ -45,6 +48,7 @@ export type ProactiveKind =
   | 'deload'
   | 'monthly_check'
   | 'goal_behind'
+  | 'focus_ended'
   | 'light_weights'
   | 'weight_dropping'
   | 'weigh_in'
@@ -126,6 +130,10 @@ export function proactiveNote(input: ProactiveInput): ProactiveNote | null {
   const weight = weightNote(profile, input.measurements ?? [], dayKey)
   if (weight?.kind === 'weight_dropping') return weight
 
+  // Un enfoque que acaba de terminar (D-123): solo 3 días, así que antes que la revisión del mes, que espera.
+  const ended = endedFocusGoal(profile, dayKey)
+  if (ended) return { kind: 'focus_ended', text: focusEndedText(ended) }
+
   // La revisión del mes (D-067): lo que piden los objetivos, cada 28 días.
   if (profile) {
     const check = monthlyCheckDue({
@@ -175,6 +183,34 @@ export function proactiveNote(input: ProactiveInput): ProactiveNote | null {
   }
 
   return null
+}
+
+/** Cuántos días se avisa de un enfoque terminado (D-123). */
+export const FOCUS_ENDED_NOTICE_DAYS = 3
+
+/**
+ * El enfoque que terminó hace poco (D-123), si no hay ya otro en marcha con sus
+ * mismas zonas (se renovó o se cambió). El más reciente.
+ */
+export function endedFocusGoal(profile: UserProfile | null, dayKey: DayKey): FocusGoal | null {
+  const goals = profile?.focusGoals ?? []
+  const active = activeFocusGoals(goals, dayKey)
+  return (
+    goals
+      .filter((goal) => goal.deadline < dayKey && daysBetween(goal.deadline, dayKey) <= FOCUS_ENDED_NOTICE_DAYS)
+      .filter((goal) => !active.some((other) => goal.groups.every((group) => other.groups.includes(group))))
+      .sort((a, b) => b.deadline.localeCompare(a.deadline))[0] ?? null
+  )
+}
+
+function focusEndedText(goal: FocusGoal): string {
+  const zones = listOfGroups(goal.groups)
+  return `Tu enfoque «${goal.text}» terminó el ${formatDayInSentence(goal.deadline)}: ya no priorizo ${zones}. Si quieres seguir, renuévalo en Entrenamiento, en «Tus enfoques».`
+}
+
+function listOfGroups(groups: readonly MuscleGroup[]): string {
+  const names = groups.map((group) => (group === 'core' ? 'el core' : MUSCLE_GROUP_LABELS[group].toLowerCase()))
+  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`
 }
 
 /** «la rodilla», «el hombro». */

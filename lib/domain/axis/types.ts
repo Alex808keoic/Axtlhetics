@@ -82,6 +82,8 @@ export type AxisFactorKey =
   | 'hamstrings'
   /** Lo que cambia por la edad (D-096). */
   | 'youth'
+  /** Lo que el usuario quiere conseguir, con su plazo (D-123). */
+  | 'focus_goal'
 
 /**
  * `supports` empuja hacia entrenar más, `limits` hacia entrenar menos.
@@ -282,6 +284,11 @@ export type AxisFacts = {
   trainingLoadBand: TrainingLoadBand | null
   /** Lo que el último escaneo pide a las sesiones (D-041), o `null` sin escaneo reciente. */
   physique: PhysiquePlan | null
+  /**
+   * Las zonas de los enfoques en marcha (D-123): buscan más series a la semana
+   * y entran en cada sesión donde encajan. Opcional: vacío si no hay ninguno.
+   */
+  focusGroups?: MuscleGroup[]
   /**
    * Días seguidos con entreno o deporte justo antes de hoy (D-096), de ayer
    * hacia atrás, como mucho 7. El deporte de ayer que no se jugó no cuenta.

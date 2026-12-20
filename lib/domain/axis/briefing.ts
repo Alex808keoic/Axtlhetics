@@ -34,12 +34,13 @@ import { RECOVERY_FACTOR_LABELS } from '../recovery/types'
 import { formatMinutesOfDay, WEEKDAY_LABELS, weekdayOfKey, type DayKey } from '../shared/dates'
 import { projectNextWeek, projectWeek, type WeekDayView } from './week-view'
 import { computeTrainingLoad, type TrainingLoadBand } from '../workouts/load'
-import type { Equipment, SessionFocus, WorkoutSession } from '../workouts/types'
+import type { Equipment, MuscleGroup, SessionFocus, WorkoutSession } from '../workouts/types'
 import { availableEquipment } from '../workouts/equipment'
 import { gearToday } from './context'
 import { isMainExercise, MUSCLE_GROUP_LABELS } from '../workouts/types'
 import { EXERCISE_CATALOG, findExercise, isCardioExercise } from '../workouts/catalog'
 import { targetProgress, type TargetStatus } from '../workouts/targets'
+import { activeFocusGoals } from '../profile/focus-goals'
 import { physiquePlan, planSummary } from '../scanner/physique'
 import { laggingGroup, weeklyVolume } from '../workouts/weekly-volume'
 import { blockedFocuses } from './engine'
@@ -181,6 +182,11 @@ export type AxisBriefing = {
       deadline: DayKey
       status: TargetStatus
     }[]
+    /**
+     * Los enfoques en marcha (D-123): lo que dijo, las zonas que se priorizan y
+     * hasta cuándo. `aesthetic`: habla de cómo se ve; nunca se responde con dietas.
+     */
+    focusGoals: { text: string; zones: MuscleGroup[]; deadline: DayKey; aesthetic: boolean }[]
   } | null
   recovery: BriefingRecovery
   load: BriefingLoad
@@ -394,6 +400,12 @@ export function buildBriefing(
               status: progress.status,
             }
           }),
+          focusGoals: activeFocusGoals(context.profile.focusGoals, context.dayKey).map((goal) => ({
+            text: goal.text,
+            zones: [...goal.groups],
+            deadline: goal.deadline,
+            aesthetic: goal.aesthetic,
+          })),
         }
       : null,
     recovery: briefingRecovery(context),
