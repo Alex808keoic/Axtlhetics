@@ -3240,6 +3240,13 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Ejemplo de Alex** (20-12-2026): brazos hasta el 20-02-2027 principal; core (verano, 21-06-2027) de base y principal desde el 21-02-2027.
 - **Se explica:** el porqué del día añade «El core lo mantengo de base y paso a priorizarlo desde el …»; «Tus enfoques» ordena por fecha y dice «Ahora priorizo …» o «De base hasta el …, luego lo priorizo»; al añadir el segundo por el chat, AXIS dice cuál va primero y desde cuándo el otro; «¿cuáles son mis objetivos?» y el briefing llevan la fase.
 
+## D-125 — El sueño de más, con su referencia y sin castigo
+
+**Fecha:** 2026-12-20 · **Estado:** implementada · Señalado por Alex: «si pones más de 10 h dormidas lo acepta igual». Se valoró castigar dormir de más y se descartó: para un adolescente que entrena, dormir 11 h no es peor recuperación que 8 h (8–10 h es lo recomendado a los 13–18 años, y alargar el sueño mejora el rendimiento en deportistas); dormir mucho **a menudo** es una señal (sueño de mala calidad, cansancio acumulado), no una noche peor. Alex: «haz lo que pienses que es mejor, para todas las edades». **Corrige** D-009 por encima de la banda.
+
+- **Puntuación** (`recovery/scales.ts`), para todas las edades con su banda (menores de 13: 9–11 h; 13–18: 8–10 h; 19+: 7–9 h): dentro de la banda **o hasta 1 h por encima** → 100 (`SLEEP_OVERSHOOT_GRACE_HOURS`); más allá, −5 por hora con suelo en 80, como antes. Con 15 años: 11 h → 100, 12 h → 95, 14 h → 85. Por debajo no cambia (6 h → 50).
+- **Pantalla** (Recuperación, bajo las horas, `sleepStatusText`): «Dentro de tu referencia (8–10 h)», «Por debajo de tu referencia (8–10 h)» o «Por encima de tu referencia (8–10 h): bien si recuperas sueño; si te pasa a menudo, puede que arrastres cansancio». Antes decía siempre «Referencia 8–10 h».
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

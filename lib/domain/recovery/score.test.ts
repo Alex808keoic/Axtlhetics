@@ -17,6 +17,8 @@ import {
   normalizeStress,
   sleepReferenceForAge,
   SLEEP_OVERSHOOT_FLOOR,
+  sleepStatus,
+  sleepStatusText,
 } from './scales'
 import type { RecoveryInputs, Scale5 } from './types'
 import { bandFor, RECOVERY_MIN_FACTORS, RECOVERY_WEIGHTS } from './weights'
@@ -173,20 +175,39 @@ test('8 horas puntúan 100 con 15 años pero 10 horas también', () => {
 })
 
 test('la misma cantidad de sueño se juzga distinto según la edad', () => {
-  // 10 h está dentro de banda para un adolescente y por encima para un adulto.
-  assert.equal(normalizeSleep(10, 15), 100)
-  assert.ok(normalizeSleep(10, 30) < 100)
+  // 11 h: un adolescente, en su hora de margen (D-125); un adulto, dos por encima.
+  assert.equal(normalizeSleep(11, 15), 100)
+  assert.ok(normalizeSleep(11, 30) < 100)
   // 7 h es suficiente para un adulto y escaso para un adolescente.
   assert.equal(normalizeSleep(7, 30), 100)
   assert.ok(normalizeSleep(7, 15) < 100)
 })
 
-test('dormir de más no se penaliza de forma rígida', () => {
-  const twelve = normalizeSleep(12, 15)
-  const fourteen = normalizeSleep(14, 15)
-  assert.ok(twelve >= SLEEP_OVERSHOOT_FLOOR, `12 h debería seguir siendo alto, fue ${twelve}`)
-  assert.ok(fourteen >= SLEEP_OVERSHOOT_FLOOR, `14 h no debería hundirse, fue ${fourteen}`)
-  assert.ok(twelve > fourteen || twelve === fourteen)
+test('dormir de más no se penaliza: una hora extra cuenta como dentro y luego baja muy poco (D-125)', () => {
+  // 15 años: 8–10 h.
+  assert.equal(normalizeSleep(11, 15), 100, '11 h con 15 años es recuperar, no peor que 8 h')
+  assert.equal(normalizeSleep(11, 15), normalizeSleep(8, 15))
+  assert.equal(normalizeSleep(12, 15), 95)
+  assert.equal(normalizeSleep(14, 15), 85)
+  assert.equal(normalizeSleep(16, 15), SLEEP_OVERSHOOT_FLOOR)
+  assert.equal(SLEEP_OVERSHOOT_FLOOR, 80)
+  // Cada edad con su banda: un adulto (7–9 h) con 10 h, también dentro; un niño (9–11 h), con 12 h.
+  assert.equal(normalizeSleep(10, 30), 100)
+  assert.equal(normalizeSleep(11, 30), 95)
+  assert.equal(normalizeSleep(12, 10), 100)
+  assert.equal(normalizeSleep(13, 10), 95)
+  // Dormir poco sigue siendo lo que de verdad baja.
+  assert.ok(normalizeSleep(6, 15) < normalizeSleep(14, 15))
+})
+
+test('la pantalla dice si estás por debajo, dentro o por encima (D-125)', () => {
+  assert.equal(sleepStatus(9, 15), 'within')
+  assert.equal(sleepStatus(10.5, 15), 'above')
+  assert.equal(sleepStatus(7.5, 15), 'below')
+  assert.match(sleepStatusText(12, 15), /^Por encima de tu referencia \(8–10 h\): bien si recuperas sueño/)
+  assert.equal(sleepStatusText(8, 30), 'Dentro de tu referencia (7–9 h)')
+  assert.equal(sleepStatusText(8, 10), 'Por debajo de tu referencia (9–11 h)')
+  assert.equal(sleepStatusText(9, 15), 'Dentro de tu referencia (8–10 h)')
 })
 
 test('la falta de sueño baja de forma progresiva, no de golpe', () => {

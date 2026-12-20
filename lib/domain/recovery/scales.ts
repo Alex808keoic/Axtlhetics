@@ -42,21 +42,24 @@ export function sleepReferenceForAge(age: number): SleepReference {
 export const SLEEP_DEFICIT_FLOOR_HOURS = 4
 
 /**
- * Dormir de más **no** se trata como un problema.
+ * Dormir de más **no** se trata como un problema (D-125, corrige D-009).
  *
- * Por encima de la banda la puntuación baja muy despacio y nunca por debajo de
- * `SLEEP_OVERSHOOT_FLOOR`: dormir 11 h con 15 años sigue siendo buen descanso,
- * no una señal de alarma.
+ * Una noche larga suele ser recuperar sueño atrasado o un entreno: hasta
+ * `SLEEP_OVERSHOOT_GRACE_HOURS` por encima de la banda de su edad cuenta como
+ * dentro (con 15 años, 11 h = 100; un adulto, 10 h = 100). Más allá baja muy
+ * despacio y nunca por debajo de `SLEEP_OVERSHOOT_FLOOR`: dormir mucho a
+ * menudo es una señal que se dice en pantalla, no una recuperación peor.
  */
+export const SLEEP_OVERSHOOT_GRACE_HOURS = 1
 export const SLEEP_OVERSHOOT_PENALTY_PER_HOUR = 5
 export const SLEEP_OVERSHOOT_FLOOR = 80
 
 /**
  * Normaliza horas de sueño a 0–100 usando la referencia de la edad indicada.
  *
- * - Dentro de la banda → 100.
+ * - Dentro de la banda, o hasta una hora por encima → 100.
  * - Por debajo → descenso lineal hasta 0 en `SLEEP_DEFICIT_FLOOR_HOURS`.
- * - Por encima → descenso suave con suelo en `SLEEP_OVERSHOOT_FLOOR`.
+ * - Más por encima → descenso suave con suelo en `SLEEP_OVERSHOOT_FLOOR`.
  */
 export function normalizeSleep(hours: number, age: number): number {
   if (!Number.isFinite(hours) || hours < 0) return 0
@@ -71,7 +74,7 @@ export function normalizeSleep(hours: number, age: number): number {
     return clamp(Math.round(progress * 100), 0, 100)
   }
 
-  const excess = hours - max
+  const excess = Math.max(0, hours - max - SLEEP_OVERSHOOT_GRACE_HOURS)
   const penalty = excess * SLEEP_OVERSHOOT_PENALTY_PER_HOUR
   return clamp(Math.round(100 - penalty), SLEEP_OVERSHOOT_FLOOR, 100)
 }
@@ -137,6 +140,29 @@ export function formatSleepHours(hours: number | null): string {
   const whole = Math.floor(hours)
   const minutes = Math.round((hours - whole) * 60)
   return minutes === 0 ? `${whole}h` : `${whole}h ${minutes}m`
+}
+
+/** Dónde queda lo dormido frente a la referencia de su edad (D-125). */
+export type SleepStatus = 'below' | 'within' | 'above'
+
+export function sleepStatus(hours: number, age: number): SleepStatus {
+  const { min, max } = sleepReferenceForAge(age)
+  if (hours < min) return 'below'
+  if (hours > max) return 'above'
+  return 'within'
+}
+
+/** La línea bajo las horas: «Dentro de tu referencia (8–10 h)», «Por encima…», «Por debajo…». */
+export function sleepStatusText(hours: number, age: number): string {
+  const { label } = sleepReferenceForAge(age)
+  switch (sleepStatus(hours, age)) {
+    case 'within':
+      return `Dentro de tu referencia (${label})`
+    case 'above':
+      return `Por encima de tu referencia (${label}): bien si recuperas sueño; si te pasa a menudo, puede que arrastres cansancio`
+    case 'below':
+      return `Por debajo de tu referencia (${label})`
+  }
 }
 
 /** Escalón del selector de sueño, en horas. */

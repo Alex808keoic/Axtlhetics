@@ -22,7 +22,7 @@ import {
   adjustSleepHours,
   DEFAULT_SLEEP_HOURS,
   formatSleepHours,
-  sleepReferenceForAge,
+  sleepStatusText,
 } from '@/lib/domain/recovery/scales'
 import { fromDayKey } from '@/lib/domain/shared/dates'
 import { useAxtlhetics } from '@/lib/state/store'
@@ -65,7 +65,6 @@ export function RecuperacionScreen() {
   const animatedScore = useCountUp(scoreValue)
 
   const filled = recoveryInputs.hydrationGlasses ?? 0
-  const sleepReference = sleepReferenceForAge(profile?.age ?? 30)
   const dateLabel = fromDayKey(today)
     .toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
     .replace(/^./, (c) => c.toUpperCase())
@@ -133,7 +132,7 @@ export function RecuperacionScreen() {
             tone="sleep"
             label={RECOVERY_FACTOR_LABELS.sleep}
             value={recoveryInputs.sleepHours === null ? null : formatSleepHours(recoveryInputs.sleepHours)}
-            status={recoveryInputs.sleepHours === null ? null : `Referencia ${sleepReference.label}`}
+            status={recoveryInputs.sleepHours === null ? null : sleepStatusText(recoveryInputs.sleepHours, profile?.age ?? 30)}
             expanded={expanded === 'sleep'}
             onToggle={() => toggle('sleep')}
           />

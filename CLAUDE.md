@@ -449,7 +449,7 @@ Your focus goals (D-123, `lib/domain/profile/focus-goals.ts`, `focus-reading.ts`
 
 Without recovery data (D-049; its Inicio check-in card was removed on 2026-10-21, recovery is registered only in Recuperación). Without today's recovery, `unknown_recovery` no longer always means light: it is `TRAINING` (rule `unknown_recovery_normal`, moderate, never hard, «No sé cómo llegas hoy…» and a «Sesión normal, sin apretar de más» closing) unless yesterday or the day before had a registered score below 75 (`facts.recentLowRecovery`, from `context.recentRecovery`, loaded with `recovery.recent(4)`), tomorrow has a high-intensity sport or the training load is high — then `LIGHT_TRAINING` as before.
 
-Input scales, normalization and the "enough data" policy are closed by D-009. They live in `lib/domain/recovery/scales.ts` and `lib/domain/recovery/weights.ts` — change them there, nowhere else. Since D-083, hydration scores against the glasses expected at the record's `updatedAt` (`expectedGlassesFor`: 1 until 9:30, then one more every 90 minutes, 8 at 20:00), so the score never drifts on its own during the day.
+Input scales, normalization and the "enough data" policy are closed by D-009. Since D-125, up to 1 h above the age band still scores 100 (`SLEEP_OVERSHOOT_GRACE_HOURS`), then −5 per hour with floor 80, and Recuperación says below/within/above the reference (`sleepStatusText`). They live in `lib/domain/recovery/scales.ts` and `lib/domain/recovery/weights.ts` — change them there, nowhere else. Since D-083, hydration scores against the glasses expected at the record's `updatedAt` (`expectedGlassesFor`: 1 until 9:30, then one more every 90 minutes, 8 at 20:00), so the score never drifts on its own during the day.
 
 ### AXIS visual identity
 
