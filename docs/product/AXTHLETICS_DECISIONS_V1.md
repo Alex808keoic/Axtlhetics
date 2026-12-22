@@ -3263,7 +3263,7 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **«No aguanto más» / «no puedo más»**: con algo del entreno detrás, nada; con algo de la vida («con todo», «con mi vida») o con otra cosa que no es del entreno, crisis; a secas, en el chat crisis y en el entreno una pregunta (`CRISIS_PROBE_TEXT`: «¿Lo dices por el ejercicio o por algo más? Si es algo más, puedes llamar al 024, gratis y 24 h.»). Con una señal clara antes en el chat del entreno, o si la respuesta a la pregunta no deja claro que era el ejercicio, el mensaje completo.
 - **Chat del entreno** (`workoutCrisisReply`, en el store antes que cualquier otra cosa, también sin ejercicio en curso): texto fijo con el 024 y el 112, sin IA, sin nota y sin cambio de ejercicio; el entreno no se corta.
 - **Tests**: `crisis.test.ts` (frases que deben saltar, incluidas las que fallaban; frases del día a día que no), `crisis-conversation.test.ts` (chat completo con una IA falsa: texto de crisis y 0 llamadas, con y sin datos de la semana y en negociación) y `workout-chat.test.ts`.
-- **Pendiente de aprobar**: el mismo aviso en la nota de salud (D-064) y en «Tus enfoques» (D-123), sin impedir guardar.
+- **Nota de salud (D-064) y «Tus enfoques» (D-123)**: con señal de crisis el texto **no se envía a la IA esa vez** (se lee en el dispositivo, `crisis: true` en la lectura) y se guarda normalmente; debajo del cuadro de texto aparece la tarjeta de aviso (`CRISIS_NOTICE_TEXT`, `components/crisis-help.tsx` `CrisisNotice`) con el botón «Llamar al 024» (`tel:024`, `CallCrisisLine`), el mismo en toda la app.
 
 ## Decisiones pendientes
 

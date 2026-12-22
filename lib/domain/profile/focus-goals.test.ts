@@ -240,3 +240,18 @@ test('D-124: el lejano pasa a principal a 10 semanas de su fecha aunque el otro 
   const same = goal({ id: 'chest', groups: ['pecho'], deadline: '2027-06-20' })
   assert.deepEqual(focusPlan([arms, same], TODAY).map((item) => item.phase), ['principal', 'principal'])
 })
+
+test('D-127: con señal de crisis el enfoque no sale del dispositivo, se avisa y se lee aquí', async () => {
+  let calls = 0
+  const read = createFocusReader('/api', (async () => {
+    calls += 1
+    return new Response(JSON.stringify({ text: 'ok', action: { groups: ['espalda'], aesthetic: false, horizon: null } }))
+  }) as unknown as typeof fetch)
+  const reading = await read('quiero brazos más fuertes porque soy una carga para todos')
+  assert.equal(calls, 0)
+  assert.equal(reading.crisis, true)
+  assert.equal(reading.source, 'local')
+  const normal = await read('quiero una espalda más fuerte')
+  assert.equal(calls, 1)
+  assert.equal(normal.crisis, undefined)
+})

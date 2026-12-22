@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { ChoiceGroup, MultiChoiceGroup, PrimaryButton } from '@/components/profile/controls'
+import { CrisisNotice } from '@/components/crisis-help'
 import {
   canAddFocusGoal,
   deadlineFor,
@@ -223,6 +224,8 @@ function FocusForm({ today, age }: { today: DayKey; age: number | null }) {
         }}
         className="w-full resize-none rounded-2xl border border-transparent bg-surface px-4 py-3 text-callout leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:border-primary"
       />
+      {/* Riesgo para la vida (D-127): el aviso, sin impedir guardar; esa vez el texto no sale del dispositivo. */}
+      {reading?.crisis && <CrisisNotice className="mt-3 mb-1" />}
 
       <ChoiceGroup label="Para cuándo" options={HORIZON_OPTIONS} value={horizon} onChange={setHorizon} />
       {horizon === 'fecha' && (

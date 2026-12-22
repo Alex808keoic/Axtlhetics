@@ -86,3 +86,20 @@ test('la nota se guarda con el resto de la salud, con un tope de longitud', () =
   assert.ok(!isHealthScreen({ flags: [], cleared: false, note: 'x'.repeat(MAX_HEALTH_NOTE_LENGTH + 1) }))
   assert.ok(!isHealthScreen({ flags: [], cleared: false, note: 3 }))
 })
+
+test('D-127: con señal de crisis la nota no sale del dispositivo, se avisa y se lee aquí', async () => {
+  let calls = 0
+  const read = createHealthNoteReader('/api/axis-ai', (async () => {
+    calls += 1
+    return new Response(JSON.stringify({ text: 'ok', action: { zones: ['cuello'], flags: [] } }))
+  }) as unknown as typeof fetch)
+  const reading = await read('Me duele la rodilla y a veces me hago daño en los brazos')
+  assert.equal(calls, 0)
+  assert.equal(reading.crisis, true)
+  assert.equal(reading.source, 'local')
+  assert.deepEqual(reading.zones, ['rodilla'])
+  // Sin señal, como siempre: va al modelo y no lleva aviso.
+  const normal = await read('Me duele el cuello')
+  assert.equal(calls, 1)
+  assert.equal(normal.crisis, undefined)
+})

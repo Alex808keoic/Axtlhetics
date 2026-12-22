@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { ChoiceGroup } from '@/components/profile/controls'
+import { CrisisNotice } from '@/components/crisis-help'
 import { describeHealthReading, hasNewFlag, type HealthReading } from '@/lib/domain/profile/health-note'
 import {
   MAX_HEALTH_NOTE_LENGTH,
@@ -160,6 +161,9 @@ export function HealthNote({
             AXIS lo lee con su modelo de lenguaje para entenderlo. No se guarda fuera de tu dispositivo.
           </p>
 
+          {/* Riesgo para la vida (D-127): el aviso, sin impedir guardar; esa vez el texto no sale del dispositivo. */}
+          {reading?.crisis && note === readText.trim() && <CrisisNotice className="mt-3" />}
+
           {note.length > 0 && note !== readText.trim() && (
             <button
               type="button"
@@ -176,7 +180,7 @@ export function HealthNote({
               {describeHealthReading(reading).map((line) => (
                 <p key={line}>{line}</p>
               ))}
-              {reading.source === 'local' && (
+              {reading.source === 'local' && !reading.crisis && (
                 <p className="text-muted-foreground">Sin conexión con AXIS lo he leído de forma sencilla: revisa que esté bien.</p>
               )}
             </div>

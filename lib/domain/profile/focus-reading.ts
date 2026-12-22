@@ -14,6 +14,7 @@
  * corrige y lo confirma.
  */
 
+import { detectCrisis } from '../axis/conversation/crisis'
 import { listNames } from '../shared/text'
 import { MUSCLE_GROUP_LABELS, type MuscleGroup } from '../workouts/types'
 import {
@@ -31,6 +32,8 @@ export type FocusReading = {
   horizon: Exclude<FocusHorizon, 'fecha'> | null
   /** `model`: lo leyó el modelo; `local`: la lista de palabras. */
   source: 'model' | 'local'
+  /** Hay señal de riesgo para la vida (D-127): se avisa, se lee solo en el dispositivo y se guarda igual. */
+  crisis?: boolean
 }
 
 /** La intención con la que viaja por la ruta: no es ninguna de la conversación. */
@@ -161,6 +164,8 @@ export function createFocusReader(
 ): (text: string) => Promise<FocusReading> {
   return async (text) => {
     const local = detectFocusReading(text)
+    // Con señal de crisis (D-127) el texto no sale del dispositivo esa vez: se lee aquí y se avisa.
+    if (detectCrisis(text)) return { ...local, crisis: true }
     const timeout = new AbortController()
     const timer = setTimeout(() => timeout.abort(), FOCUS_READING_TIMEOUT_MS)
     try {

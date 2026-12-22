@@ -13,6 +13,7 @@
  * se entiende, la nota se lee aquí con una lista de palabras (`detectHealthNote`).
  */
 
+import { detectCrisis } from '../axis/conversation/crisis'
 import { listNames } from '../shared/text'
 import { CARE_ZONE_LABELS, CARE_ZONE_ORDER, type CareZone } from './types'
 import { HEALTH_QUESTION_LABELS, HEALTH_QUESTION_ORDER, MAX_HEALTH_NOTE_LENGTH, type HealthQuestion } from './screening'
@@ -22,6 +23,8 @@ export type HealthReading = {
   flags: HealthQuestion[]
   /** `model`: la leyó el modelo; `local`: la lista de palabras, sin conexión o con la ruta caída. */
   source: 'model' | 'local'
+  /** Hay señal de riesgo para la vida (D-127): se avisa, se lee solo en el dispositivo y se guarda igual. */
+  crisis?: boolean
 }
 
 /** La intención con la que viaja por la ruta: no es ninguna de la conversación. */
@@ -132,6 +135,8 @@ export function createHealthNoteReader(
   fetchImpl: typeof fetch = (...args) => fetch(...args),
 ): (note: string) => Promise<HealthReading> {
   return async (note) => {
+    // Con señal de crisis (D-127) el texto no sale del dispositivo esa vez: se lee aquí y se avisa.
+    if (detectCrisis(note)) return { ...detectHealthNote(note), crisis: true }
     const timeout = new AbortController()
     const timer = setTimeout(() => timeout.abort(), HEALTH_NOTE_TIMEOUT_MS)
     try {

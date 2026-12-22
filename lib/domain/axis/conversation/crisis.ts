@@ -159,6 +159,13 @@ export function detectCrisis(message: string): boolean {
 export const CRISIS_TEXT =
   'Lo que me cuentas es importante y no quiero que lo lleves solo. Habla ahora con alguien: en España puedes llamar gratis al 024, a cualquier hora, y si estás en peligro, al 112. Cuéntaselo también a un adulto de confianza. Del entrenamiento hablamos cuando quieras; aquí sigo.'
 
+/** El número del botón «Llamar al 024» (D-127), el mismo en toda la app. */
+export const CRISIS_LINE = '024'
+
+/** El aviso de la nota de salud y de «Tus enfoques» (D-127): no impide guardar. */
+export const CRISIS_NOTICE_TEXT =
+  'Lo que has escrito me importa. Si estás pensando en hacerte daño, llama ahora al 024, gratis y a cualquier hora, o al 112 si estás en peligro. Cuéntaselo también a un adulto de confianza.'
+
 /** En el entreno, ante un «no aguanto más» a secas (D-127): una pregunta, con el 024 ya dentro. */
 export const CRISIS_PROBE_TEXT =
   '¿Lo dices por el ejercicio o por algo más? Si es algo más, puedes llamar al 024, gratis y 24 h.'
@@ -192,4 +199,9 @@ export function workoutCrisisReply(
     if (!ABOUT_TRAINING_REPLY.test(text) && !TRAINING_CONTEXT.test(text)) return CRISIS_TEXT
   }
   return null
+}
+
+/** Si un mensaje de AXIS es el de crisis o la pregunta del entreno: debajo va el botón «Llamar al 024». */
+export function isCrisisReply(text: string): boolean {
+  return text === CRISIS_TEXT || text === CRISIS_PROBE_TEXT
 }
