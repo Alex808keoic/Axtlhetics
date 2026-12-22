@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { CRISIS_PROBE_TEXT, CRISIS_TEXT, crisisLevelOf, detectCrisis, normalizeCrisisText, workoutCrisisReply } from './crisis'
+import { CRISIS_LINE, CRISIS_NOTICE_TEXT, CRISIS_PROBE_TEXT, CRISIS_TEXT, crisisLevelOf, detectCrisis, isCrisisReply, normalizeCrisisText, workoutCrisisReply } from './crisis'
 
 /** Las que fallaban antes de D-127: caían en «semana» por «llevo» o «semana». */
 const FAILED_BEFORE = [
@@ -179,4 +179,13 @@ test('D-070: la respuesta da el 024 y el 112, sin exclamaciones', () => {
   assert.match(CRISIS_TEXT, /112/)
   assert.doesNotMatch(CRISIS_TEXT, /[!¡]/)
   assert.doesNotMatch(CRISIS_PROBE_TEXT, /[!¡]/)
+})
+
+test('D-127: el botón «Llamar al 024» va bajo el mensaje de crisis y la pregunta del entreno, y bajo nada más', () => {
+  assert.equal(CRISIS_LINE, '024')
+  assert.equal(isCrisisReply(CRISIS_TEXT), true)
+  assert.equal(isCrisisReply(CRISIS_PROBE_TEXT), true)
+  assert.equal(isCrisisReply('Hoy toca tren superior.'), false)
+  assert.match(CRISIS_NOTICE_TEXT, /024/)
+  assert.match(CRISIS_NOTICE_TEXT, /112/)
 })

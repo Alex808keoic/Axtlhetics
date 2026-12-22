@@ -3264,6 +3264,7 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Chat del entreno** (`workoutCrisisReply`, en el store antes que cualquier otra cosa, también sin ejercicio en curso): texto fijo con el 024 y el 112, sin IA, sin nota y sin cambio de ejercicio; el entreno no se corta.
 - **Tests**: `crisis.test.ts` (frases que deben saltar, incluidas las que fallaban; frases del día a día que no), `crisis-conversation.test.ts` (chat completo con una IA falsa: texto de crisis y 0 llamadas, con y sin datos de la semana y en negociación) y `workout-chat.test.ts`.
 - **Nota de salud (D-064) y «Tus enfoques» (D-123)**: con señal de crisis el texto **no se envía a la IA esa vez** (se lee en el dispositivo, `crisis: true` en la lectura) y se guarda normalmente; debajo del cuadro de texto aparece la tarjeta de aviso (`CRISIS_NOTICE_TEXT`, `components/crisis-help.tsx` `CrisisNotice`) con el botón «Llamar al 024» (`tel:024`, `CallCrisisLine`), el mismo en toda la app.
+- **Chat y chat del entreno**: el mismo botón «Llamar al 024» bajo el mensaje de crisis y bajo la pregunta del entreno (`isCrisisReply`).
 
 ## Decisiones pendientes
 
