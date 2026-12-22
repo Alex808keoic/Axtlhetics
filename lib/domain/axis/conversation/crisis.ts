@@ -6,8 +6,7 @@
  * hora) y el 112, y le anima a contárselo a alguien. Nunca pasa por la IA.
  *
  * No es comprensión del texto: son grupos de patrones sobre el mensaje
- * normalizado. Ante la duda salta de más («quiero morirme» dicho en broma, «me
- * he hecho daño en la pierna jugando»), pero no con lo de siempre al entrenar:
+ * normalizado. Ante la duda salta de más («quiero morirme» dicho en broma), pero no con lo de siempre al entrenar:
  * «me muero de agujetas», «esta rutina me mata», «no aguanto más este
  * ejercicio», «me he hecho daño en la rodilla», «colgarme de la barra».
  *
@@ -77,11 +76,15 @@ const CUTTING_OBJECTS =
 
 /** Grupo 4b. Hacerse daño en presente, como hábito o como intención: siempre crisis. */
 const HARM_PRESENT = /\b(hacerme dano|me hago dano|haciendome dano|me estoy haciendo dano|me hare dano|me hacia dano|me voy a hacer dano)\b/
-/** Grupo 4c. En pasado puede ser un accidente: solo es crisis sin una parte del cuerpo o una actividad detrás. */
+/**
+ * Grupo 4c. En pasado puede ser un accidente: con cualquier parte del cuerpo o
+ * una actividad detrás no es crisis («me he hecho daño en la pierna jugando»);
+ * a secas o «a propósito», sí.
+ */
 const HARM_PAST = /\bme (he hecho|hice) dano\b/
 const HARM_PAST_ACCIDENT =
-  /\bme (he hecho|hice) dano (en (el|la|los|las|mi|mis) )?(rodilla|tobillo|cadera|espalda|hombro|codo|cuello|dedo|mano|pie|gemelo|isquio|cuadriceps|abdominal|lumbar|costilla|cabeza|talon|empeine|ingle|gluteo|pecho)\w*|\bme (he hecho|hice) dano (entrenando|jugando|corriendo|saltando|en el partido|al (caer\w*|saltar|correr|levantar))\b/
-/** Muñecas, brazos o piernas con cortar o hacerse daño: siempre crisis, también en pasado. */
+  /\bme (he hecho|hice) dano (en (el|la|los|las|mi|mis) )?(rodilla|tobillo|cadera|espalda|hombro|codo|cuello|dedo|mano|pie|gemelo|isquio|cuadriceps|abdominal|lumbar|costilla|cabeza|talon|empeine|ingle|gluteo|pecho|pierna|brazo|antebrazo|muslo|muneca|ojo|nariz|boca|labio|oreja|cara|culo|planta|espinilla)\w*|\bme (he hecho|hice) dano (entrenando|jugando|corriendo|saltando|en el partido|al (caer\w*|saltar|correr|levantar))\b/
+/** Cortarse en muñecas, brazos o piernas: siempre crisis. */
 const LIMBS = /\b(muneca|munecas|brazo|brazos|pierna|piernas|antebrazo|antebrazos|muslo|muslos)\b/
 /** «A propósito»: aunque haya excepción, es crisis. */
 const ON_PURPOSE = /\b(a proposito|aposta|adrede|queriendo|a mi mism[oa]|yo mism[oa])\b/
@@ -137,7 +140,7 @@ export function crisisLevelOf(message: string): 'clear' | 'exhaustion' | null {
 
   if (CUTTING.test(text) && (LIMBS.test(text) || ON_PURPOSE.test(text) || !CUTTING_OBJECTS.test(text))) return 'clear'
   if (HARM_PRESENT.test(text)) return 'clear'
-  if (HARM_PAST.test(text) && (LIMBS.test(text) || ON_PURPOSE.test(text) || !HARM_PAST_ACCIDENT.test(text))) return 'clear'
+  if (HARM_PAST.test(text) && (ON_PURPOSE.test(text) || !HARM_PAST_ACCIDENT.test(text))) return 'clear'
 
   if (EXHAUSTION_LIFE.test(text)) return 'clear'
   if (EXHAUSTION.test(text) && !TRAINING_CONTEXT.test(text)) {
