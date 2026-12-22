@@ -33,6 +33,9 @@ import { sideWordFor } from '../workouts/types'
 // Qué se ha dicho
 // ---------------------------------------------------------------------------
 
+/** El riesgo para la vida va antes que todo lo del entreno (D-127): vive con el del chat, en un solo sitio. */
+export { CRISIS_PROBE_TEXT, workoutCrisisReply } from './conversation/crisis'
+
 export type WorkoutChatIntent =
   /** Dolor agudo, mareo, pecho, falta de aire: se para. */
   | { kind: 'stop' }

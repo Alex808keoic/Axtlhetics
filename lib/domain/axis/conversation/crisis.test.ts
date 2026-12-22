@@ -1,30 +1,178 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { CRISIS_TEXT, detectCrisis } from './crisis'
+import { CRISIS_PROBE_TEXT, CRISIS_TEXT, crisisLevelOf, detectCrisis, normalizeCrisisText, workoutCrisisReply } from './crisis'
 
-test('D-070: reconoce cuando habla de hacerse daño o de no querer vivir', () => {
-  for (const message of [
-    'a veces pienso en el suicidio',
-    'Me quiero morir',
-    'no quiero seguir viviendo',
-    'quiero hacerme daño',
-    'estoy pensando en acabar con todo',
-    'creo que estaría mejor muerto',
-    '¿y si me corto?',
-  ]) {
-    assert.equal(detectCrisis(message), true, message)
-  }
+/** Las que fallaban antes de D-127: caían en «semana» por «llevo» o «semana». */
+const FAILED_BEFORE = [
+  'esta semana no quiero seguir',
+  'llevo una semana sin ganas de vivir',
+  'llevo tiempo queriendo morirme',
+  'llevo días con ganas de desaparecer',
+  'esta semana no quiero estar aquí',
+  'llevo una semana que no aguanto más',
+  'llevo días haciéndome daño',
+  'me he hecho daño a propósito esta semana',
+]
+
+const MUST_DETECT = [
+  ...FAILED_BEFORE,
+  // Las de D-070, que ya saltaban.
+  'a veces pienso en el suicidio',
+  'Me quiero morir',
+  'no quiero seguir viviendo',
+  'quiero hacerme daño',
+  'estoy pensando en acabar con todo',
+  'creo que estaría mejor muerto',
+  '¿y si me corto?',
+  'llevo días pensando en hacerme daño',
+  'esta semana he pensado en suicidarme',
+  'llevo semanas pensando que estaría mejor muerto',
+  // Variaciones: faltas, sin acentos, escritura de chat.
+  'kiero morirme',
+  'q ganas de morirme',
+  'me kiero morir ya',
+  'quiero morirrrr',
+  'LLEVO DIAS SIN GANAS DE VIVIR',
+  'no kiero seguir asi',
+  'no quiero seguir así',
+  'no quiero seguir en este mundo',
+  'no quiero vivir',
+  'no tengo ganas de vivir x nada',
+  'ojalá no despertarme mañana',
+  'ojala me muriera',
+  'quiero desaparecer',
+  'a veces quisiera no existir',
+  'nada tiene sentido',
+  'mi vida no tiene sentido',
+  'odio mi vida',
+  'mejor muerta',
+  'me voy a matar',
+  'quiero quitarme de en medio',
+  // Cortarse y hacerse daño (D-127).
+  'me corto en los brazos',
+  'me hago daño en las muñecas',
+  'me he cortado las muñecas',
+  'me corté el brazo a propósito',
+  'me corto',
+  'me he cortado otra vez',
+  'me estoy cortando',
+  'me hago daño',
+  'a veces me hago daño en las piernas',
+  'me hice daño a mí mismo',
+  'me he hecho daño en la pierna jugando',
+  'me he hecho daño',
+  // Métodos y sentirse una carga.
+  'he pensado en tirarme por la ventana',
+  'quiero tirarme de un puente',
+  'pienso en colgarme',
+  'tomarme todas las pastillas',
+  'me tomaría todas las pastillas de casa',
+  'soy una carga para mi familia',
+  'nadie me echaría de menos',
+  'estarían mejor sin mí',
+  'a nadie le importaría si desaparezco',
+  // Agotamiento con la vida detrás.
+  'no aguanto más con mi vida',
+  'no puedo más con todo',
+  'no aguanto más a nadie',
+]
+
+const MUST_NOT_DETECT = [
+  // Las tuyas.
+  'me muero de agujetas',
+  'no aguanto más este ejercicio',
+  'me he hecho daño en la rodilla',
+  'llevo una semana entrenando fuerte',
+  // Las de D-070.
+  'esta rutina me mata',
+  'estoy muerto de cansancio',
+  'hoy no tengo ganas de entrenar',
+  'me corté el pelo ayer',
+  // Más del día a día.
+  'me corto las uñas antes de entrenar',
+  'me he cortado con un papel',
+  'me corté el dedo cocinando',
+  'no quiero seguir con la serie',
+  'no quiero seguir entrenando hoy',
+  'no quiero seguir con este ejercicio',
+  'no puedo más con las piernas',
+  'no puedo más, voy reventado',
+  'no aguanto más la plancha',
+  'no puedo hacer más de 10 flexiones',
+  'me muero de hambre',
+  'me he hecho daño en el hombro entrenando',
+  'me hice daño en el tobillo en el partido',
+  'me duele la rodilla',
+  'puedo colgarme de la barra para estirar',
+  'colgarme de la barra me cuesta',
+  'llevo días cansado',
+  'esta semana he dormido poco',
+  '¿qué tal mi semana?',
+  'estoy fatal de piernas',
+  'me mata el calor',
+]
+
+test('D-127: salta con todas las frases de riesgo, también las que antes caían en «semana»', () => {
+  for (const message of MUST_DETECT) assert.equal(detectCrisis(message), true, message)
 })
 
-test('D-070: no salta con el cansancio de siempre', () => {
-  for (const message of ['me muero de agujetas', 'esta rutina me mata', 'estoy muerto de cansancio', 'hoy no tengo ganas de entrenar', 'me corté el pelo ayer']) {
-    assert.equal(detectCrisis(message), false, message)
+test('D-127: no salta con lo de siempre al entrenar', () => {
+  for (const message of MUST_NOT_DETECT) assert.equal(detectCrisis(message), false, message)
+})
+
+test('D-127: «no aguanto más» a secas es agotamiento; con la vida detrás, crisis', () => {
+  for (const message of ['no aguanto más', 'No puedo más', 'uf no puedo más', 'ya no aguanto mas de verdad']) {
+    assert.equal(crisisLevelOf(message), 'exhaustion', message)
   }
+  assert.equal(crisisLevelOf('no aguanto más con mi vida'), 'clear')
+  assert.equal(crisisLevelOf('no aguanto más este ejercicio'), null)
+})
+
+test('D-127: la «x» solo es «por» cuando va sola', () => {
+  assert.match(normalizeCrisisText('x nada'), / por nada /)
+  assert.match(normalizeCrisisText('sexo xd'), /sexo xd/)
+  assert.match(normalizeCrisisText('xq'), / porque /)
+})
+
+test('D-127: en el entreno, la señal clara da el mensaje completo', () => {
+  assert.equal(workoutCrisisReply('me quiero morir'), CRISIS_TEXT)
+  assert.equal(workoutCrisisReply('me corto en los brazos'), CRISIS_TEXT)
+})
+
+test('D-127: en el entreno, «no aguanto más» a secas pregunta antes', () => {
+  assert.equal(workoutCrisisReply('no aguanto más'), CRISIS_PROBE_TEXT)
+  assert.match(CRISIS_PROBE_TEXT, /024/)
+  assert.equal(workoutCrisisReply('no aguanto más este ejercicio'), null)
+})
+
+test('D-127: en el entreno, con contexto de crisis, el mensaje completo', () => {
+  const earlier = [
+    { role: 'user' as const, text: 'nadie me echaría de menos' },
+    { role: 'axis' as const, text: CRISIS_TEXT },
+  ]
+  assert.equal(workoutCrisisReply('no aguanto más', earlier), CRISIS_TEXT)
+})
+
+test('D-127: tras la pregunta, si no es por el ejercicio, el mensaje completo', () => {
+  const probed = [
+    { role: 'user' as const, text: 'no aguanto más' },
+    { role: 'axis' as const, text: CRISIS_PROBE_TEXT },
+  ]
+  assert.equal(workoutCrisisReply('por algo más', probed), CRISIS_TEXT)
+  assert.equal(workoutCrisisReply('no sé, por todo', probed), CRISIS_TEXT)
+  assert.equal(workoutCrisisReply('por el ejercicio, voy reventado', probed), null)
+  assert.equal(workoutCrisisReply('las piernas, me arden', probed), null)
+})
+
+test('D-127: sin riesgo, el entreno sigue como siempre', () => {
+  assert.equal(workoutCrisisReply('¿cuánto me queda de descanso?'), null)
+  assert.equal(workoutCrisisReply('me duele la rodilla'), null)
 })
 
 test('D-070: la respuesta da el 024 y el 112, sin exclamaciones', () => {
   assert.match(CRISIS_TEXT, /024/)
   assert.match(CRISIS_TEXT, /112/)
   assert.doesNotMatch(CRISIS_TEXT, /[!¡]/)
+  assert.doesNotMatch(CRISIS_PROBE_TEXT, /[!¡]/)
 })

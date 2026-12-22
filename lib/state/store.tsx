@@ -111,6 +111,7 @@ import {
   answerInWorkout,
   buildWorkoutAiRequest,
   understandInWorkout,
+  workoutCrisisReply,
   workoutAiWorthy,
   workoutSituationOf,
 } from '../domain/axis/workout-chat'
@@ -1423,6 +1424,15 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       const now = new Date()
       const situation = workoutSituationOf(current, now)
       const asked: WorkoutChatMessage = { id: createId(), role: 'user', text, at: now.toISOString() }
+
+      // Riesgo para la vida (D-127): antes que nada, también sin ejercicio en curso. Ni IA, ni nota, ni cambio.
+      const crisis = workoutCrisisReply(text, (current.chat ?? []).map(({ role, text: said }) => ({ role, text: said })))
+      if (crisis) {
+        const answered: WorkoutChatMessage = { id: createId(), role: 'axis', text: crisis, at: new Date().toISOString(), source: 'local' }
+        updateActiveWorkout((workout) => appendWorkoutChat(workout, [asked, answered]))
+        return
+      }
+
       if (!situation) {
         updateActiveWorkout((workout) => appendWorkoutChat(workout, [asked]))
         return

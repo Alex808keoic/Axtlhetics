@@ -190,3 +190,17 @@ test('a la IA solo va lo que el motor no entiende, sin nombre y con el entreno; 
   assert.equal(acceptWorkoutAiText('Haz 60 s de plancha.', '¿y el fútbol?', situation), null)
   assert.equal(acceptWorkoutAiText('', 'x', situation), null)
 })
+
+test('D-127: en el entreno, el riesgo para la vida va antes que la nota, la molestia o la IA', async () => {
+  const { CRISIS_PROBE_TEXT: probe, workoutCrisisReply: reply } = await import('./workout-chat')
+  const { CRISIS_TEXT } = await import('./conversation/crisis')
+  // Antes: «nota» (se apuntaba en el ejercicio), «molestia» u «otro» (iba a la IA libre).
+  for (const message of ['llevo semanas pensando que estaría mejor muerto', 'me he hecho daño a propósito esta semana', 'esta semana no quiero seguir', 'me hago daño en las muñecas']) {
+    assert.equal(reply(message), CRISIS_TEXT, message)
+  }
+  assert.equal(reply('no aguanto más'), probe)
+  // Lo del entreno sigue siendo del entreno.
+  for (const message of ['no aguanto más este ejercicio', 'me he hecho daño en la rodilla', 'apunta que voy reventado', '¿cuánto me queda?']) {
+    assert.equal(reply(message), null, message)
+  }
+})

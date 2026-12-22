@@ -3255,6 +3255,16 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - Se leen **sin cuenta ni suscripción**: como `AccessGate` envuelve todo el layout (D-122), deja pasar esas tres rutas (`isLegalPath`).
 - Texto común en `lib/legal/content.ts` (titular Alex Gisbert Salminen, alexgisbertsalminen@gmail.com, reembolso en 14 días desde el primer pago); lo propio de AXTHLETICS en `lib/legal/app.ts`: datos del dispositivo, copia en la nube, resumen para AXIS, IA (Cloudflare → Groq), recordatorios (Upstash) y el aviso de que no es consejo médico. Si cambia lo que sale del dispositivo (§8 de CLAUDE.md), se actualiza `app.ts`.
 
+## D-127 — Crisis: reglas por grupos, también en el chat del entreno
+
+**Fecha:** 2026-12-22 · **Estado:** implementada · Pedido por Alex tras la auditoría de la IA: frases como «esta semana no quiero seguir» o «llevo días haciéndome daño» recibían el resumen de la semana, porque la detección de D-070 era una lista de frases exactas y lo que no estaba caía en «semana» por «llevo» o «semana». Y el chat del entreno (D-104) no comprobaba crisis: esas frases iban a la IA libre o se apuntaban como nota. **Amplía** D-070 (bloque 3). Ante la duda, salta de más.
+
+- **Reglas** (`conversation/crisis.ts`, `crisisLevelOf`): grupos de patrones sobre el texto normalizado (sin acentos ni signos, letras repetidas reducidas, «k» → «qu», «q» y «x» sueltas → «que» y «por», «xq» → «porque»): lo explícito (suicidio, autolesión, matarme…), querer morir o desaparecer, no querer seguir o vivir (salvo «no quiero seguir con la serie» y similares, con algo del entreno detrás), cortarse (siempre, salvo el pelo, las uñas, la barba, un papel o cocinando), hacerse daño (en presente o como hábito siempre; en pasado solo es accidente con una parte del cuerpo o una actividad detrás: «me he hecho daño en la rodilla»), muñecas, brazos, piernas o muslos con cortarse o hacerse daño (siempre), «a propósito» (siempre), métodos (tirarse por o de, colgarse —salvo de la barra—, todas las pastillas, sobredosis) y sentirse una carga («soy una carga», «nadie me echaría de menos», «estarían mejor sin mí»).
+- **«No aguanto más» / «no puedo más»**: con algo del entreno detrás, nada; con algo de la vida («con todo», «con mi vida») o con otra cosa que no es del entreno, crisis; a secas, en el chat crisis y en el entreno una pregunta (`CRISIS_PROBE_TEXT`: «¿Lo dices por el ejercicio o por algo más? Si es algo más, puedes llamar al 024, gratis y 24 h.»). Con una señal clara antes en el chat del entreno, o si la respuesta a la pregunta no deja claro que era el ejercicio, el mensaje completo.
+- **Chat del entreno** (`workoutCrisisReply`, en el store antes que cualquier otra cosa, también sin ejercicio en curso): texto fijo con el 024 y el 112, sin IA, sin nota y sin cambio de ejercicio; el entreno no se corta.
+- **Tests**: `crisis.test.ts` (frases que deben saltar, incluidas las que fallaban; frases del día a día que no), `crisis-conversation.test.ts` (chat completo con una IA falsa: texto de crisis y 0 llamadas, con y sin datos de la semana y en negociación) y `workout-chat.test.ts`.
+- **Pendiente de aprobar**: el mismo aviso en la nota de salud (D-064) y en «Tus enfoques» (D-123), sin impedir guardar.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.
