@@ -19,9 +19,9 @@ import { loadsCareZone } from '../workouts/joints'
 import { sorenessOfFocus, worksSoreMuscle, type SoreMuscle } from '../workouts/soreness'
 import { chosenLevel } from '../workouts/levels'
 import { CARDIO_MAX_MINUTES, cardioMinutesFor } from '../workouts/cardio'
-import { isIsolation, isPatternFallback, patternOf, warmupFamilyOf, type MovementPattern } from '../workouts/patterns'
+import { EXERCISE_PATTERNS, isIsolation, isPatternFallback, patternOf, warmupFamilyOf, type MovementPattern } from '../workouts/patterns'
 import { laggingSubgroups, subgroupsOf, type Subgroup } from '../workouts/subgroups'
-import type { DayKey } from '../shared/dates'
+import { addDays, type DayKey } from '../shared/dates'
 import { clamp } from '../shared/ids'
 import {
   EXERCISE_CATALOG,
@@ -508,6 +508,79 @@ function withPriority(
   }
   return result
 }
+
+/**
+ * Lo que un entrenador no deja sin hacer en una semana (D-142): abdominales dos
+ * días, gemelos uno y zancada uno. El salto de quien hace deporte ocupa el
+ * último hueco de la sesión, y era siempre el suyo.
+ */
+const WEEKLY_CORE_SESSIONS = 2
+
+type MissingBasics = { core: boolean; calves: boolean; lunge: boolean }
+
+function missingBasics(history: readonly WorkoutSession[], today: DayKey): MissingBasics {
+  const from = addDays(today, -6)
+  const recent = history.filter((session) => session.dayKey >= from && session.dayKey < today)
+  const sessionsWith = (pattern: MovementPattern) =>
+    recent.filter((session) =>
+      session.exercises.some(
+        (exercise) => !exercise.phase && exercise.sets.some((set) => set.completed) && EXERCISE_PATTERNS[exercise.exerciseId] === pattern,
+      ),
+    ).length
+  const core = sessionsWith('core')
+  const calves = sessionsWith('gemelos') === 0
+  return {
+    // Con un día de abdominales hecho, el siguiente hueco es de los gemelos, y luego otra vez de los abdominales.
+    core: core < WEEKLY_CORE_SESSIONS,
+    calves: calves && core > 0,
+    // La zancada alterna con la sentadilla: solo entra si la sentadilla ya se hizo.
+    lunge: sessionsWith('zancada') === 0 && sessionsWith('sentadilla') > 0,
+  }
+}
+
+type BasicsOptions = {
+  missing: MissingBasics
+  pool: readonly Exercise[]
+  keep: readonly string[]
+  adapt: (exercise: Exercise) => Exercise
+  usage: Map<string, ExerciseUsage>
+  exhausted: (exercise: Exercise) => boolean
+}
+
+/** El menos usado de un patrón. Bajar de nivel no puede cambiar el patrón: la zancada fácil era una sentadilla. */
+function basicOf(pattern: MovementPattern, selected: readonly Exercise[], { pool, adapt, usage, exhausted }: BasicsOptions): Exercise | null {
+  const variants = pool
+    .filter((exercise) => patternOf(exercise) === pattern && !exhausted(exercise))
+    .map((exercise) => {
+      const variant = adapt(exercise)
+      return patternOf(variant) === pattern ? variant : exercise
+    })
+    .filter((exercise) => !selected.some((other) => other.id === exercise.id))
+  return leastUsed(variants, usage)
+}
+
+const hasPattern = (selected: readonly Exercise[], pattern: MovementPattern) => selected.some((exercise) => patternOf(exercise) === pattern)
+
+/** La zancada de la semana ocupa el sitio de la sentadilla (D-142). */
+function withWeeklyLunge(selected: readonly Exercise[], options: BasicsOptions): Exercise[] {
+  const result = [...selected]
+  if (!options.missing.lunge || hasPattern(result, 'zancada')) return result
+  const slot = result.findIndex((exercise) => patternOf(exercise) === 'sentadilla' && !options.keep.includes(exercise.id))
+  const lunge = slot >= 0 ? basicOf('zancada', result, options) : null
+  if (lunge) result[slot] = lunge
+  return result
+}
+
+/** Los gemelos o los abdominales que faltan esta semana: uno por sesión (D-142). */
+function missingBasicFor(selected: readonly Exercise[], options: BasicsOptions): Exercise | null {
+  const calves = options.missing.calves && !hasPattern(selected, 'gemelos') ? basicOf('gemelos', selected, options) : null
+  if (calves) return calves
+  return options.missing.core && !hasPattern(selected, 'core') ? basicOf('core', selected, options) : null
+}
+
+/** Las series de ese añadido, y desde cuántos minutos cabe: en una sesión corta van los compuestos (D-073). */
+const BASIC_SETS = 2
+const MIN_MINUTES_FOR_BASIC = 40
 
 /** Las sesiones de fuerza: las únicas en las que un enfoque mete su zona (D-123). */
 const FOCUS_STRENGTH_FOCUSES: readonly SessionFocus[] = ['tren_superior', 'tren_inferior', 'cuerpo_completo']
@@ -1718,6 +1791,29 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
     !noJumps && (jumpSport || goal === 'rendimiento_deportivo') && JUMP_FOCUSES.includes(focus) && intensity === 'moderada'
       ? jumpExerciseFor(phaseCatalog.filter((exercise) => !worksSoreMuscle(exercise, soreMuscles)), equipment, target, usage, dislikedExerciseIds, careZones)
       : null
+  // Lo que falta esta semana de abdominales, gemelos y zancada (D-142). Los abdominales salen de todo el catálogo: valen con cualquier foco.
+  const basics =
+    today && FOCUS_STRENGTH_FOCUSES.includes(focus)
+      ? {
+          missing: missingBasics(history, today),
+          pool: [
+            ...pool.filter((exercise) => exercise.category !== 'core'),
+            ...exercisesAvoidingGroups(
+              (catalog ?? EXERCISE_CATALOG).filter(
+                (exercise) =>
+                  exercise.category === 'core' &&
+                  !exercise.warmupOnly &&
+                  isAvailable(exercise, equipment) &&
+                  safe(exercise) &&
+                  !heavy(exercise) &&
+                  !worksSoreMuscle(exercise, soreMuscles) &&
+                  !dislikedExerciseIds.includes(exercise.id),
+              ),
+              avoidMuscleGroups,
+            ),
+          ],
+        }
+      : null
   /** La sesión con `count` ejercicios de entrenamiento (sin contar el salto). */
   // Lo que cuenta para dominar y subir: en un día normal, sin los ligeros ni las descargas (D-109).
   const progress = intensity === 'ligera' || deload ? history : progressionHistory(history)
@@ -1756,6 +1852,8 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
     })
     // Una variante que carga una zona a cuidar no sustituye a la que no la carga (D-051),
     // ni una que pide más peso del que se puede empezar (D-091).
+    // Un superman no es un remo más fácil (D-142): con una pesa que puede mover, se rema.
+    if (variant.id === 'superman' && patternOf(exercise) === 'tiron_horizontal' && !isPatternFallback(exercise)) return easierIfShort(exercise)
     return easierIfShort(cares(variant) && !heavy(variant) ? variant : exercise)
   }
   // El nivel elegido puede ser justo la variante que trabaja lo que tiene agujetas (D-117).
@@ -1776,6 +1874,8 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
     .map((id) => pool.find((exercise) => exercise.id === id))
     .filter((exercise): exercise is Exercise => exercise !== undefined)
     .filter((exercise) => !exhausted(exercise))
+    // Un bloque empezado con el superman pasa al remo si hay con qué (D-142).
+    .map((exercise) => (exercise.id === 'superman' ? (pool.find((other) => other.id === 'remo-unilateral') ?? exercise) : exercise))
     .map(adapt)
   // Brazos y hombros también en fuerza, si se pidieron (D-092). Las de hipertrofia ya los llevan.
   const withAccessories = strengthAccessories && LOW_REP_GOALS.includes(goal) && ACCESSORY_TEMPLATES[focus] !== undefined
@@ -1807,12 +1907,16 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
         })
       : withTargets
     // Con diferencia entre lados, al menos un ejercicio a una mano o una pierna (D-041).
-    const prioritized = preferUnilateral && !conditioning ? withUnilateral(withGoals, pool, priorityExerciseIds) : withGoals
+    const sided = preferUnilateral && !conditioning ? withUnilateral(withGoals, pool, priorityExerciseIds) : withGoals
+    const basicsOptions = basics
+      ? { ...basics, keep: [...priorityExerciseIds, ...anchors.filter((anchor) => patternOf(anchor) !== 'sentadilla').map((anchor) => anchor.id)], adapt, usage, exhausted }
+      : null
+    const prioritized = basicsOptions ? withWeeklyLunge(sided, basicsOptions) : sided
 
     // El salto va primero: con las piernas frescas sale mejor y con menos riesgo (D-033).
     const main = jump ? [jump, ...prioritized] : prioritized
 
-    const exercises: PlannedExercise[] = main.map((exercise) => {
+    const plan = (exercise: Exercise): PlannedExercise => {
       const work = suggestWorkFor(exercise, { intensity, goal, experience, history, deload, gear, sex, youth, bodyStartFactor })
       // Descanso y cadencia del objetivo con que se trabaja este ejercicio (D-073): la
       // plancha no descansa 2 minutos y, con una pesa corta, la fuerza se busca bajando despacio.
@@ -1833,7 +1937,29 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
         tempo: stallTempo ?? exercise.work.tempo ?? (exercise.work.isTimed ? null : slow ? SLOW_TEMPO : GOAL_PARAMS[workGoal].tempo),
         imageUrl: exercise.imageUrl,
       }
-    })
+    }
+    let exercises = main.map(plan)
+    let worked: readonly Exercise[] = main
+
+    // Lo que falta esta semana, en dos series y a cambio de una del último que tenga tres:
+    // no se pierde ningún ejercicio y la sesión dura casi lo mismo (D-142).
+    const basic = basicsOptions && availableMinutes >= MIN_MINUTES_FOR_BASIC ? missingBasicFor(prioritized, basicsOptions) : null
+    if (basic) {
+      const planned = plan(basic)
+      const added = { ...planned, sets: Math.min(planned.sets, BASIC_SETS) }
+      const spare = (exercise: PlannedExercise) => exercise.exerciseId !== jump?.id && !priorityExerciseIds.includes(exercise.exerciseId)
+      const donor = exercises.map((exercise) => exercise.sets >= 3 && spare(exercise)).lastIndexOf(true)
+      // En un día ligero nadie tiene tres: ocupa el sitio del segundo accesorio, si hay dos.
+      const accessories = main.flatMap((exercise, index) => (isIsolation(exercise) && spare(exercises[index]) ? [index] : []))
+      const swapped = donor < 0 && accessories.length >= 2 && !withAccessories && focusGroups.length === 0 ? accessories[accessories.length - 1] : -1
+      if (donor >= 0) {
+        exercises = [...exercises.map((exercise, index) => (index === donor ? { ...exercise, sets: exercise.sets - 1 } : exercise)), added]
+        worked = [...main, basic]
+      } else if (swapped >= 0) {
+        exercises = [...exercises.filter((_, index) => index !== swapped), added]
+        worked = [...main.filter((_, index) => index !== swapped), basic]
+      }
+    }
 
     // Empuje con tirón y bíceps con tríceps, en superseries (D-116).
     const paired = SUPERSET_FOCUSES.includes(focus) ? withSupersets(exercises, phaseCatalog) : exercises
@@ -1848,7 +1974,7 @@ export function buildSession(options: SessionBuildOptions): PlannedSession {
       intensity,
       // Lo que de verdad dura: series, repeticiones o segundos, descansos y cambios (D-050).
       estimatedMinutes: estimateMinutes(all),
-      muscleGroups: dedupeGroups(main, focus),
+      muscleGroups: dedupeGroups(worked, focus),
       exercises: all,
       ...(deload ? { deload: true } : {}),
       goal,

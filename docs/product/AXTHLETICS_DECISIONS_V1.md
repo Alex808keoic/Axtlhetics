@@ -3388,6 +3388,16 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 
 **Fecha:** 2026-12-23 · **Estado:** implementada · La puerta comprobaba el 024 como cualquier cifra: una respuesta cuidada que lo daba pasaba solo si había un 24 en los datos del día. Ahora el 024 y «al 112» valen siempre. La respuesta fija de riesgo (`crisis.ts`) no pasa por la puerta y nunca estuvo afectada.
 
+## D-142 — Abdominales, gemelos y zancadas, todas las semanas
+
+**Fecha:** 2026-12-23 · **Estado:** implementada · Pedido por Alex al revisar los ejercicios. Simulando 16 semanas con baloncesto salían 1 vez abdominales, 1 zancadas y 0 gemelos: el salto de D-033 ocupaba el último hueco de la sesión, que era el suyo. **Amplía** D-073 y D-091.
+
+- **Lo que falta en los últimos 7 días** (`missingBasics`): abdominales hasta dos días, gemelos uno y zancada uno.
+- **Abdominales y gemelos** entran en 2 series, a cambio de una serie del último ejercicio que tenga 3: no se pierde ninguno. En un día ligero ocupan el sitio del segundo accesorio. Uno por sesión y solo con 40 minutos o más; en una corta mandan los compuestos.
+- **La zancada** ocupa ese día el sitio de la sentadilla.
+- **No se tocan** los objetivos, las zonas de un enfoque, los brazos pedidos, el material, las zonas a cuidar ni las agujetas.
+- **El superman no sustituye al remo** si hay una pesa que se puede mover, y bajar de nivel una zancada ya no la convierte en sentadilla al meterla por aquí.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

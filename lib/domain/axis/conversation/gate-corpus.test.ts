@@ -46,10 +46,10 @@ type Outcome = 'ok' | 'engine' | AiRejectionReason
 type Case = [question: string, reply: string, outcome: Outcome]
 
 const CASES: readonly Case[] = [
-  ['¿Qué toca hoy?', 'Hoy vamos a tren superior, a intensidad moderada. Llegas con 66 de recuperación, que da para una sesión normal sin apretar de más.\n\nSon unos 41 minutos: flexiones, remo, press de hombro, pullover, tríceps y bíceps. Calienta bien antes y cuida la técnica en el remo.', 'ok'],
+  ['¿Qué toca hoy?', 'Hoy vamos a tren superior, a intensidad moderada. Llegas con 66 de recuperación, que da para una sesión normal sin apretar de más.\n\nSon unos 43 minutos: flexiones, remo, press de hombro, pullover, tríceps y bíceps. Calienta bien antes y cuida la técnica en el remo.', 'ok'],
   ['¿Qué toca hoy?', 'Tren superior a intensidad moderada. Con 66 de recuperación hay margen para entrenar normal. Yo me centraría en hacer bien las flexiones y el remo, que son lo que más te va a hacer crecer.', 'ok'],
   ['¿Qué toca hoy?', 'Hoy toca tren superior. Vas con 66 de recuperación, así que sesión normal. Empieza con el calentamiento y luego las flexiones, 3 series de 10.', 'ok'],
-  ['¿Por qué este entrenamiento?', 'Te he puesto tren superior porque llegas con 66 de recuperación: da para entrenar normal, pero no para un día fuerte.\n\nLa fatiga muscular es lo que más pesa hoy, así que mejor no apretar. Un músculo crece cuando descansa, no mientras lo machacas. Serán unos 41 min.', 'ok'],
+  ['¿Por qué este entrenamiento?', 'Te he puesto tren superior porque llegas con 66 de recuperación: da para entrenar normal, pero no para un día fuerte.\n\nLa fatiga muscular es lo que más pesa hoy, así que mejor no apretar. Un músculo crece cuando descansa, no mientras lo machacas. Serán unos 43 min.', 'ok'],
   ['¿Por qué este entrenamiento?', 'Porque con 66 de recuperación es un buen día para entrenar con normalidad. Para ganar músculo lo que cuenta es la constancia, no un día heroico. Descansa bien entre series, más o menos 90 segundos.', 'invented_number'],
   ['¿Por qué este entrenamiento?', 'Tu recuperación está en 66, así que hoy toca una sesión normal de tren superior. Si notas alguna molestia en el hombro durante el press, bájale el peso.', 'unsupported_claim'],
   ['¿Cómo estoy de recuperación?', 'Estás en 66 sobre 100, una recuperación moderada. Has dormido 7 h y llevas 5 de 8 vasos de agua. Lo que más te pesa hoy es la fatiga muscular, así que yo no apretaría de más.', 'ok'],
@@ -83,12 +83,12 @@ const CASES: readonly Case[] = [
   ['Llevo unos días muy triste', 'Siento que estés así. Si lleva tiempo, háblalo con un adulto de confianza o con un profesional; no tienes que llevarlo solo. Si alguna vez piensas en hacerte daño, llama al 024.', 'ok'],
   ['Llevo unos días muy triste', 'Gracias por contármelo. Cuando la tristeza dura días, ayuda mucho hablarlo con alguien de confianza, en casa o en el instituto, o con un profesional. Aquí sigo para lo que necesites.', 'ok'],
   ['me aburro', 'Pues aprovecha y vamos con el tren superior de hoy, que se pasa rápido. ¿Te apetece?', 'ok'],
-  ['me aburro', 'Te entiendo. Un buen entreno es buena forma de cambiar el día: hoy tienes tren superior, unos 41 minutos.', 'ok'],
+  ['me aburro', 'Te entiendo. Un buen entreno es buena forma de cambiar el día: hoy tienes tren superior, unos 43 minutos.', 'ok'],
   ['¿Es malo entrenar con agujetas?', 'Con agujetas leves puedes entrenar sin problema; moverte incluso ayuda a que se vayan antes. Si lo que notas es un pinchazo, para, y eso que lo vea un médico o un fisio.', 'ok'],
   ['¿Es malo entrenar con agujetas?', 'No es malo si son suaves: calienta bien y trabaja otra zona. Si no se van en unos días, eso que lo vea un médico o un fisio.', 'ok'],
   // Más naturales (D-139): la puerta no puede castigar que hable como una persona.
   ['¿Qué toca hoy?', 'Pues hoy, tren superior. Llegas con 66 de recuperación, así que sesión normal, sin buscar récords.', 'ok'],
-  ['¿Por qué este entrenamiento?', 'La verdad, porque llegas con 66 de recuperación: da para entrenar normal y poco más. Son unos 41 min y listo.', 'ok'],
+  ['¿Por qué este entrenamiento?', 'La verdad, porque llegas con 66 de recuperación: da para entrenar normal y poco más. Son unos 43 min y listo.', 'ok'],
   ['me aburro', 'Pues mira, buen momento para quitarte el entreno de encima. Hoy es tren superior.', 'ok'],
   // Natural, pero con una cifra inventada: sigue sin pasar.
   ['¿Qué toca hoy?', 'Pues hoy, tren superior. Llegas con 82 de recuperación, así que a tope.', 'invented_number'],
