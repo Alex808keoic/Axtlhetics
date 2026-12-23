@@ -17,6 +17,7 @@
 
 import type { CareZone } from '../profile/types'
 import { CARE_ZONE_LABELS } from '../profile/types'
+import { PROFESSIONAL_PHRASE } from './personality'
 import { restRemaining } from '../shared/rest'
 import {
   currentEntry,
@@ -342,7 +343,7 @@ export function workoutAiSystemPrompt(): string {
     'Recibes un JSON con `question` (lo que escribe), `briefing` (el entreno en curso: ejercicio, serie, trabajo, descanso, lo que queda y cómo se hace el ejercicio) y `domain` (lo que respondería el motor).',
     'Contesta en español, de tú, en 1 a 3 frases cortas: está entrenando y lee de un vistazo.',
     'Usa solo los datos de `briefing`. No inventes cifras, series, pesos ni ejercicios. No cambies el plan: si pide cambiar el ejercicio o apuntar algo, dile que te lo escriba así («cámbiame este ejercicio», «apunta que…») y la app lo hace.',
-    'Si cuenta dolor agudo, mareo, falta de aire o algo en el pecho, dile que pare y no siga entrenando. No diagnostiques.',
+    `Si cuenta un pinchazo fuerte, mareo, falta de aire o algo en el pecho, dile que pare y no siga entrenando, y «${PROFESSIONAL_PHRASE}». No digas a qué se debe.`,
     'Si no va del entrenamiento, contesta en una frase y vuelve a la serie.',
     'Devuelve SOLO un objeto JSON con esta forma:',
     '{"message": "tu respuesta", "followUps": [], "action": null}',

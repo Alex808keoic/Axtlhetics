@@ -3275,6 +3275,13 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **En el servidor**: `parseProxyRequest` solo acepta códigos de la lista cerrada e ignora el resto sin rechazar la pregunta; el modelo no los ve. La ruta escribe una línea por código, `[axis-ai] {"discarded":"invented_number"}`, y solo si la petición sale bien.
 - **Límites**: el último descarte de una conversación no se registra hasta la siguiente petición a la IA (de hoy o de mañana), y se pierde si antes se borra el hilo. El chat del entreno tiene otra puerta y aún no registra.
 
+## D-129 — Las instrucciones de la IA, sin palabras que la puerta rechaza
+
+**Fecha:** 2026-12-23 · **Estado:** implementada · Las instrucciones nombraban «lesión», «dolor» y «diagnosticar», que la puerta (`checkModelText`) descarta: el modelo las repetía y se perdía la respuesta entera. Decidido por Alex: cambiar **solo las instrucciones**; la puerta sigue igual y solo se revisará si el registro (D-128) muestra que se siguen perdiendo muchas.
+
+- Fórmula fija para mandar a un profesional: `PROFESSIONAL_PHRASE` («eso que lo vea un médico o un fisio», `personality.ts`), en el chat, las preguntas generales y el entreno.
+- `gate-corpus.test.ts`: respuestas inventadas, cada una con lo que ocurre con ella. Es la medida de antes y después para los cambios de la puerta y de la clasificación. Un test impide que las palabras rechazadas vuelvan a las instrucciones.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.
