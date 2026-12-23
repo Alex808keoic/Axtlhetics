@@ -10,6 +10,7 @@
 
 import type { CareZone } from '../profile/types'
 import { EXERCISE_CATALOG, isAvailable } from './catalog'
+import { isViable, type Evidence } from './equivalence'
 import { jointsOf, loadsCareZone } from './joints'
 import { worksSoreMuscle, type SoreMuscle } from './soreness'
 import { isPatternFallback, patternOf, warmupFamilyOf } from './patterns'
@@ -53,6 +54,8 @@ export type SwapFilter = {
   sore?: readonly SoreMuscle[]
   /** Por molestias: dónde molesta, si lo dijo. Entonces nada que cargue esa zona. */
   zone?: CareZone | null
+  /** Lo que sale hoy en el ejercicio que se cambia (D-137): lo que aún no toca no se ofrece como más exigente. */
+  evidence?: Evidence | null
 }
 
 /**
@@ -143,6 +146,7 @@ export function swapOptions(exercise: Exercise, reason: SwapReason, filter: Swap
   const careZones = filter.careZones ?? []
   const disliked = filter.disliked ?? []
   const sore = filter.sore ?? []
+  const viable = (candidate: Exercise) => !filter.evidence || isViable(candidate, filter.evidence)
   const byLevel = reason === 'muy_dificil' || reason === 'muy_facil'
 
   const pick = (wide: boolean) =>
@@ -154,7 +158,8 @@ export function swapOptions(exercise: Exercise, reason: SwapReason, filter: Swap
         isAvailable(candidate, filter.equipment) &&
         !loadsCareZone(candidate.id, careZones) &&
         samePurpose(candidate, exercise, wide) &&
-        fitsReason(candidate, exercise, reason, filter.zone ?? null),
+        fitsReason(candidate, exercise, reason, filter.zone ?? null) &&
+        (reason !== 'muy_facil' || viable(candidate)),
     )
   // Primero el mismo patrón; si no da nada, el patrón hermano. Por molestias no
   // se amplía sin saber la zona: el hermano suele cargar lo mismo (una zancada,
@@ -163,6 +168,7 @@ export function swapOptions(exercise: Exercise, reason: SwapReason, filter: Swap
   if (candidates.length === 0 && (reason !== 'molestia' || filter.zone)) candidates = pick(true)
 
   const rank = (candidate: Exercise): number[] => [
+    viable(candidate) ? 0 : 1,
     byLevel && candidate.family === exercise.family ? 0 : 1,
     reason === 'molestia' ? sharedJoints(candidate, exercise) : 0,
     worksSoreMuscle(candidate, sore) ? 1 : 0,

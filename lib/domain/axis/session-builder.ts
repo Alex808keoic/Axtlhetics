@@ -14,6 +14,7 @@
  */
 
 import type { CareZone, ExperienceLevel, Sex, TrainingGoal } from '../profile/types'
+import { adjustToEvidence, relatedEvidence, type Evidence } from '../workouts/equivalence'
 import { loadsCareZone } from '../workouts/joints'
 import { sorenessOfFocus, worksSoreMuscle, type SoreMuscle } from '../workouts/soreness'
 import { chosenLevel } from '../workouts/levels'
@@ -1079,6 +1080,8 @@ export function suggestWorkFor(
     youth?: boolean
     /** Ajuste del peso de partida por el peso corporal de un menor (D-096). */
     bodyStartFactor?: number
+    /** Lo que sale hoy en el ejercicio al que sustituye (D-137). */
+    evidence?: Evidence | null
   },
 ): SuggestedWork {
   const { intensity, experience, history = [], deload = false, gear = LEGACY_EQUIPMENT, sex = null, youth = false, bodyStartFactor = 1 } = options
@@ -1110,8 +1113,16 @@ export function suggestWorkFor(
   // repeticiones de menos frenaban la progresión. Sin otra vez anterior, sí cuenta.
   const easyDay = intensity === 'ligera' || deload
   const last = (easyDay ? null : lastPerformanceOf(exercise.id, progressionHistory(history))) ?? lastPerformanceOf(exercise.id, history)
+  // La primera vez no manda el catálogo a secas (D-137): 5 flexiones no son 8 diamante.
+  const first = { reps: baseReps, weightKg: baseWeight }
   if (!last) {
-    return { sets, reps: baseReps, weightKg: baseWeight }
+    const evidence = options.evidence ?? relatedEvidence(exercise, progressionHistory(history))
+    return { sets, ...(evidence ? adjustToEvidence(exercise, first, evidence, { cap, loads }) : first) }
+  }
+  // Hecho alguna vez, pero sin llegar: al cambiar en pleno entreno manda lo que sale hoy.
+  if (options.evidence && !last.allSetsCompleted) {
+    const again = { reps: Math.min(Math.max(last.reps, 1), baseReps), weightKg: baseWeight === null ? null : (last.weightKg ?? baseWeight) }
+    return { sets, ...adjustToEvidence(exercise, again, { ...options.evidence, proven: false }, { cap, loads }) }
   }
 
   const lastWeight = baseWeight === null ? null : (last.weightKg ?? baseWeight)

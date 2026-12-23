@@ -93,6 +93,7 @@ import {
   canChangeLevel,
   canSwapExercise,
   currentEntry,
+  evidenceOf,
   swapExercise as swapExerciseIn,
   skipExercise as skipExerciseIn,
   skipRest as skipRestIn,
@@ -1337,9 +1338,10 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
         disliked: profile?.dislikedExercises ?? [],
         sore: recoveryInputs.soreMuscles ?? [],
         zone,
+        evidence: evidenceOf(current, { reason, history: sessions }),
       })
     },
-    [swappable, gearNow, profile?.careZones, profile?.dislikedExercises, recoveryInputs.soreMuscles],
+    [swappable, gearNow, profile?.careZones, profile?.dislikedExercises, recoveryInputs.soreMuscles, sessions],
   )
 
   /**
@@ -1347,7 +1349,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
    * pondría hoy (D-065, D-095). Con series hechas, el nuevo sigue detrás.
    */
   const replaceCurrentExercise = useCallback(
-    (exercise: Exercise, note?: string): boolean => {
+    (exercise: Exercise, note?: string, reason?: SwapReason): boolean => {
       const current = workoutRef.current
       if (!current || !profile || !canSwapExercise(current)) return false
       const work = suggestWorkFor(exercise, {
@@ -1361,6 +1363,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
         // La edad y el peso (D-096), como en la sesión que propone AXIS.
         youth: isYouth(profile.age),
         bodyStartFactor: bodyStartFactor(profile.age, currentWeight(measurements, profile.weightKg)),
+        evidence: evidenceOf(current, { reason, history: sessions }),
       })
       // Otra forma de cardio suave hace los mismos minutos (D-120): cambia cómo, no cuánto.
       const entry = currentEntry(current)
@@ -1393,7 +1396,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       const previousId = current ? current.entries[current.exerciseIndex]?.exerciseId : undefined
       const previous = previousId ? findExercise(previousId) : null
       const note = reason === 'molestia' && zone ? `molestias en ${CARE_ZONE_LABELS[zone].toLowerCase()}` : SWAP_REASON_NOTES[reason]
-      if (!exercise || !replaceCurrentExercise(exercise, note)) return
+      if (!exercise || !replaceCurrentExercise(exercise, note, reason)) return
 
       if (reason === 'molestia' && zone) commitMemory((memory) => rememberDiscomfort(memory, DISCOMFORT_MEMORY_ZONE[zone]))
 

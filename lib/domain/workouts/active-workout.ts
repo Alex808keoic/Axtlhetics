@@ -13,6 +13,8 @@
 import type { AiDiscardCode } from '../axis/conversation/discards'
 import type { AxisProposal } from '../axis/types'
 import type { CareZone } from '../profile/types'
+import type { Evidence } from './equivalence'
+import { lastPerformanceOf } from './history'
 import type { SwapReason } from './swap'
 import { todayKey, type DayKey } from '../shared/dates'
 import { createId, clamp } from '../shared/ids'
@@ -652,6 +654,26 @@ export function changeExercise(
         detail: `${entry.name} → ${exercise.name}${replacement.note ? ` (${replacement.note})` : ''}.`,
       }],
   }
+}
+
+/**
+ * Lo que sale hoy en el ejercicio en curso (D-137), para saber cuánto pedir del
+ * que lo sustituya: la mejor serie hecha o, sin ninguna, lo que se pedía.
+ */
+export function evidenceOf(
+  workout: ActiveWorkout,
+  options: { reason?: SwapReason; history?: readonly WorkoutSession[] } = {},
+): Evidence | null {
+  const entry = currentEntry(workout)
+  const exercise = entry ? findExercise(entry.exerciseId) : undefined
+  if (!entry || !exercise) return null
+  const { reason, history = [] } = options
+  const best = entry.sets.reduce<CompletedSet | null>((top, set) => (!top || set.reps > top.reps ? set : top), null)
+  const proven =
+    reason !== 'muy_dificil' &&
+    (reason === 'muy_facil' ||
+      (best !== null ? best.reps >= entry.targetReps : lastPerformanceOf(exercise.id, history)?.allSetsCompleted === true))
+  return { exercise, reps: best?.reps ?? entry.targetReps, weightKg: best ? best.weightKg : entry.weightKg, proven }
 }
 
 /**

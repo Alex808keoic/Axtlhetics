@@ -244,6 +244,9 @@ function swapOffer(
 ): Pick<WorkoutChatAnswer, 'text' | 'swap'> {
   if (!options.canSwap) return { text: 'Para primero el cronómetro y te lo cambio.', swap: null }
   if (options.swapOptions(reason, zone) === 0) {
+    if (reason === 'muy_facil') {
+      return { text: 'Los más exigentes todavía son un salto grande. Sigue con este y haz alguna repetición más: así llegas antes.', swap: null }
+    }
     return {
       text: 'No encuentro uno que encaje hoy con tu material y lo que cuidas. Si no puedes hacerlo, sáltalo desde «Cambiar ejercicio».',
       swap: null,

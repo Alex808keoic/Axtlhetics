@@ -3342,6 +3342,16 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Salir del chat** corta la petición en marcha y no sale otra. La pregunta se queda con la respuesta del motor.
 - **Límite de uso** (D-070): 40 **mensajes** cada 10 minutos, no peticiones. La segunda petición de un mensaje (`continuation`) va a una cuenta aparte con el mismo tope, porque lo dice el navegador.
 
+## D-137 — Las repeticiones, según lo que sale en un ejercicio parecido
+
+**Fecha:** 2026-12-23 · **Estado:** implementada · Pedido por Alex: «me ponía hacer 5 flexiones normales, lo quería más complicado y me ponía 8 flexiones diamante, que no tiene sentido». Un ejercicio sin historial salía con las repeticiones y el peso del catálogo, sin mirar lo que el usuario hacía en el parecido. **Amplía** D-065, D-095, D-104 y D-116.
+
+- **Tabla de esfuerzo parecido** (`lib/domain/workouts/equivalence.ts`): 10 flexiones ≈ 7 declinadas ≈ 6 diamante ≈ 3 arquero; igual en tirón, pierna, bisagra, gemelos, core, saltos, intervalos y tríceps. Son estimaciones de entrenador, no medidas. Lo que lleva peso se compara con su peso y repeticiones de partida (Epley).
+- **Se usa** al cambiar de ejercicio, de nivel o desde el chat del entreno (con la mejor serie de hoy o, sin ninguna, lo que se pedía) y la primera vez que AXIS propone un ejercicio (con lo último del parecido). De 5 flexiones a diamante son 3.
+- **Más difícil nunca pide más.** Solo se sube al ir a uno más fácil o entre pesas, y si lo anterior salió entero. Con pesas, 10 % de margen al subir y nunca menos del 80 % de las repeticiones de partida (D-096).
+- **«Demasiado fácil» no ofrece lo que aún no toca** (menos de 3 repeticiones o 10 s, o añadir peso a lo que sin peso cuesta). Si no queda nada, AXIS dice que siga y sume repeticiones.
+- **Si el ejercicio ya se hizo entero otra vez, manda su propio historial.**
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

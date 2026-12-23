@@ -147,7 +147,9 @@ export function ExerciseSwap({
           <p className="mt-3 text-callout text-muted-foreground text-pretty">
             {reason === 'molestia'
               ? `Todo lo que trabaja lo mismo carga ${zone ? withArticle(zone) : 'esa zona'}. Mejor sáltalo hoy y, si la molestia sigue, que la vea un profesional.`
-              : 'Con tu material de hoy no hay otro ejercicio que haga el mismo trabajo. Puedes saltarlo o probar otro motivo.'}
+              : reason === 'muy_facil'
+                ? 'Los más exigentes todavía son un salto grande para lo que haces ahora. Sigue con este y haz alguna repetición más: así llegas antes.'
+                : 'Con tu material de hoy no hay otro ejercicio que haga el mismo trabajo. Puedes saltarlo o probar otro motivo.'}
           </p>
           <button
             type="button"
