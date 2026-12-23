@@ -7,7 +7,7 @@ import { buildBriefing } from './briefing'
 import { buildAxisContext } from './context'
 import { decide } from './engine'
 import { AXIS_PERSONALITY } from './personality'
-import { checkModelText, countSentences, findOmittedNumber, type DomainAnswerForSafety } from './safety'
+import { checkModelText, countSentences, findInventedNumber, findOmittedNumber, type DomainAnswerForSafety } from './safety'
 
 const PLAIN: DomainAnswerForSafety = {
   text: 'Hoy toca tren inferior.',
@@ -402,4 +402,11 @@ test('D-027: el punto de millares del volumen es millares, no decimales', () => 
   assert.equal(wrong.ok, false)
   const right = checkModelText('Llevas 3 entrenamientos: 2h 15m y 12450 kg.', { text: week, intent: 'week' })
   assert.equal(right.ok, true, JSON.stringify(right))
+})
+
+test('D-141: los teléfonos de ayuda nunca se descartan como cifra inventada', () => {
+  assert.equal(findInventedNumber('Llama al 024, a cualquier hora, o al 112 si estás en peligro.', '', {}), null)
+  assert.equal(findInventedNumber('Puedes llamar al 024 o 112.', '', {}), null)
+  assert.equal(findInventedNumber('Hoy sube a 24 kg.', '', {}), '24')
+  assert.equal(findInventedNumber('Sube al 112 kg.', '', {}), '112')
 })

@@ -3384,6 +3384,10 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Segundo intento**: si la puerta descarta la respuesta, se pide otra diciendo qué fallaba. Dos como mucho y dentro de los 10 s de D-133. El primer descarte se apunta igual (D-128).
 - **Cifras**: en lo ajeno valen años y cuentas, solo en frases que no hablen de él, su cuerpo, su comida, su entreno o algo que se tome.
 
+## D-141 — Los teléfonos de ayuda no son una cifra inventada
+
+**Fecha:** 2026-12-23 · **Estado:** implementada · La puerta comprobaba el 024 como cualquier cifra: una respuesta cuidada que lo daba pasaba solo si había un 24 en los datos del día. Ahora el 024 y «al 112» valen siempre. La respuesta fija de riesgo (`crisis.ts`) no pasa por la puerta y nunca estuvo afectada.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

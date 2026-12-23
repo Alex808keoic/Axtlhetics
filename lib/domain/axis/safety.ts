@@ -165,6 +165,9 @@ const SCALE_REFERENCES: readonly RegExp[] = [
   new RegExp(`\\bde\\s+${HYDRATION_GLASS_COUNT}\\s+vasos\\b`, 'gi'),
 ]
 
+/** Los teléfonos de ayuda nunca son una cifra inventada (D-141): pasaban solo si había un 24 en sus datos. */
+const HELP_PHONES: readonly RegExp[] = [/\b024\b/g, /\b(?:al|el|o)\s+112\b(?!\s*(?:kg|kilos?|g\b|gramos|kcal|%))/gi]
+
 /** Campos del briefing que no son datos del usuario: ids (`id`, `messageId`) y marcas de tiempo (`reportedAt`). */
 const NOT_USER_DATA_KEY = /^id$|Id$|At$/
 
@@ -223,7 +226,7 @@ function supportedNumbers(domainText: string, briefing: unknown): Set<string> {
  */
 export function findInventedNumber(text: string, domainText: string, briefing: unknown): string | null {
   let stripped = text
-  for (const reference of SCALE_REFERENCES) stripped = stripped.replace(reference, ' ')
+  for (const reference of [...SCALE_REFERENCES, ...HELP_PHONES]) stripped = stripped.replace(reference, ' ')
 
   const found = stripped.match(NUMBER) ?? []
   if (found.length === 0) return null
