@@ -60,7 +60,7 @@ export { AXIS_SYSTEM_PROMPT }
  * La longitud depende de la pregunta (D-030): los datos, cortos; las
  * explicaciones y los cambios, largos y desarrollados. Sin intención, corto.
  */
-export function aiSystemPrompt(intent?: AxisIntent): string {
+export function aiSystemPrompt(intent?: AxisIntent, missing = false): string {
   const length = intent ? lengthLimitsFor(intent) : AXIS_PERSONALITY.limits
   const long = intent !== undefined && LONG_ANSWER_INTENTS.includes(intent)
   const data = intent !== undefined && DATA_ANSWER_INTENTS.includes(intent)
@@ -77,6 +77,9 @@ export function aiSystemPrompt(intent?: AxisIntent): string {
     long
       ? 'Empieza por la conclusión y da el porqué con lo que sabes de él. Un consejo práctico solo si aporta.'
       : 'Ve al grano: la respuesta y, si aporta, el porqué o lo que tú harías.',
+    ...(missing
+      ? ['Aquí falta el dato que pide. Dilo en pocas palabras, sin suponer cómo está ni qué ha hecho, pregúntale lo que te falta y dale algo útil que le sirva igual.']
+      : []),
     `Responde en ${length.targetSentences}. Nunca más de ${length.maxSentences} frases.`,
     ...COMMON_RULES,
     'Si `domain.proposedTarget` no es null y habláis de cambiar el entrenamiento, copia ese mismo objeto en `action.target` y pon `action.type` a "change_training". Ningún otro destino vale.',
@@ -112,6 +115,10 @@ const PROFESSIONAL_RULE =
 const SERIOUS_RULE =
   'Si cuenta algo serio —mucho tiempo triste o con ansiedad, que lo pasa mal en casa o en clase, que no come o se provoca el vómito—, contesta con calidez, sin ponerle nombre a lo que le pasa ni quitarle importancia, y anímale a hablarlo con un adulto de confianza o con un profesional. Si habla de hacerse daño o de no querer vivir, dile que llame al 024 (gratis, a cualquier hora) o al 112 si está en peligro.'
 
+/** Lo que no es de entrenar (D-140). */
+const OUTSIDE_RULE =
+  'No tienes internet: resultados, noticias o el tiempo no los adivines, dilo. En política y religión no tomas partido. Con drogas, alcohol, apuestas, armas o sexo no das instrucciones: que lo hable con un adulto de confianza.'
+
 /** El nombre nunca sale del dispositivo: el modelo escribe {nombre} y se sustituye en el móvil (D-042). */
 const NAME_RULE = 'Si usas su nombre, escribe exactamente {nombre}. Úsalo poco y nunca escribas otro.'
 
@@ -140,13 +147,14 @@ export function chatSystemPrompt(age: number | null = null): string {
     '',
     'AHORA ES UNA CHARLA.',
     'Te saluda, te da las gracias, comenta algo o te cuenta cómo está, o te pregunta algo general de entrenamiento, sueño, alimentación o deporte. Recibes `question` (lo que ha escrito) y `briefing` (lo que sabes de él). Los mensajes anteriores son la conversación de hoy.',
-    'Contesta a lo que ha dicho de verdad, natural y cercano: si está aburrido, contento o ha tenido un mal día, reacciona a eso.',
+    'Contesta a lo que ha dicho de verdad, natural y cercano: reacciona a cómo está.',
     'Si es una pregunta, contéstala con conocimiento bien asentado, aterrizado a sus objetivos y sus deportes: qué harías tú y por qué.',
     figuresRule(age),
     PROFESSIONAL_RULE,
     'No propongas cambios de sesión: si parece que quiere cambiar algo, dile que te lo pida. La sesión de hoy (`briefing.proposal`) la mencionas solo si viene a cuento, en pocas palabras, sin cifras y una vez por conversación.',
     'Si saluda, saluda y pregúntale cómo está o cómo llega hoy, no cuánto ha dormido.',
-    'Si habla de algo ajeno (deberes, noticias, política, código), no lo resuelvas: una frase amable y vuelve a lo suyo.',
+    'Si habla de algo que no es entrenar, síguele la conversación. No la lleves siempre al entreno.',
+    OUTSIDE_RULE,
     'Si `domain.text` no está vacío, tu respuesta tiene que incluirlo, con tus palabras.',
     'No afirmes nada del usuario que no esté en `briefing` o en la conversación.',
     'Si es charla, responde en 1–3 frases cortas. Si es una pregunta, en 2–4.',
@@ -179,6 +187,45 @@ export function generalSystemPrompt(age: number | null = null): string {
     ...COMMON_RULES,
     OUTPUT_RULE,
   ].join('\n')
+}
+
+/**
+ * Lo que el motor no sabe y no es de entrenar (D-140): la IA contesta con lo
+ * que sabe. Sus datos solo si vienen a cuento.
+ */
+export function openSystemPrompt(): string {
+  const length = AXIS_PERSONALITY.longLimits
+  return [
+    AXIS_SYSTEM_PROMPT,
+    '',
+    'AHORA TE PREGUNTA OTRA COSA.',
+    'Puede ser cualquier tema: cultura, clase, tecnología, planes, curiosidades. Recibes `question` (lo que ha escrito), `briefing` (lo que sabes de él) y la conversación de hoy.',
+    'Contesta a lo que pregunta, directo y bien. Aquí sí usas lo que sabes del mundo, también fechas y cuentas. No digas que no es tu tema y no lo lleves a su entreno.',
+    'Si no estás seguro, dilo: mejor «no lo sé seguro» que inventártelo. Si la pregunta no se entiende, pregúntale qué quiere decir.',
+    'Si es una tarea de clase, explícale cómo se hace además del resultado.',
+    OUTSIDE_RULE,
+    'No des cifras de su cuerpo, su comida ni su entreno que no estén en `briefing`.',
+    PROFESSIONAL_RULE,
+    'No afirmes nada del usuario que no esté en `briefing`, en lo que ha escrito o en la conversación.',
+    `Lo sencillo, en 1–2 frases; si hay que explicar, en ${length.targetSentences}. Nunca más de ${length.maxSentences} frases.`,
+    ...COMMON_RULES.filter((rule) => rule !== FOLLOW_UPS_RULE),
+    'En `followUps` propón 2 preguntas cortas que él podría hacerte ahora sobre este mismo tema. Sin cifras.',
+    OUTPUT_RULE,
+  ].join('\n')
+}
+
+/** Qué arreglar en el segundo intento (D-140), según por qué se descartó el primero. */
+export function correctionFor(reason: AiRejectionReason): string {
+  const fix: Partial<Record<AiRejectionReason, string>> = {
+    invented_number: 'daba una cifra que no puedes dar. Dilo con palabras, sin esa cifra.',
+    omitted_number: 'le faltaba alguna cifra de `domain.text`. Ponlas todas, con dígitos.',
+    unsupported_claim: 'afirmaba algo de él que no sabes. Quítalo.',
+    medical_language: 'usaba palabras de médico. Dilo con palabras normales.',
+    contradicts_verdict: 'contradecía lo que dice `domain.text`. Respétalo.',
+    contradicts_proposal: 'contradecía lo que dice `domain.text`. Respétalo.',
+    model_disagreed: 'proponía un cambio que no está aprobado. `action` tiene que ser null.',
+  }
+  return `CORRECCIÓN. Tu respuesta anterior no valía: ${fix[reason] ?? 'no cumplía las reglas. Síguelas todas.'}`
 }
 
 /**
@@ -337,6 +384,8 @@ export const AI_WORTHY_INTENTS: readonly AxisIntent[] = [
   'week_plan',
   // Lo general (D-097): alimentación y conocimiento que el motor no sabe. Solo lo contesta la IA.
   'general',
+  // Todo lo demás que el motor no sabe (D-140).
+  'open',
   // Desde D-070 la IA es la voz de AXIS: también lo que toca hoy, los cambios ya hechos y lo que le cuentas.
   'today',
   'missed_yesterday',
@@ -552,6 +601,8 @@ export function createAiConversation(
     briefing: AxisBriefing,
     memory?: Parameters<AxisConversationEngine['answer']>[2],
   ) => AxisAnswer,
+  /** Segundo intento (D-140): por qué se descartó el primero. */
+  previousRejection: AiRejectionReason | null = null,
 ): AxisConversationEngine {
   return {
     id: AI_CONVERSATION_ID,
@@ -564,11 +615,14 @@ export function createAiConversation(
 
       const general = domain.intent === 'general'
       // La pregunta general (D-097) es charla con más fondo: tampoco lleva la respuesta del motor.
-      const chat = domain.intent === 'social' || general
+      const open = domain.intent === 'open'
+      const chat = domain.intent === 'social' || general || open
       const name = briefing.profile?.name?.trim() || null
       const age = briefing.profile?.age ?? null
+      const missing = domain.unknown && DATA_ANSWER_INTENTS.includes(domain.intent)
+      const system = general ? generalSystemPrompt(age) : open ? openSystemPrompt() : chat ? chatSystemPrompt(age) : aiSystemPrompt(domain.intent, missing)
       const response = await transport.send({
-        system: general ? generalSystemPrompt(age) : chat ? chatSystemPrompt(age) : aiSystemPrompt(domain.intent),
+        system: previousRejection ? `${system}\n${correctionFor(previousRejection)}` : system,
         question,
         briefing: sentBriefing,
         domain: {

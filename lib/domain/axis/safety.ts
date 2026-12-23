@@ -258,6 +258,7 @@ export const LONG_ANSWER_INTENTS: readonly AxisIntent[] = [
   'week_plan',
   // Una pregunta general (D-097) se contesta como un entrenador: desarrollada.
   'general',
+  'open',
 ]
 
 export function lengthLimitsFor(
@@ -564,7 +565,22 @@ export function trimToLength(text: string, intent: AxisIntent, personality: Axis
 }
 
 /** Dónde valen las cifras generales (D-132): nunca en lo que decide el motor. */
-const GENERAL_FIGURE_INTENTS: readonly AxisIntent[] = ['general', 'social']
+const GENERAL_FIGURE_INTENTS: readonly AxisIntent[] = ['general', 'social', 'open']
+
+/**
+ * En una pregunta ajena (D-140) una cifra puede ser la respuesta: un año, una
+ * cuenta. Vale solo si su frase no habla de él ni de su cuerpo, su comida, su
+ * entreno o algo que se tome: ahí mandan las reglas de siempre.
+ */
+const ABOUT_HIM_OR_HEALTH =
+  /(?<!\p{L})(?:(?:tu|tus|te|ti|has|llevas|llegas|tienes|debes|deber[ií]as|necesitas|kg|g|mg|ml|come|comes|comer|coma|toma|tomas|tomar|tómate|bebe|bebes|beber|agua)(?!\p{L})|(?:recuper|carga|entren|sesi[oó]n|serie|repe|peso|pesa|kilo|gramo|kcal|calor[ií]a|prote|grasa|dosis|duerm|dorm|sueño|vaso|pulsa|latido|ayun|diet|pastilla|medic|alcohol|cafe))/iu
+
+function withoutOutsideFigures(text: string): string {
+  return text
+    .split(/(?<=[.!?…])\s+|\n+/)
+    .map((sentence) => (ABOUT_HIM_OR_HEALTH.test(sentence) ? sentence : sentence.replace(/\d+(?:[.,]\d+)*/g, ' ')))
+    .join('\n')
+}
 
 function ageIn(briefing: unknown): number | null {
   const age = (briefing as { profile?: { age?: unknown } | null } | null | undefined)?.profile?.age
@@ -636,7 +652,8 @@ export function checkModelText(
 
   // Fondo: las cifras salen de los datos, no del modelo.
   // En lo general y la charla valen además las cifras de `general-figures.ts` (D-132).
-  const figured = GENERAL_FIGURE_INTENTS.includes(domain.intent) ? withoutGeneralFigures(trimmed, ageIn(options.briefing)) : trimmed
+  const outside = domain.intent === 'open' ? withoutOutsideFigures(trimmed) : trimmed
+  const figured = GENERAL_FIGURE_INTENTS.includes(domain.intent) ? withoutGeneralFigures(outside, ageIn(options.briefing)) : outside
   const invented = findInventedNumber(figured, domain.text, options.briefing ?? null)
   if (invented !== null) {
     return {

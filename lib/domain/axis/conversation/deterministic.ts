@@ -39,7 +39,7 @@ import { answerAssessment, asksAboutAssessment } from './assessment-answer'
 import { answerScan, asksAboutScan } from './scan-answer'
 import { CRISIS_TEXT, detectCrisis } from './crisis'
 import { answerFeeling, detectFeeling } from './feelings'
-import { detectGeneral, GENERAL_FALLBACK_TEXT } from './general'
+import { detectGeneral, GENERAL_FALLBACK_TEXT, OPEN_FALLBACK_TEXT } from './general'
 import { answerWeekSkip, detectWeekSkip } from './skip-week'
 import { answerFocusRequest, detectFocusRequest } from './focus-goal'
 import { answerSocial, detectSocial } from './social'
@@ -171,7 +171,7 @@ export function answerFromBriefing(
      * piernas no» parece una pregunta por la última sesión y es exactamente el
      * contexto que la negociación necesita. Se mira lo que el mensaje pide.
      */
-    const isMedicalOrForeign = match.intent === 'medical' || match.intent === 'out_of_scope'
+    const isMedicalOrForeign = match.intent === 'medical' || match.intent === 'out_of_scope' || match.intent === 'open'
     // Los deportes de hoy, para reconocer cuando el usuario dice que uno se cae.
     const request = parseChangeRequest(
       question,
@@ -303,7 +303,11 @@ export function answerFromBriefing(
     // Las preferencias (D-037) y la charla (D-042) se reconocen antes de llegar aquí.
     case 'preference':
     case 'social':
+      return answerUnknown()
     case 'general':
+      return { text: GENERAL_FALLBACK_TEXT, intent: 'general', unknown: true }
+    case 'open':
+      return { text: OPEN_FALLBACK_TEXT, intent: 'open', unknown: true }
     case 'focus_goal':
     case 'unknown':
       return answerUnknown()
@@ -676,7 +680,7 @@ function explicitChangeRequest(
   match: IntentMatch,
   briefing: AxisBriefing,
 ): ChangeRequest | null {
-  if (match.intent === 'medical' || match.intent === 'out_of_scope') return null
+  if (match.intent === 'medical' || match.intent === 'out_of_scope' || match.intent === 'open') return null
   if (match.isFollowUp) return null
   const statesMoreTime = asksForMoreTime(question) && !looksLikeQuestion(question)
   /*

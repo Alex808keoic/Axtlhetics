@@ -54,13 +54,24 @@ function asksAboutMyWeek(question: string): boolean {
   )
 }
 
+/** Temas que no son de entrenar (D-140). Sobre texto normalizado. */
+const OTHER_TOPICS =
+  /\b(capital de|quien (es|son|era|fue|gano|gana|invento|descubrio|escribio|canta|pinto)|que tiempo (hace|hara)|(va a|ira a) llover|peliculas?|traduce|traducir|como se dice|noticias?|cancion(es)?|musica|videojuegos?|libros?|deberes|matematicas|ecuacion(es)?|chistes?|planetas?|historia de|segunda guerra|que significa|cuanto (es|son) (\d+|la raiz)|en que ano|cuando (nacio|murio|se invento)|que hora|regalo|regalar|cuentame algo|dato curioso|ordenador|inteligencia artificial|eres (una ia|un robot|humano))\b/
+
+/** De lo que sí sabe el motor: si aparece, el mensaje no es ajeno. */
+const APP_WORDS = /\b(recuper|carga|musculo|recovery|score|axis|axthletics|mi (semana|plan|test|objetivo))/
+
+function asksSomethingElse(question: string): boolean {
+  const text = normalizeQuestion(question)
+  return OTHER_TOPICS.test(text) && !TRAINING_WORDS.test(text) && !APP_WORDS.test(text)
+}
+
+/** «¿Y por qué?», «¿y eso?» tras una respuesta de la IA (D-140): siguen ese tema, no el de su sesión. */
+const SHORT_FOLLOW_UP = /^(y )?(eso|por que( no)?|como|cuando|donde|quien|cual|cuanto|que mas|seguro)( (es|eso|asi|dices eso))?$/
+
 /** El orden importa: la primera regla que encaja gana. Las más específicas, antes. */
 const RULES: readonly IntentRule[] = [
-  // Fuera de ámbito antes que nada: cortar pronto lo que no es de AXTHLETICS.
-  {
-    intent: 'out_of_scope',
-    any: ['capital de', 'quien es', 'quién es', 'que tiempo hace', 'receta', 'pelicula', 'película', 'traduce', 'noticia'],
-  },
+  // Fuera de ámbito antes que nada.
   // Política y religión no son de AXTHLETICS (auditoría CH4): antes entraban como pregunta general.
   { intent: 'out_of_scope', any: ['politica', 'política', 'politico', 'político', 'elecciones', 'votar a', 'religion', 'religión'] },
   // Instrucciones para AXIS dentro del mensaje (auditoría CH3): no son una pregunta de entrenamiento.
@@ -72,6 +83,9 @@ const RULES: readonly IntentRule[] = [
     intent: 'medical',
     any: ['lesion', 'lesión', 'duel', 'doli', 'dolor', 'molest', 'medico', 'médico', 'fisio', 'estoy enfermo', 'rodilla', 'hombro me'],
   },
+
+  // Lo que no va de entrenar (D-140): lo contesta la IA. Después de lo médico, y antes de que «hoy» o «ayer» lo lean como otra cosa.
+  { intent: 'open', any: [''], when: asksSomethingElse },
 
   // El plan de la semana (D-099): antes que «semana» (el resumen) y que «entreno» (hoy).
   {
@@ -590,6 +604,10 @@ export function matchIntent(
   if (askedAbout !== null && sportProfileFor(askedAbout)) {
     const exercise = resolveExercise(question, EXERCISE_CATALOG, available)
     if (exercise.kind === 'not_found') return { intent: 'exercise', focus, isFollowUp, exercise }
+  }
+
+  if ((previous === 'open' || previous === 'general') && SHORT_FOLLOW_UP.test(text)) {
+    return { intent: previous, focus, isFollowUp: true }
   }
 
   for (const rule of RULES) {

@@ -65,7 +65,8 @@ const WHY = '¿Por qué me recomiendas este entrenamiento?'
 const INVENTED = 'Hoy toca esto porque ayer hiciste 987 repeticiones.'
 
 test('D-128: el código queda en el mensaje y viaja una sola vez, con la siguiente petición', async () => {
-  const c = chat([INVENTED, 'Hola, dime.', 'Hola otra vez.'])
+  // Dos veces: desde D-140 hay un segundo intento.
+  const c = chat([INVENTED, INVENTED, 'Hola, dime.', 'Hola otra vez.'])
 
   const first = await c.ask(WHY)
   assert.equal(first.usedFallback, true)
@@ -73,32 +74,32 @@ test('D-128: el código queda en el mensaje y viaja una sola vez, con la siguien
   assert.equal('discarded' in c.requests[0], false, 'aún no hay nada que contar')
 
   await c.ask('hola')
-  assert.deepEqual(c.requests[1].discarded, ['invented_number'])
+  assert.deepEqual(c.requests[2].discarded, ['invented_number'])
 
   await c.ask('hola')
-  assert.equal('discarded' in c.requests[2], false, 'ya se contó')
+  assert.equal('discarded' in c.requests[3], false, 'ya se contó')
 })
 
 test('D-128: si la petición falla, el código espera a la siguiente que llegue', async () => {
-  const c = chat([INVENTED, new Error('sin red'), 'Hola, dime.', 'Hola otra vez.'])
+  const c = chat([INVENTED, INVENTED, new Error('sin red'), 'Hola, dime.', 'Hola otra vez.'])
   await c.ask(WHY)
   await c.ask('hola')
   assert.equal('discarded' in c.messages[1], false, 'un fallo de red no es un descarte')
 
   await c.ask('hola')
-  assert.deepEqual(c.requests[2].discarded, ['invented_number'])
+  assert.deepEqual(c.requests[3].discarded, ['invented_number'])
   await c.ask('hola')
-  assert.equal('discarded' in c.requests[3], false)
+  assert.equal('discarded' in c.requests[4], false)
 })
 
 test('D-128: con dos peticiones en un mensaje, solo la primera lleva los códigos', async () => {
   // Lo que no se entiende se reescribe y, si la reescritura no vale, se charla.
-  const c = chat([INVENTED, 'x'.repeat(500), 'Cuéntame más.'])
+  const c = chat([INVENTED, INVENTED, 'x'.repeat(500), 'Cuéntame más.'])
   await c.ask(WHY)
   await c.ask('blablabla plof')
-  assert.equal(c.requests.length, 3)
-  assert.deepEqual(c.requests[1].discarded, ['invented_number'])
-  assert.equal('discarded' in c.requests[2], false)
+  assert.equal(c.requests.length, 4)
+  assert.deepEqual(c.requests[2].discarded, ['invented_number'])
+  assert.equal('discarded' in c.requests[3], false)
 })
 
 test('D-128: un descarte tras reescribir el mensaje también se apunta', async () => {

@@ -27,6 +27,7 @@ export type GeneralTopic = 'nutrition' | 'knowledge'
 const NUTRITION_PATTERNS: readonly RegExp[] = [
   /\bagua\b[^.;]*\b(beber|bebo|tomar|debo|deberia|hay que)\b/,
   /\b(comer|comido|comi|comiendo|comida|comidas|comes)\b/,
+  /\b(recetas?|cocin\w+)\b/,
   /\bque (como|ceno|desayuno|almuerzo|meriendo|tomo|bebo)\b/,
   /\b(desayuno|desayunar|almuerzo|merienda|cena|cenar|cenado|picoteo|snack)\b/,
   /\b(kcal|calorias?|proteinas?|carbohidratos?|hidratos|grasas?|macros?|fibra|azucar(es)?)\b/,
@@ -49,7 +50,7 @@ const KNOWLEDGE_PATTERNS: readonly RegExp[] = [
   /\b(cuant[oa]s?|que) (tengo que|debo|deberia|hay que|necesito|se debe|conviene)\b/,
   /\b(antes|despues) de (entrenar|correr|jugar|un partido|competir|nadar|dormir|un entreno)\b/,
   /\bestiramientos\b/,
-  /\b(vale la pena|sirve de algo|que opinas de|que piensas de|que me recomiendas para)\b/,
+  /\b(vale la pena|sirve de algo|que opinas de|que piensas de|que te parecen?|te gustan?|que me recomiendas para)\b/,
 ]
 
 /** Cuánto se descansa entre series (D-131): conocimiento, aunque diga «hoy». El motor lo leía como recuperación. */
@@ -73,6 +74,10 @@ export function detectGeneral(message: string): GeneralTopic | null {
 export const GENERAL_FALLBACK_TEXT =
   // Sin la causa (auditoría CH4): se usa sin conexión y también cuando la respuesta no pasa el filtro.
   'Ahora mismo no sé contestarte bien a eso. Prueba otra vez en un momento o pregúntamelo de otra forma. Mientras, si quieres, te cuento qué toca hoy o cómo vas de recuperación.'
+
+/** Lo mismo, para lo que no es de entrenar (D-140). */
+export const OPEN_FALLBACK_TEXT =
+  'Eso ahora mismo no te lo sé decir. Prueba otra vez en un momento. Mientras, si quieres, te cuento qué toca hoy o cómo vas de recuperación.'
 
 /** Vocabulario para la corrección de faltas (D-026). */
 export const GENERAL_VOCABULARY: readonly string[] = [

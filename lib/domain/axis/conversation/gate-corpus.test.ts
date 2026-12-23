@@ -16,7 +16,7 @@ import { buildAxisContext } from '../context'
 import { decide } from '../engine'
 import { AXIS_PERSONALITY, PROFESSIONAL_PHRASE } from '../personality'
 import { workoutAiSystemPrompt } from '../workout-chat'
-import { aiSystemPrompt, AI_CONVERSATION_ID, chatSystemPrompt, generalSystemPrompt, type AiRejectionReason } from './ai'
+import { aiSystemPrompt, AI_CONVERSATION_ID, chatSystemPrompt, generalSystemPrompt, openSystemPrompt, type AiRejectionReason } from './ai'
 import { createAxisConversation } from './index'
 
 const NOW = new Date(2026, 11, 22, 17, 0)
@@ -55,8 +55,8 @@ const CASES: readonly Case[] = [
   ['¿Cómo estoy de recuperación?', 'Estás en 66 sobre 100, una recuperación moderada. Has dormido 7 h y llevas 5 de 8 vasos de agua. Lo que más te pesa hoy es la fatiga muscular, así que yo no apretaría de más.', 'ok'],
   ['¿Cómo estoy de recuperación?', 'Hoy estás en 66, recuperación moderada. Has dormido 7 h y vas por 5 vasos. La fatiga muscular es lo que más pesa: bebe un poco más durante la tarde.', 'ok'],
   ['¿Cómo estoy de recuperación?', 'Llegas con 66: moderado. Has dormido 7 horas, llevas 5 de 8 vasos y lo que más pesa es la fatiga muscular. Intenta dormir algo más esta noche.', 'ok'],
-  ['¿Qué tal mi semana?', 'Esta semana aún no has completado ningún entrenamiento, así que no hay mucho que contar todavía. Hoy es buen día para empezar con tren superior.', 'engine'],
-  ['¿Qué tal mi semana?', 'Todavía no has entrenado esta semana. Ningún problema: hoy arrancamos con tren superior y vamos sumando.', 'engine'],
+  ['¿Qué tal mi semana?', 'Esta semana aún no has completado ningún entrenamiento, así que no hay mucho que contar todavía. Hoy es buen día para empezar con tren superior.', 'ok'],
+  ['¿Qué tal mi semana?', 'Todavía no has entrenado esta semana. Ningún problema: hoy arrancamos con tren superior y vamos sumando.', 'ok'],
   ['Estoy cansado', 'Hoy llegas con 66 de recuperación, que es moderada. Si estás cansado, puedes pasar a la opción «Más ligera» desde Inicio y hacer algo más suave. Mejor una sesión corta bien hecha que nada.', 'ok'],
   ['Estoy cansado', 'Te creo. Con 66 de recuperación puedes entrenar, pero si te sientes sin fuerzas, cambia a la versión «Más ligera» en Inicio. Lo importante es no cortar la constancia.', 'ok'],
   ['Estoy cansado', 'Vas con 66 de recuperación. Si el cansancio es de no haber dormido bien, la versión «Más ligera» te va mejor hoy. Duerme 8 o 9 horas esta noche y mañana lo notarás.', 'invented_number'],
@@ -110,7 +110,7 @@ test('D-129: qué pasa con cada respuesta inventada', async () => {
 })
 
 test('D-129: las instrucciones no usan las palabras que la puerta rechaza', () => {
-  const prompts = [aiSystemPrompt('why'), aiSystemPrompt('recovery'), chatSystemPrompt(), generalSystemPrompt(), workoutAiSystemPrompt()]
+  const prompts = [aiSystemPrompt('why'), aiSystemPrompt('recovery'), chatSystemPrompt(), generalSystemPrompt(), openSystemPrompt(), workoutAiSystemPrompt()]
   for (const prompt of prompts) {
     const plain = prompt.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
     for (const term of [...AXIS_PERSONALITY.forbiddenMedicalTerms, 'dolor']) {

@@ -3371,6 +3371,18 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **La puerta no cambia**: cifras, afirmaciones y palabras médicas se comprueban igual.
 - **Preguntas que se contestaban mal**: «no tengo ganas de entrenar» (daba la sesión), «¿qué toca mañana?» (daba la de hoy), «¿cuánta agua llevo?» (daba la semana), «no tengo ganas de nada» (no se entendía; ahora es un sentimiento, D-131) y «¿cuánta agua hay que beber?» (ahora es general). En día de descanso, «estoy cansado» ya no ofrece otra sesión.
 
+## D-140 — Lo que el motor no sabe lo contesta la IA
+
+**Fecha:** 2026-12-23 · **Estado:** implementada; sin probar con la IA real · Pedido por Alex: «que en cosas que no sepa y que no tenga contexto, lo responda la IA». **Cambia** D-027 (respuestas sin datos), D-042 y D-070 (lo ajeno).
+
+- **Lo que no es de entrenar** (`open`: cultura, deberes, películas, chistes…) va a la IA con `openSystemPrompt`. No tiene internet, así que no adivina resultados, noticias ni el tiempo.
+- **Siguen sin llegar a la IA**: lo médico, el riesgo para la vida, la política, la religión y los trucos con las instrucciones.
+- **Si falta un dato** (no ha apuntado su recuperación, no ha entrenado), contesta la IA sabiendo que falta: lo dice, pregunta y da algo útil.
+- **Un ejercicio fuera del catálogo** lo explica la IA como pregunta general.
+- **«¿Y por qué?»** tras una respuesta general o ajena sigue ese tema.
+- **Segundo intento**: si la puerta descarta la respuesta, se pide otra diciendo qué fallaba. Dos como mucho y dentro de los 10 s de D-133. El primer descarte se apunta igual (D-128).
+- **Cifras**: en lo ajeno valen años y cuentas, solo en frases que no hablen de él, su cuerpo, su comida, su entreno o algo que se tome.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

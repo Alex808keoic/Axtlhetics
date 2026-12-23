@@ -18,7 +18,6 @@
  */
 
 import type { AxisBriefing } from '../briefing'
-import { DATA_ANSWER_INTENTS } from '../safety'
 import {
   AxisAiRejection,
   benefitsFromAi,
@@ -29,7 +28,7 @@ import {
 } from './ai'
 import type { AiDiscardCode } from './discards'
 import { answerFromBriefing, createDeterministicConversation } from './deterministic'
-import { matchIntent } from './intents'
+import { looksLikeQuestion, matchIntent } from './intents'
 import {
   buildReinterpretRequest,
   presentReinterpreted,
@@ -189,7 +188,8 @@ function createAsk(transport: AxisAiTransport) {
   // Lo que no se entiende ni reescrito se contesta como charla (D-042), no con «no he entendido».
   const chat = createAiConversation(transport, (question, briefing, memory) => ({
     ...answerFromBriefing(question, briefing, memory),
-    intent: 'social',
+    // Una pregunta se contesta (D-140); lo demás se charla.
+    intent: looksLikeQuestion(question) ? 'open' : 'social',
   }))
 
   /*
@@ -268,6 +268,30 @@ function createAsk(transport: AxisAiTransport) {
     }
   }
 
+  /**
+   * Si la puerta descarta la respuesta, un segundo intento diciendo qué fallaba
+   * (D-140), si queda tiempo. Pasa por la misma puerta. Si tampoco vale, cuenta
+   * el motivo del primero.
+   */
+  async function answerOrRetry(
+    question: string,
+    briefing: AxisBriefing,
+    memory: AxisConversationMemory | undefined,
+    resolve: Parameters<typeof createAiConversation>[1],
+  ): Promise<{ answer: AxisAnswer; firstRejection: AiRejectionReason | null }> {
+    try {
+      return { answer: await createAiConversation(transport, resolve).answer(question, briefing, memory), firstRejection: null }
+    } catch (cause) {
+      if (!(cause instanceof AxisAiRejection)) throw cause
+      try {
+        const answer = await createAiConversation(transport, resolve, cause.reason).answer(question, briefing, memory)
+        return { answer, firstRejection: cause.reason }
+      } catch {
+        throw cause
+      }
+    }
+  }
+
   async function ask(
     question: string,
     briefing: AxisBriefing,
@@ -280,18 +304,21 @@ function createAsk(transport: AxisAiTransport) {
      * `AI_WORTHY_INTENTS` pasan por el modelo.
      *
      * Las respuestas de ámbito médico o fuera de AXTHLETICS se quedan siempre en
-     * el determinista: ahí la redacción no aporta y el riesgo sí. Y también una
-     * respuesta de datos sin datos (D-027): no hay cifras que redactar, y es
-     * justo donde el modelo podría convertir una ausencia en un hecho.
+     * el determinista: ahí la redacción no aporta y el riesgo sí. Una
+     * respuesta de datos sin datos sí va desde D-140, con la instrucción de
+     * decir que falta; la puerta impide que la ausencia se cuente como un hecho.
      */
-    const intent = matchIntent(understandMessage(question, briefing), memory?.lastIntent ?? null, briefing.equipment).intent
+    const match = matchIntent(understandMessage(question, briefing), memory?.lastIntent ?? null, briefing.equipment)
+    const intent = match.intent
 
     // Lo que ni corregido se entiende lo reescribe el modelo y lo responde el determinista (D-028).
     if (intent === 'unknown' && local.intent === 'unknown' && (await ai.isAvailable())) {
       return reinterpret(question, briefing, memory, local)
     }
 
-    const noData = local.unknown === true && DATA_ANSWER_INTENTS.includes(local.intent)
+    // Un ejercicio que no está en el catálogo (D-140): el motor no lo conoce, la IA lo explica.
+    const uncatalogued = local.intent === 'unknown' && match.exercise?.kind === 'not_found'
+    const resolve = uncatalogued ? () => ({ ...local, intent: 'general' as const }) : answerFromBriefing
     // «Quiero algo más intenso» solo no dice nada; en una negociación es un cambio, y se redacta (D-030).
     const negotiated = local.intent === 'change' && intent === 'unknown'
     // La charla se reconoce antes que cualquier intención (D-042): `intent` no la ve.
@@ -302,7 +329,7 @@ function createAsk(transport: AxisAiTransport) {
     const scan = local.intent === 'scan'
     // Lo general (D-097) se reconoce antes que `intent`, que lo leería como otra cosa: solo lo contesta la IA.
     const general = local.intent === 'general'
-    const worthIt = benefitsFromAi(local.intent) && (benefitsFromAi(intent) || negotiated || social || preference || scan || general) && !noData
+    const worthIt = uncatalogued || (benefitsFromAi(local.intent) && (benefitsFromAi(intent) || negotiated || social || preference || scan || general))
 
     if (!worthIt || !(await ai.isAvailable())) {
       return {
@@ -315,13 +342,14 @@ function createAsk(transport: AxisAiTransport) {
     }
 
     try {
-      const answer = await ai.answer(question, briefing, memory)
+      const { answer, firstRejection } = await answerOrRetry(question, briefing, memory, resolve)
       return {
         ...answer,
         engineId: ai.id,
         usedFallback: false,
-        modelDisagreed: false,
-        rejectedReason: null,
+        modelDisagreed: firstRejection === 'model_disagreed',
+        // Aunque el segundo intento valga, el primer descarte se apunta (D-128).
+        rejectedReason: firstRejection,
       }
     } catch (cause) {
       /*

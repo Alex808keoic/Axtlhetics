@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import type { AxisBriefing } from './briefing'
-import { aiSystemPrompt, chatSystemPrompt, generalSystemPrompt } from './conversation/ai'
+import { aiSystemPrompt, chatSystemPrompt, generalSystemPrompt, openSystemPrompt } from './conversation/ai'
 import { createAxisConversation } from './conversation'
 import { AXIS_PERSONALITY } from './personality'
 import { lengthLimitsFor, trimToLength } from './safety'
@@ -56,7 +56,7 @@ test('D-134: lo que incumple una regla se descarta aunque estuviera en la parte 
 
 test('D-134: las instrucciones se quedan cortas, para un modelo pequeño', () => {
   // Antes pasaban de 8.000 caracteres. Si crecen, que sea a propósito: los ejemplos de tono (D-139) sumaron unos 600.
-  for (const prompt of [aiSystemPrompt('why'), aiSystemPrompt('recovery'), chatSystemPrompt(15), generalSystemPrompt(15)]) {
+  for (const prompt of [aiSystemPrompt('why'), aiSystemPrompt('recovery'), chatSystemPrompt(15), generalSystemPrompt(15), openSystemPrompt()]) {
     assert.ok(prompt.length < 6100, `${prompt.length} caracteres`)
     assert.match(prompt, /frases cortas/)
   }
