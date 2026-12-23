@@ -3314,8 +3314,18 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 
 - **En el móvil**: 10 s para todo el mensaje (`MESSAGE_DEADLINE_MS`). La segunda petición solo sale si quedan 3 s (`MIN_SECOND_CALL_MS`). Pasado el plazo, contesta el motor y la petición se corta.
 - **En el servidor**: 9,5 s para toda la petición, con la comprobación de la suscripción dentro (`REQUEST_BUDGET_MS`): lo que tarde el acceso se le quita a la IA. La cadena, 9 s; Cloudflare, 5 s como mucho; Groq, lo que quede. `maxDuration` sigue en 14.
-- `lib/access/server.ts` no se toca: es el mismo archivo en las cuatro apps. Con el acceso muy lento, ese mensaje lo contesta el motor, y el pase que deja evita repetir la espera durante 10 minutos.
+- `lib/access/server.ts` no se toca: es el mismo archivo en las cuatro apps. Con el acceso muy lento, ese mensaje lo contesta el motor; si el servidor llega a responder, el pase que deja evita repetir la espera durante 10 minutos.
 - **Pendiente**: ajustar las cifras con lo que se mida en la prueba con la IA real.
+
+## D-134 — Respuestas más cortas e instrucciones más cortas
+
+**Fecha:** 2026-12-23 · **Estado:** implementada · Pedido por Alex: claro y directo, que se entienda a la primera sin leer mucho. **Sustituye** los largos de D-030 y D-094 para lo que escribe la IA; lo que contesta el motor no cambia.
+
+- **Largo** (`personality.ts`): lo simple, 2–4 frases cortas (máximo 4 y 360 caracteres); una explicación, 3–5 (máximo 6 y 520, algo más de las 8 líneas pedidas en el peor caso); el plan de la semana, hasta 9, para no comerse días.
+- **Se recorta después de comprobar el contenido** (`tidyForm` → `checkModelText` → `trimToLength`), y solo por longitud. Antes se recortaba primero, y una frase que incumplía una regla podía desaparecer en el recorte sin contar como descarte.
+- El recorte nunca quita la primera frase, las que dicen a quién acudir (024, 112, un profesional, un adulto de confianza) ni, en una respuesta de datos, las que llevan cifras.
+- **Instrucciones**: de unos 8.100–9.200 caracteres a 4.600–5.400, sin reglas repetidas, para un modelo pequeño como Gemma. Un test pone el techo en 5.800.
+- **Pendiente**: comprobar con la IA real si cumple mejor las reglas; hasta entonces es una suposición.
 
 ## Decisiones pendientes
 

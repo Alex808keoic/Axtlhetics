@@ -264,6 +264,7 @@ export function lengthLimitsFor(
   intent: AxisIntent,
   personality: AxisPersonality = AXIS_PERSONALITY,
 ): { targetSentences: string; maxSentences: number; maxCharacters: number } {
+  if (intent === 'week_plan') return personality.planLimits
   return LONG_ANSWER_INTENTS.includes(intent) ? personality.longLimits : personality.limits
 }
 
@@ -489,11 +490,10 @@ const EMOJI_ALL = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu
 
 /**
  * La forma, arreglada en vez de descartada (D-070), como hace un editor: sin
- * emojis, sin exclamaciones, sin el cumplido de apertura y recortada a las
- * frases y caracteres de su intención. El fondo no se toca: eso lo sigue
- * comprobando `checkModelText`, que se aplica después.
+ * emojis, sin exclamaciones y sin el cumplido de apertura. El fondo no se toca:
+ * eso lo comprueba `checkModelText`, y el largo se recorta después (`trimToLength`).
  */
-export function tidyModelText(text: string, intent: AxisIntent, personality: AxisPersonality = AXIS_PERSONALITY): string {
+export function tidyForm(text: string, personality: AxisPersonality = AXIS_PERSONALITY): string {
   // Los párrafos se conservan (D-094): se marcan antes de juntar espacios y se recuperan al final.
   let out = text
     .replace(EMOJI_ALL, '')
@@ -515,11 +515,28 @@ export function tidyModelText(text: string, intent: AxisIntent, personality: Axi
     }
   }
 
-  // Las frases que sobran se quitan por el final; los decimales («2.5 kg») no parten frases.
+  return out
+    .split(PARAGRAPH_MARK)
+    .map((paragraph) => paragraph.trim())
+    .filter((paragraph) => paragraph.length > 0)
+    .join('\n\n')
+}
+
+/** Lo que nunca se recorta: a quién acudir. En un tema serio suele ir al final, y es lo que más importa. */
+const NEVER_TRIMMED = /\b(024|112|profesional|médico|fisio|nutricionista|adulto de confianza)\b/iu
+
+/**
+ * El largo, recortado en vez de descartado (D-134): solo frases enteras y solo
+ * por longitud, con el contenido ya comprobado. Se quitan por el final, salvo la
+ * primera, las que dicen a quién acudir y, en una respuesta de datos, las que
+ * llevan cifras.
+ */
+export function trimToLength(text: string, intent: AxisIntent, personality: AxisPersonality = AXIS_PERSONALITY): string {
   const { maxSentences, maxCharacters } = lengthLimitsFor(intent, personality)
   // Cada frase recuerda si abría párrafo, para volver a separarlos tras el recorte.
-  let sentences = out
-    .split(PARAGRAPH_MARK)
+  // Los decimales («2.5 kg») no parten frases.
+  let sentences = text
+    .split(/\n\s*\n/)
     .flatMap((paragraph) =>
       paragraph
         .trim()
@@ -529,10 +546,20 @@ export function tidyModelText(text: string, intent: AxisIntent, personality: Axi
     )
   const joined = (list: typeof sentences) =>
     list.map((s, index) => (index > 0 && s.opens ? `\n\n${s.text}` : index > 0 ? ` ${s.text}` : s.text)).join('')
-  if (sentences.length > maxSentences) sentences = sentences.slice(0, maxSentences)
-  while (sentences.length > 1 && joined(sentences).length > maxCharacters) sentences = sentences.slice(0, -1)
-  out = joined(sentences)
-  if (out.length > maxCharacters) out = `${out.slice(0, out.lastIndexOf(' ', maxCharacters - 1))}…`
+  const data = DATA_ANSWER_INTENTS.includes(intent)
+  const kept = (sentence: string) => NEVER_TRIMMED.test(sentence) || (data && /\d/.test(sentence))
+  while (sentences.length > maxSentences || joined(sentences).length > maxCharacters) {
+    let at = sentences.length - 1
+    while (at > 0 && kept(sentences[at].text)) at -= 1
+    if (at === 0) break
+    // Si abría párrafo, lo abre la siguiente.
+    const next = sentences[at + 1]
+    if (sentences[at].opens && next) next.opens = true
+    sentences = sentences.filter((_, index) => index !== at)
+  }
+  const out = joined(sentences)
+  // Una sola frase larguísima, sin puntos: por palabras.
+  if (sentences.length === 1 && out.length > maxCharacters) return `${out.slice(0, out.lastIndexOf(' ', maxCharacters - 1))}…`
   return out
 }
 
@@ -554,6 +581,8 @@ export type ModelTextCheckOptions = {
    */
   briefing?: unknown
   personality?: AxisPersonality
+  /** No mira el largo: quien llama lo recorta después (D-134). */
+  anyLength?: boolean
 }
 
 /**
@@ -668,7 +697,7 @@ export function checkModelText(
 
   const sentences = countSentences(trimmed)
   const length = lengthLimitsFor(domain.intent, personality)
-  if (sentences > length.maxSentences || trimmed.length > length.maxCharacters) {
+  if (!options.anyLength && (sentences > length.maxSentences || trimmed.length > length.maxCharacters)) {
     return {
       ok: false,
       reason: 'too_long',

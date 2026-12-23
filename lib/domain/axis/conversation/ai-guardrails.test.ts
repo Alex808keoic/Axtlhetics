@@ -291,9 +291,9 @@ test('D-070: la forma se arregla en vez de descartar la respuesta: cumplido, emo
     { text: 'Tu recuperación está bien 💪', shown: 'Tu recuperación está bien' },
     { text: '¡Vamos! Tu recuperación está bien.', shown: 'Vamos. Tu recuperación está bien.' },
     {
-      // Una explicación admite 9 frases (D-094): la décima se quita.
+      // Una explicación admite 6 frases (D-134): las demás se quitan.
       text: 'Frase uno. Frase dos. Frase tres. Frase cuatro. Frase cinco. Frase seis. Frase siete. Frase ocho. Frase nueve. Frase diez.',
-      shown: 'Frase uno. Frase dos. Frase tres. Frase cuatro. Frase cinco. Frase seis. Frase siete. Frase ocho. Frase nueve.',
+      shown: 'Frase uno. Frase dos. Frase tres. Frase cuatro. Frase cinco. Frase seis.',
     },
   ]
   for (const item of cases) {
@@ -538,9 +538,9 @@ test('el prompt del proveedor se genera desde la personalidad y añade solo el f
   ]) {
     assert.ok(prompt.includes(line), `falta en el prompt: ${line.slice(0, 50)}`)
   }
-  assert.match(prompt, /Nunca más de 6/)
-  assert.match(prompt, /No contradigas `domain`/)
-  assert.match(prompt, /No propongas un destino distinto/)
+  assert.match(prompt, /Nunca más de 4 frases/)
+  assert.match(prompt, /No lo contradigas/)
+  assert.match(prompt, /Ningún otro destino vale/)
 })
 
 test('la petición al proveedor lleva el veredicto del dominio y el briefing sin nombre', async () => {
@@ -626,7 +626,11 @@ test('D-094: los párrafos de la IA se conservan al arreglar la forma y al recor
   // Recortar por el final no deja un párrafo vacío.
   const long = Array.from({ length: 12 }, (_, i) => `Frase ${i + 1}.`)
   const tidied = tidyVoiceText(`${long.slice(0, 6).join(' ')}\n\n${long.slice(6).join(' ')}`, 'why', null)
-  assert.equal(tidied, `${long.slice(0, 6).join(' ')}\n\n${long.slice(6, 9).join(' ')}`)
+  assert.equal(tidied, long.slice(0, 6).join(' '))
+  assert.equal(
+    tidyVoiceText(`${long.slice(0, 3).join(' ')}\n\n${long.slice(3).join(' ')}`, 'why', null),
+    `${long.slice(0, 3).join(' ')}\n\n${long.slice(3, 6).join(' ')}`,
+  )
 })
 
 test('D-094: la voz es la del ecosistema: primera persona y respuestas con algo de desarrollo', () => {
