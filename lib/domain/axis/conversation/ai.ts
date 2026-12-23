@@ -494,9 +494,11 @@ export type AxisAiTransport = {
   send(request: AxisAiTransportRequest, signal?: AbortSignal): Promise<AxisAiResponse>
 }
 
-/** Cuánto se espera al modelo antes de responder con el determinista. */
-// Las respuestas más largas de D-094 tardan más en escribirse: por encima del plazo de la cadena (11 s).
-export const AI_TIMEOUT_MS = 13000
+/**
+ * Cuánto se espera a una petición antes de responder con el determinista. Por
+ * encima del plazo de la cadena; el del mensaje entero es `MESSAGE_DEADLINE_MS` (D-133).
+ */
+export const AI_TIMEOUT_MS = 10000
 
 /**
  * Transporte real contra un endpoint propio del mismo origen.

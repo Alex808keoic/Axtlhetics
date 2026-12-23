@@ -24,7 +24,7 @@
  *   cuotas, ni cuál respondió: solo `{text, action}` o un código propio.
  */
 
-import { PROVIDER_CHAIN, askWithFallback, logDiscards } from '../../../lib/ai/provider-chain'
+import { CHAIN_DEADLINE_MS, PROVIDER_CHAIN, askWithFallback, logDiscards } from '../../../lib/ai/provider-chain'
 import {
   MAX_REQUEST_BYTES,
   PROXY_HEADERS,
@@ -41,12 +41,19 @@ import { withAccess } from '../../../lib/access/server'
 /**
  * Configuración del route handler (Vercel Functions, runtime Node.js).
  *
- * `maxDuration` va por encima del plazo de la cadena (11 s) para que quien corte
+ * `maxDuration` va por encima del plazo de la petición (9,5 s) para que quien corte
  * sea siempre nuestro código, con un código propio, y no la plataforma con un
  * 504 vacío.
  */
 export const runtime = 'nodejs'
 export const maxDuration = 14
+
+/**
+ * Lo que puede durar la petición entera, con la comprobación de la suscripción
+ * (D-133). A los 10 s el navegador ya no espera: lo que tarde el acceso se le
+ * quita a la cadena, y si no queda tiempo no se llama a nadie.
+ */
+const REQUEST_BUDGET_MS = 9500
 
 /**
  * Las credenciales y modelos, leídos del entorno del servidor.
@@ -93,6 +100,7 @@ function fail(code: AxisAiErrorCode, status: number): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const deadline = Date.now() + REQUEST_BUDGET_MS
   /*
    * Solo la propia aplicación. Se comprueba antes que nada, incluidas las
    * credenciales: quien no debería llamar no se entera ni de si hay IA.
@@ -109,11 +117,10 @@ export async function POST(request: Request): Promise<Response> {
 
   // Solo con acceso (D-036 de AXIS): sesión de Google y suscripción de Whop (AXTHLETICS o el Pack), o la
   // lista blanca. Sin acceso, 401/403 sin llamar a ningún proveedor; el navegador responde con el determinista.
-  return withAccess(request, () => answer(request))
+  return withAccess(request, () => answer(request, deadline))
 }
 
-async function answer(request: Request): Promise<Response> {
-
+async function answer(request: Request, deadline: number): Promise<Response> {
   const env = providerEnv()
   if (!PROVIDER_CHAIN.some((provider) => provider.configured(env))) {
     return fail('AI_NOT_CONFIGURED', 503)
@@ -142,7 +149,10 @@ async function answer(request: Request): Promise<Response> {
     return fail('BAD_REQUEST', 400)
   }
 
-  const result = await askWithFallback(parsed, env, { signal: request.signal })
+  const result = await askWithFallback(parsed, env, {
+    signal: request.signal,
+    deadlineMs: Math.min(CHAIN_DEADLINE_MS, deadline - Date.now()),
+  })
   if (!result.ok) {
     return fail(result.code, result.code === 'AI_NOT_CONFIGURED' ? 503 : 502)
   }

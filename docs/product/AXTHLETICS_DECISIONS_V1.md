@@ -3308,6 +3308,15 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - La cifra tiene que llevar su unidad y, salvo series y repeticiones, su tema en la misma frase.
 - **Sigue prohibido**, si no está en sus datos o no lo ha escrito él: kcal, gramos, kilos, porcentajes, dosis y frecuencias por semana.
 
+## D-133 — Un solo plazo de 10 s por mensaje
+
+**Fecha:** 2026-12-23 · **Estado:** implementada, con cifras provisionales · Objetivo de Alex: menos de 5 s en una respuesta normal y 10 s como máximo por mensaje completo. El límite era de cada petición, y un mensaje puede hacer dos (reescribir y contestar): hasta unos 26 s. **Sustituye** los tiempos de D-094.
+
+- **En el móvil**: 10 s para todo el mensaje (`MESSAGE_DEADLINE_MS`). La segunda petición solo sale si quedan 3 s (`MIN_SECOND_CALL_MS`). Pasado el plazo, contesta el motor y la petición se corta.
+- **En el servidor**: 9,5 s para toda la petición, con la comprobación de la suscripción dentro (`REQUEST_BUDGET_MS`): lo que tarde el acceso se le quita a la IA. La cadena, 9 s; Cloudflare, 5 s como mucho; Groq, lo que quede. `maxDuration` sigue en 14.
+- `lib/access/server.ts` no se toca: es el mismo archivo en las cuatro apps. Con el acceso muy lento, ese mensaje lo contesta el motor, y el pase que deja evita repetir la espera durante 10 minutos.
+- **Pendiente**: ajustar las cifras con lo que se mida en la prueba con la IA real.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

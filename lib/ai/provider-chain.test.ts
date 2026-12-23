@@ -164,7 +164,7 @@ test('la acción del modelo viaja tal cual: la valida el dominio, en el cliente'
 
 test('el plazo cabe en lo que espera el navegador y deja tiempo al respaldo', () => {
   // D-094: más plazo para las respuestas largas.
-  assert.equal(CHAIN_DEADLINE_MS, 11000)
+  assert.equal(CHAIN_DEADLINE_MS, 9000)
   assert.ok(PRIMARY_ATTEMPT_MS < CHAIN_DEADLINE_MS)
   assert.ok(CHAIN_DEADLINE_MS - PRIMARY_ATTEMPT_MS >= MIN_ATTEMPT_MS, 'a Groq siempre le queda tiempo')
 })

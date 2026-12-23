@@ -48,7 +48,19 @@ export type AxisConversationOptions = {
   aiEndpoint?: string | null
   /** Transporte alternativo. Se usa en los tests para no tocar la red. */
   transport?: AxisAiTransport
+  /** Plazo de todo el mensaje. Se cambia en los tests. */
+  deadlineMs?: number
 }
+
+/**
+ * Lo que puede tardar un mensaje entero, con todas sus peticiones (D-133).
+ * Pasado, contesta el motor. Antes el límite era de cada petición, y con dos
+ * seguidas la espera llegaba a unos 26 s.
+ */
+export const MESSAGE_DEADLINE_MS = 10_000
+
+/** Con menos tiempo que esto, una segunda petición no llegaría: no se gasta. */
+export const MIN_SECOND_CALL_MS = 3_000
 
 export type AxisConversationResult = AxisAnswer & {
   /** Motor que acabó respondiendo. La interfaz lo usa para avisar del modo. */
@@ -104,32 +116,52 @@ export function createAxisConversation(
   return {
     engine: createDeterministicConversation(),
     async ask(question, briefing, memory) {
-      const reporting = reportDiscards(transport, memory?.discarded ?? [])
-      const result = await createAsk(reporting.transport)(question, briefing, memory)
-      return reporting.reached() ? { ...result, reachedAi: true } : result
+      const own = messageTransport(transport, memory?.discarded ?? [], options.deadlineMs ?? MESSAGE_DEADLINE_MS)
+      const result = await createAsk(own.transport)(question, briefing, memory)
+      return own.reached() ? { ...result, reachedAi: true } : result
     },
   }
 }
 
 /**
- * El transporte de un mensaje, que lleva los descartes pendientes (D-128).
+ * El transporte de un solo mensaje, que puede hacer dos peticiones.
  *
- * Un mensaje puede hacer dos peticiones: los lleva la primera que llegue, y
- * solo esa.
+ * - Los descartes pendientes (D-128) los lleva la primera que llegue, y solo esa.
+ * - El plazo (D-133) es de las dos juntas, y la segunda solo sale si queda tiempo.
  */
-function reportDiscards(transport: AxisAiTransport, discarded: readonly AiDiscardCode[]) {
+function messageTransport(transport: AxisAiTransport, discarded: readonly AiDiscardCode[], deadlineMs: number) {
+  const deadline = Date.now() + deadlineMs
+  let calls = 0
   let reached = false
   return {
     reached: () => reached,
     transport: {
       isConfigured: () => transport.isConfigured(),
       async send(request, signal) {
-        const response = await transport.send(
-          !reached && discarded.length > 0 ? { ...request, discarded } : request,
-          signal,
-        )
-        reached = true
-        return response
+        const remaining = deadline - Date.now()
+        if (calls > 0 && remaining < MIN_SECOND_CALL_MS) throw new Error('No queda tiempo para otra petición.')
+        calls += 1
+
+        const cut = new AbortController()
+        signal?.addEventListener('abort', () => cut.abort(), { once: true })
+        let timer: ReturnType<typeof setTimeout> | undefined
+        // No basta con la señal: antes de la petición se renueva la sesión, y eso no la mira.
+        const expired = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            cut.abort()
+            reject(new Error('La IA no ha contestado a tiempo.'))
+          }, remaining)
+        })
+        try {
+          const response = await Promise.race([
+            transport.send(!reached && discarded.length > 0 ? { ...request, discarded } : request, cut.signal),
+            expired,
+          ])
+          reached = true
+          return response
+        } finally {
+          clearTimeout(timer)
+        }
       },
     } satisfies AxisAiTransport,
   }

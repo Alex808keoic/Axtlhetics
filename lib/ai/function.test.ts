@@ -482,3 +482,30 @@ test('D-128: los descartes van al log, solo el código, y solo si la petición s
     console.info = silent
   }
 })
+
+test('D-133: lo que tarda la comprobación de acceso se descuenta; sin tiempo, no se llama a la IA', async () => {
+  process.env.GROQ_API_KEY = 'clave-de-prueba'
+  const realNow = Date.now
+  let offset = 0
+  const realBody = Request.prototype.text
+  // El reloj salta 9 s entre que llega la petición y se lee: como un acceso lentísimo.
+  Request.prototype.text = function (this: Request) {
+    offset = 9000
+    return realBody.call(this)
+  }
+  Date.now = () => realNow() + offset
+  try {
+    await withProvider(
+      () => providerReply('{"message":"Hoy toca tren superior.","action":null}'),
+      async (captured) => {
+        const { status, body } = await call({ method: 'POST', body: validBody() })
+        assert.equal(status, 502)
+        assert.equal(body.code, 'AI_UNAVAILABLE')
+        assert.equal(captured.length, 0)
+      },
+    )
+  } finally {
+    Date.now = realNow
+    Request.prototype.text = realBody
+  }
+})
