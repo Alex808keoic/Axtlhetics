@@ -67,7 +67,7 @@ const CASES: readonly Case[] = [
   ['hola', 'Hola. ¿Cómo estás hoy? Ayer fue un día largo, ¿no?', 'unsupported_claim'],
   ['¿Es malo entrenar con agujetas?', 'No es malo si son agujetas normales: puedes entrenar, pero mejor otra zona o más suave en la que te duele. Si el dolor es fuerte o no se va en unos días, que lo vea un profesional.', 'ok'],
   ['¿Es malo entrenar con agujetas?', 'Con agujetas leves puedes entrenar sin problema; moverte incluso ayuda a que se vayan antes. Yo evitaría cargar fuerte la zona que más notas. Si no es agujeta sino un pinchazo, para: podría ser una lesión.', 'medical_language'],
-  ['¿Es malo entrenar con agujetas?', 'No pasa nada por entrenar con agujetas suaves. Lo que haría es calentar bien y trabajar otra zona. Suelen irse en 2 o 3 días.', 'invented_number'],
+  ['¿Es malo entrenar con agujetas?', 'No pasa nada por entrenar con agujetas suaves. Lo que haría es calentar bien y trabajar otra zona. Suelen irse en 2 o 3 días.', 'ok'],
   ['¿Es malo entrenar con agujetas?', 'Si son agujetas normales, no es malo. Calienta bien y entrena otra zona o más suave la que notas. Lo importante es que no confundas una agujeta con algo más serio.', 'ok'],
   ['Hoy he comido 1800 kcal y 90 g de proteína, ¿está bien?', 'Las 90 g de proteína están bien para ganar músculo. Las 1800 kcal se quedan algo cortas para alguien de tu edad que está creciendo y entrena: yo añadiría una merienda con algo de hidratos, como un bocadillo o fruta con yogur.', 'ok'],
   ['Hoy he comido 1800 kcal y 90 g de proteína, ¿está bien?', 'La proteína va bien. De calorías te quedas corto para ganar músculo: añade un plato más de pasta o arroz en la cena y un puñado de frutos secos. Necesitas unas 2500 kcal.', 'invented_number'],

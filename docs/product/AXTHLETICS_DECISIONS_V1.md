@@ -3299,6 +3299,15 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **«¿Cuánto descanso entre series?»** es una pregunta general (D-097), no de recuperación. «¿He descansado bien?» sí lo es: antes se leía «cansado» dentro de «descansado».
 - En la puerta, que el usuario haya contado que está triste o agobiado respalda «entiendo que te sientes así», como ya hacía D-074 con el cansancio.
 
+## D-132 — Cifras generales permitidas, en una lista cerrada
+
+**Fecha:** 2026-12-23 · **Estado:** implementada · Decidido por Alex (opción B): la puerta descartaba consejos normales como «descansa 90 segundos» porque la cifra no estaba en los datos. **Matiza** D-016 y D-097.
+
+- **La lista, en un solo sitio** (`knowledge/general-figures.ts`): descanso entre series 30–180 s (o 1–3 min), series 1–5, repeticiones 5–20, mantener una postura o un estiramiento 10–60 s, agujetas 1–3 días, sueño 8–10 h con menos de 18 años y 7–9 h desde los 18. Sin edad, como un menor. De ahí salen las instrucciones del modelo y lo que admite la puerta.
+- **Solo en preguntas generales y charla.** En lo que decide el motor (sesión, recuperación, semana, cambios) siguen mandando sus cifras.
+- La cifra tiene que llevar su unidad y, salvo series y repeticiones, su tema en la misma frase.
+- **Sigue prohibido**, si no está en sus datos o no lo ha escrito él: kcal, gramos, kilos, porcentajes, dosis y frecuencias por semana.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

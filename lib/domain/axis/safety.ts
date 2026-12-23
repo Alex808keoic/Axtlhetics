@@ -20,6 +20,7 @@ import { normalizeQuestion } from './conversation/intents'
 import type { AxisAnswer, AxisIntent } from './conversation/types'
 import { HYDRATION_GLASS_COUNT } from '../recovery/types'
 import { FOCUS_TERMS, type SessionFocus } from './knowledge/focus'
+import { withoutGeneralFigures } from './knowledge/general-figures'
 import { AXIS_PERSONALITY, type AxisPersonality } from './personality'
 
 export type ModelTextRejection =
@@ -535,6 +536,14 @@ export function tidyModelText(text: string, intent: AxisIntent, personality: Axi
   return out
 }
 
+/** Dónde valen las cifras generales (D-132): nunca en lo que decide el motor. */
+const GENERAL_FIGURE_INTENTS: readonly AxisIntent[] = ['general', 'social']
+
+function ageIn(briefing: unknown): number | null {
+  const age = (briefing as { profile?: { age?: unknown } | null } | null | undefined)?.profile?.age
+  return typeof age === 'number' ? age : null
+}
+
 /** Marca interna de párrafo mientras se arregla el texto: nunca sale (D-094). No es un espacio, para que los espacios no la junten. */
 const PARAGRAPH_MARK = String.fromCharCode(0xe000)
 
@@ -597,7 +606,9 @@ export function checkModelText(
   }
 
   // Fondo: las cifras salen de los datos, no del modelo.
-  const invented = findInventedNumber(trimmed, domain.text, options.briefing ?? null)
+  // En lo general y la charla valen además las cifras de `general-figures.ts` (D-132).
+  const figured = GENERAL_FIGURE_INTENTS.includes(domain.intent) ? withoutGeneralFigures(trimmed, ageIn(options.briefing)) : trimmed
+  const invented = findInventedNumber(figured, domain.text, options.briefing ?? null)
   if (invented !== null) {
     return {
       ok: false,
