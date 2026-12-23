@@ -22,9 +22,9 @@ import {
 } from '../workouts/active-workout'
 import type { PlannedSession } from '../workouts/types'
 import {
-  acceptWorkoutAiText,
   answerInWorkout,
   buildWorkoutAiRequest,
+  checkWorkoutAiText,
   understandInWorkout,
   workoutAiWorthy,
   workoutSituationOf,
@@ -186,9 +186,33 @@ test('a la IA solo va lo que el motor no entiende, sin nombre y con el entreno; 
   assert.equal(request.domain.proposedTarget, null)
   assert.equal(request.history?.length, 1)
 
-  assert.equal(acceptWorkoutAiText('Eso luego. Ahora, 40 s de plancha.', '¿y el fútbol?', situation), 'Eso luego. Ahora, 40 s de plancha.')
-  assert.equal(acceptWorkoutAiText('Haz 60 s de plancha.', '¿y el fútbol?', situation), null)
-  assert.equal(acceptWorkoutAiText('', 'x', situation), null)
+  const ok = (text: string) => ({ ok: true, text })
+  const no = (reason: string) => ({ ok: false, reason })
+  assert.deepEqual(checkWorkoutAiText('Eso luego. Ahora, 40 s de plancha.', '¿y el fútbol?', situation), ok('Eso luego. Ahora, 40 s de plancha.'))
+  assert.deepEqual(checkWorkoutAiText('Haz 60 s de plancha.', '¿y el fútbol?', situation), no('invented_number'))
+  assert.deepEqual(checkWorkoutAiText('', 'x', situation), no('empty'))
+})
+
+test('D-135: el chat del entreno pasa por la misma puerta que el chat', () => {
+  const situation = workoutSituationOf(startWorkout(proposal, START)!, START)!
+  const check = (text: string, question = '¿y el fútbol?', recent: { role: 'user' | 'axis'; text: string }[] = []) =>
+    checkWorkoutAiText(text, question, situation, recent)
+  const shown = (text: string) => {
+    const result = check(text)
+    return result.ok ? result.text : result.reason
+  }
+
+  // La forma se arregla y el largo se recorta; antes, una respuesta larga se perdía entera.
+  assert.equal(shown('¡Vamos! Aprieta el abdomen 💪'), 'Vamos. Aprieta el abdomen')
+  assert.equal(shown('Aprieta el abdomen. '.repeat(30)), 'Aprieta el abdomen. '.repeat(4).trim())
+
+  // Antes pasaban: palabras médicas, una cifra que solo «contenía» otra (4 en 40) y afirmaciones sin respaldo.
+  assert.equal(shown('Será una tendinitis.'), 'medical_language')
+  assert.equal(shown('Haz 4 s más.'), 'invented_number')
+  assert.equal(shown('Te noto flojo porque ayer entrenaste.'), 'unsupported_claim')
+
+  // Lo que ha dicho él en el chat del entreno lo respalda.
+  assert.ok(check('Si ayer jugaste, ve con calma.', '¿sigo?', [{ role: 'user', text: 'ayer jugué un partido' }]).ok)
 })
 
 test('D-127: en el entreno, el riesgo para la vida va antes que la nota, la molestia o la IA', async () => {

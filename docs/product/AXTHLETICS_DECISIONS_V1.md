@@ -3273,7 +3273,7 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **En el dispositivo** (`conversation/discards.ts`): el mensaje guarda `discarded` (el código) y `reachedAi` (alguna petición suya llegó al servidor). `transport_error` no es un descarte: los fallos de los proveedores ya los registra la cadena (D-016).
 - **Viaje**: los descartes que el servidor aún no conoce (`pendingDiscards`, incluidos los de ayer, máximo 10) van con la primera petición del siguiente mensaje que llegue. Si la petición falla, esperan a la siguiente.
 - **En el servidor**: `parseProxyRequest` solo acepta códigos de la lista cerrada e ignora el resto sin rechazar la pregunta; el modelo no los ve. La ruta escribe una línea por código, `[axis-ai] {"discarded":"invented_number"}`, y solo si la petición sale bien.
-- **Límites**: el último descarte de una conversación no se registra hasta la siguiente petición a la IA (de hoy o de mañana), y se pierde si antes se borra el hilo. El chat del entreno tiene otra puerta y aún no registra.
+- **Límites**: el último descarte de una conversación no se registra hasta la siguiente petición a la IA (de hoy o de mañana), y se pierde si antes se borra el hilo. El chat del entreno registra desde D-135.
 
 ## D-129 — Las instrucciones de la IA, sin palabras que la puerta rechaza
 
@@ -3326,6 +3326,13 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - El recorte nunca quita la primera frase, las que dicen a quién acudir (024, 112, un profesional, un adulto de confianza) ni, en una respuesta de datos, las que llevan cifras.
 - **Instrucciones**: de unos 8.100–9.200 caracteres a 4.600–5.400, sin reglas repetidas, para un modelo pequeño como Gemma. Un test pone el techo en 5.800.
 - **Pendiente**: comprobar con la IA real si cumple mejor las reglas; hasta entonces es una suposición.
+
+## D-135 — El chat del entreno, por la misma puerta que el chat
+
+**Fecha:** 2026-12-23 · **Estado:** implementada · El chat del entreno (D-104) tenía una comprobación propia y más floja: no miraba palabras médicas, casi cualquier cifra pasaba (buscaba el texto: «4» estaba en «40») y una respuesta de más de 420 caracteres se perdía entera.
+
+- `checkWorkoutAiText` usa `tidyForm` → `checkModelText` → `trimToLength`, como el chat. Respaldan las cifras el entreno en curso y lo que el usuario ha escrito en ese chat. Las cifras generales (D-132) no valen aquí.
+- Sus descartes también se registran (**amplía** D-128): el código queda en el mensaje del entreno y viaja con la siguiente petición de ese mismo entreno. El último se pierde al terminar.
 
 ## Decisiones pendientes
 

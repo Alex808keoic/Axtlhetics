@@ -19,6 +19,7 @@ import type { CareZone } from '../profile/types'
 import { CARE_ZONE_LABELS } from '../profile/types'
 import { cutAtSentence } from './conversation/history'
 import { PROFESSIONAL_PHRASE } from './personality'
+import { checkModelText, tidyForm, trimToLength, type ModelTextRejection } from './safety'
 import { restRemaining } from '../shared/rest'
 import {
   currentEntry,
@@ -342,7 +343,7 @@ export function workoutAiSystemPrompt(): string {
   return [
     'Eres AXIS, el entrenador de AXTHLETICS. El usuario te escribe EN MITAD de su entrenamiento, entre series.',
     'Recibes un JSON con `question` (lo que escribe), `briefing` (el entreno en curso: ejercicio, serie, trabajo, descanso, lo que queda y cómo se hace el ejercicio) y `domain` (lo que respondería el motor).',
-    'Contesta en español, de tú, en 1 a 3 frases cortas: está entrenando y lee de un vistazo.',
+    'Contesta en español, de tú, en 1 a 3 frases cortas: está entrenando y lee de un vistazo. Sin emojis ni exclamaciones, y sin cumplidos al empezar.',
     'Usa solo los datos de `briefing`. No inventes cifras, series, pesos ni ejercicios. No cambies el plan: si pide cambiar el ejercicio o apuntar algo, dile que te lo escriba así («cámbiame este ejercicio», «apunta que…») y la app lo hace.',
     `Si cuenta un pinchazo fuerte, mareo, falta de aire o algo en el pecho, dile que pare y no siga entrenando, y «${PROFESSIONAL_PHRASE}». No digas a qué se debe.`,
     'Si no va del entrenamiento, contesta en una frase y vuelve a la serie.',
@@ -378,18 +379,23 @@ export function buildWorkoutAiRequest(
   }
 }
 
-export const MAX_WORKOUT_AI_LENGTH = 420
+export type WorkoutAiCheck = { ok: true; text: string } | { ok: false; reason: ModelTextRejection }
 
 /**
- * La respuesta del modelo, si vale. No vale si es larga o si trae una cifra que
- * no está ni en el entreno ni en lo que escribió el usuario: entre series no hay
- * tiempo de comprobar un número inventado.
+ * La respuesta del modelo, por la misma puerta que el chat (D-135): sin cifras
+ * que no estén en el entreno ni en lo que ha escrito, sin palabras médicas y sin
+ * afirmar de él lo que no se sabe. La forma se arregla y el largo se recorta.
  */
-export function acceptWorkoutAiText(text: string, question: string, situation: WorkoutSituation): string | null {
-  const answer = text.trim()
-  if (answer.length === 0 || answer.length > MAX_WORKOUT_AI_LENGTH) return null
-  const known = `${JSON.stringify(situation)} ${question} ${situation.restSeconds !== null ? formatClock(situation.restSeconds) : ''}`
-  const numbers = answer.match(/\d+(?:[.,]\d+)?/g) ?? []
-  if (numbers.some((number) => !known.includes(number))) return null
-  return answer
+export function checkWorkoutAiText(
+  text: string,
+  question: string,
+  situation: WorkoutSituation,
+  recent: readonly { role: 'user' | 'axis'; text: string }[] = [],
+): WorkoutAiCheck {
+  const { exerciseId: _id, noteAt: _noteAt, ...briefing } = situation
+  const whole = tidyForm(text)
+  const said = [question, ...recent.filter((turn) => turn.role === 'user').map((turn) => turn.text)].join(' ')
+  const clock = situation.restSeconds !== null ? formatClock(situation.restSeconds) : ''
+  const check = checkModelText(whole, { text: `${said} ${clock}`, intent: 'unknown' }, { briefing, anyLength: true })
+  return check.ok ? { ok: true, text: trimToLength(whole, 'unknown') } : { ok: false, reason: check.reason }
 }

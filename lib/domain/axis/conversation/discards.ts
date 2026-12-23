@@ -50,7 +50,7 @@ export function readDiscards(value: unknown): AiDiscardCode[] {
  * (`reachedAi`): esa petición ya llevó los anteriores, pero no el suyo, que se
  * supo después. Así ninguno se pierde sin red ni se cuenta dos veces.
  */
-export function pendingDiscards(messages: readonly AxisMessage[]): AiDiscardCode[] {
+export function pendingDiscards(messages: readonly Pick<AxisMessage, 'discarded' | 'reachedAi'>[]): AiDiscardCode[] {
   const pending: unknown[] = []
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i]

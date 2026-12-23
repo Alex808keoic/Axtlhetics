@@ -10,6 +10,7 @@
  * aplicación a media sesión ya no la pierde.
  */
 
+import type { AiDiscardCode } from '../axis/conversation/discards'
 import type { AxisProposal } from '../axis/types'
 import type { CareZone } from '../profile/types'
 import type { SwapReason } from './swap'
@@ -167,6 +168,9 @@ export type WorkoutChatMessage = {
   /** La nota que apuntó esta respuesta, para poder quitarla. */
   noteId?: string
   swap?: WorkoutChatSwap
+  /** Por qué se descartó lo que escribió la IA y si la petición llegó (D-128, D-135). */
+  discarded?: AiDiscardCode
+  reachedAi?: boolean
 }
 
 /** Lo que se guarda del chat: lo último, sin acumular sin fin en el entreno en curso. */

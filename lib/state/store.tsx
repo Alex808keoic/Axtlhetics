@@ -107,9 +107,9 @@ import {
   type WorkoutChatMessage,
 } from '../domain/workouts/active-workout'
 import {
-  acceptWorkoutAiText,
   answerInWorkout,
   buildWorkoutAiRequest,
+  checkWorkoutAiText,
   understandInWorkout,
   workoutCrisisReply,
   workoutAiWorthy,
@@ -1448,14 +1448,20 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
 
       let reply = local.text
       let source: 'ia' | 'local' = 'local'
+      let marks: ReturnType<typeof discardMarkOf> = {}
       if (workoutAiWorthy(intent) && workoutAiTransport.isConfigured()) {
         setWorkoutAxisThinking(true)
         try {
           const recent = (current.chat ?? []).map(({ role, text: said }) => ({ role, text: said }))
-          const response = await workoutAiTransport.send(buildWorkoutAiRequest(text, situation, local, recent))
-          const accepted = acceptWorkoutAiText(response.text, text, situation)
-          if (accepted) {
-            reply = accepted
+          const discarded = pendingDiscards(current.chat ?? [])
+          const response = await workoutAiTransport.send({
+            ...buildWorkoutAiRequest(text, situation, local, recent),
+            ...(discarded.length > 0 ? { discarded } : {}),
+          })
+          const check = checkWorkoutAiText(response.text, text, situation, recent)
+          marks = discardMarkOf({ rejectedReason: check.ok ? null : check.reason, reachedAi: true })
+          if (check.ok) {
+            reply = check.text
             source = 'ia'
           }
         } catch {
@@ -1480,6 +1486,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
         text: reply,
         at: new Date().toISOString(),
         source,
+        ...marks,
         ...(noteId ? { noteId } : {}),
         ...(swap ? { swap } : {}),
       }
