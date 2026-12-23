@@ -671,8 +671,7 @@ export function evidenceOf(
   const best = entry.sets.reduce<CompletedSet | null>((top, set) => (!top || set.reps > top.reps ? set : top), null)
   const proven =
     reason !== 'muy_dificil' &&
-    (reason === 'muy_facil' ||
-      (best !== null ? best.reps >= entry.targetReps : lastPerformanceOf(exercise.id, history)?.allSetsCompleted === true))
+    (reason === 'muy_facil' || best !== null || lastPerformanceOf(exercise.id, history)?.allSetsCompleted === true)
   return { exercise, reps: best?.reps ?? entry.targetReps, weightKg: best ? best.weightKg : entry.weightKg, proven }
 }
 

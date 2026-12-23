@@ -52,7 +52,7 @@ import { buildAxisContext, gearToday } from '../domain/axis/context'
 import { availableEquipment, equipmentOf, loadsFor } from '../domain/workouts/equipment'
 import { levelOptions } from '../domain/workouts/levels'
 import { DISCOMFORT_MEMORY_ZONE, discomfortZonesOf, SWAP_REASON_NOTES, swapOptions, type SwapReason } from '../domain/workouts/swap'
-import { suggestWorkFor } from '../domain/axis/session-builder'
+import { suggestWorkFor, tooHeavyToStart } from '../domain/axis/session-builder'
 import { createDeterministicAxisEngine } from '../domain/axis/engine'
 import type { AxisDecision, AxisProposal } from '../domain/axis/types'
 import { computeHistoryStats, weeklyActivityFor, type HistoryRange, type HistoryStats } from '../domain/history/stats'
@@ -1339,9 +1339,12 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
         sore: recoveryInputs.soreMuscles ?? [],
         zone,
         evidence: evidenceOf(current, { reason, history: sessions }),
+        tooHeavy: (candidate) =>
+          profile !== null &&
+          tooHeavyToStart(candidate, { gear: gearNow, experience: profile.experience, sex: profile.sex ?? null, history: sessions }),
       })
     },
-    [swappable, gearNow, profile?.careZones, profile?.dislikedExercises, recoveryInputs.soreMuscles, sessions],
+    [swappable, gearNow, profile, recoveryInputs.soreMuscles, sessions],
   )
 
   /**

@@ -3352,6 +3352,16 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **«Demasiado fácil» no ofrece lo que aún no toca** (menos de 3 repeticiones o 10 s, o añadir peso a lo que sin peso cuesta). Si no queda nada, AXIS dice que siga y sume repeticiones.
 - **Si el ejercicio ya se hizo entero otra vez, manda su propio historial.**
 
+## D-138 — Auditoría de todos los ejercicios
+
+**Fecha:** 2026-12-23 · **Estado:** implementada · Pedido por Alex: «comprueba todos los ejercicios para ver si todo está perfecto; si ves algo que no, soluciónalo». Se probaron los cambios posibles entre ejercicios (motivo, nivel, material, objetivo, edad y fuerza) y diez sesiones seguidas de cada uno. **Amplía** D-116, D-095 y D-137.
+
+- **Quedarse muy corto también cuenta por tiempo y con pesas** (D-116 era solo repeticiones sin peso): 15 s de una plancha de 30 pide 15 la próxima vez y sube desde ahí; con pesas, primero un peso más ligero con el que salgan las de partida y, si no hay, las que salen (mínimo 6, D-096). Dos veces seguidas por tiempo baja a la variante más fácil, si la hay.
+- **Por debajo de 6 repeticiones sin peso se sube de una en una** (`SMALL_STEP_BELOW`).
+- **Al bajar de un ejercicio con peso se conserva el peso que se maneja**: de 5 × 16 kg en banca a 10 × 12 en suelo, no 10 × 2.
+- **Añadir peso** al mismo movimiento no pide más repeticiones que sin él.
+- **Ningún motivo de cambio** ofrece variantes de una o dos repeticiones (salvo «demasiado difícil», donde ya son las fáciles), ni un accesorio cuya pesa más ligera es demasiado para empezar (D-091).
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

@@ -14,7 +14,7 @@
 import { isMainExercise, usesLoad, type Exercise, type WorkoutSession } from './types'
 import { EXERCISE_CATALOG, findExercise } from './catalog'
 import { lastPerformanceOf } from './history'
-import { warmupFamilyOf } from './patterns'
+import { patternOf, warmupFamilyOf } from './patterns'
 
 const EQUAL_EFFORT: Record<string, Record<string, number>> = {
   empuje: {
@@ -43,6 +43,7 @@ const EQUAL_EFFORT: Record<string, Record<string, number>> = {
     'rodillas-altas': 30, 'boxeo-sombra': 30, 'burpees-sin-salto': 30, burpees: 30, 'plancha-jacks': 30, 'escaladores-cruzados': 30,
     'subidas-escalon-rapidas': 30, 'saltos-estrella': 30, 'zancadas-salto': 30,
   },
+  hombro: { 'face-pull-goma': 15, 'separacion-goma': 15, 'ytw-boca-abajo': 8 },
   triceps: { 'extension-triceps-goma': 15, 'fondos-banco': 10 },
 }
 
@@ -54,14 +55,15 @@ const BY_ID = new Map(
 export const MIN_VIABLE_REPS = 3
 export const MIN_VIABLE_SECONDS = 10
 
-/**
- * Con el peso más ligero que hay, no menos de esta parte de las repeticiones de
- * partida: la conversión entre ejercicios no es tan fina como para mandar una
- * serie de 1, y con pesas nadie empieza por series máximas (D-096).
- */
-const MIN_LOADED_SHARE = 0.8
+/** Con pesas, no menos de esto al pasar de un ejercicio a otro: nadie empieza por series máximas (D-096). */
+export const MIN_LOADED_REPS = 6
+/** Con pesas se acepta un peso con el que salgan al menos esta parte de las repeticiones de partida. */
+const FITTING_SHARE = 0.7
+/** Margen al coger más peso del que se levantaba, y cuando lo anterior no consta que saliera (D-138). */
+const RAISE_MARGIN = 0.9
+const UNPROVEN_MARGIN = 0.75
 
-/** Lo que sale en un ejercicio. `proven`: hecho de verdad y entero; solo entonces puede subir lo que se pide en otro. */
+/** Lo que sale en un ejercicio. `proven`: hecho de verdad, no solo pedido. */
 export type Evidence = { exercise: Exercise; reps: number; weightKg: number | null; proven: boolean }
 
 function groupOf(exercise: Exercise): string | null {
@@ -101,7 +103,12 @@ export function expectedReps(exercise: Exercise, evidence: Evidence): number | n
   const level = levelOf(evidence)
   if (level === null) return null
   const reps = (BY_ID.has(evidence.exercise.id) ? level : Math.max(1, level)) * listed.equal
-  return exercise.work.isTimed ? Math.max(5, Math.floor(reps / 5 + 1e-9) * 5) : Math.max(1, Math.floor(reps + 1e-9))
+  return roundedWork(exercise, reps)
+}
+
+/** Hacia abajo: los segundos, de 5 en 5. */
+export function roundedWork(exercise: Exercise, amount: number): number {
+  return exercise.work.isTimed ? Math.max(5, Math.floor(amount / 5 + 1e-9) * 5) : Math.max(1, Math.floor(amount + 1e-9))
 }
 
 /** Nivel sin peso desde el que tiene sentido pasar a uno más difícil con peso: 8 zancadas de 10, sí; 5, no. */
@@ -124,10 +131,12 @@ export function isViable(exercise: Exercise, evidence: Evidence): boolean {
  * El trabajo de partida, ajustado a lo que sale en el ejercicio parecido.
  *
  * - Sin peso: nunca más de lo que saldría. Solo se sube (hasta el techo) al
- *   pasar a uno más fácil que se mide igual, y con lo anterior hecho entero.
- * - Con peso: el mayor que tiene el usuario con el que caben las repeticiones.
- *   Viniendo de otro con peso puede subir, con un 10 % de margen; viniendo de
- *   uno sin peso, solo bajar.
+ *   pasar a uno más fácil que se mide igual, y si lo anterior salió. A uno más
+ *   fácil que se mide distinto (de repeticiones a segundos) apenas se baja: la
+ *   comparación es gruesa y quien hace 3 dominadas aguanta colgado más de 5 s.
+ * - Con peso: el mayor que tiene el usuario con el que caben casi todas las
+ *   repeticiones de partida. Viniendo de otro con peso puede subir, con margen;
+ *   viniendo de uno sin peso, solo bajar.
  */
 export function adjustToEvidence(
   exercise: Exercise,
@@ -142,7 +151,9 @@ export function adjustToEvidence(
       exercise.work.isTimed === evidence.exercise.work.isTimed &&
       BY_ID.has(evidence.exercise.id)
     const raised = easier && evidence.proven ? Math.min(expected, limits.cap) : 0
-    return { ...work, reps: Math.max(raised, Math.min(work.reps, expected)) }
+    const otherUnit = exercise.difficulty < evidence.exercise.difficulty && exercise.work.isTimed !== evidence.exercise.work.isTimed
+    const least = otherUnit ? roundedWork(exercise, work.reps * FITTING_SHARE) : 0
+    return { ...work, reps: Math.max(raised, least, Math.min(work.reps, expected)) }
   }
 
   const { weightKg } = work
@@ -152,15 +163,23 @@ export function adjustToEvidence(
   const level = levelOf(evidence)
   if (level === null) return work
   const strength = level * strengthOf(exercise.startLoadKg, exercise.work.reps)
-  const canRaise = evidence.proven && !BY_ID.has(evidence.exercise.id)
-  const repsWith = (kg: number) => Math.floor(30 * ((strength * (kg > weightKg ? 0.9 : 1)) / kg - 1) + 1e-9)
+  const from = BY_ID.has(evidence.exercise.id) ? null : evidence.weightKg
+  const harder = exercise.difficulty > evidence.exercise.difficulty
+  const margin = (kg: number) => {
+    if (!evidence.proven) return kg > weightKg ? UNPROVEN_MARGIN : 1
+    return kg > (from ?? weightKg) || (harder && kg > weightKg) ? RAISE_MARGIN : 1
+  }
+  const repsWith = (kg: number) => Math.floor(30 * ((strength * margin(kg)) / kg - 1) + 1e-9)
 
-  const usable = limits.loads.filter((kg) => kg <= weightKg || canRaise).sort((a, b) => b - a)
-  const fitting = usable.find((kg) => repsWith(kg) >= work.reps)
-  if (fitting !== undefined) return { reps: work.reps, weightKg: fitting }
-  const lightest = usable[usable.length - 1] ?? weightKg
-  const fewest = Math.ceil(work.reps * MIN_LOADED_SHARE)
-  return { reps: Math.max(fewest, Math.min(work.reps, repsWith(lightest))), weightKg: lightest }
+  const usable = limits.loads.filter((kg) => kg <= weightKg || from !== null).sort((a, b) => b - a)
+  const least = Math.min(work.reps, Math.max(MIN_LOADED_REPS, Math.ceil(work.reps * FITTING_SHARE)))
+  // El peso que ya se maneja se mantiene con menos repeticiones antes que bajar a la mitad.
+  const enough = (kg: number) => (evidence.proven && !harder && from !== null && kg <= from ? Math.min(least, MIN_LOADED_REPS) : least)
+  const chosen = usable.find((kg) => repsWith(kg) >= enough(kg)) ?? usable[usable.length - 1] ?? weightKg
+  const reps = Math.max(Math.min(work.reps, MIN_LOADED_REPS), Math.min(work.reps, repsWith(chosen)))
+  // Añadir peso al mismo movimiento no puede pedir más repeticiones que sin él.
+  const addsLoad = from === null && harder && !evidence.exercise.work.isTimed && patternOf(exercise) === patternOf(evidence.exercise)
+  return { reps: addsLoad ? Math.min(reps, evidence.reps) : reps, weightKg: chosen }
 }
 
 /**
@@ -185,7 +204,7 @@ export function relatedEvidence(
     if (!closest || !last) continue
     // Si dijo que le quedaban, cuenta lo que podía hacer dejando dos.
     const able = last.capacity && !closest.work.isTimed && last.capacity.weightKg === last.weightKg ? last.capacity.repsToFailure - 2 : 0
-    return { exercise: closest, reps: Math.max(last.reps, able), weightKg: last.weightKg, proven: last.allSetsCompleted }
+    return { exercise: closest, reps: Math.max(last.reps, able), weightKg: last.weightKg, proven: true }
   }
   return null
 }

@@ -14,7 +14,7 @@
  */
 
 import type { CareZone, ExperienceLevel, Sex, TrainingGoal } from '../profile/types'
-import { adjustToEvidence, relatedEvidence, type Evidence } from '../workouts/equivalence'
+import { adjustToEvidence, MIN_LOADED_REPS, relatedEvidence, roundedWork, type Evidence } from '../workouts/equivalence'
 import { loadsCareZone } from '../workouts/joints'
 import { sorenessOfFocus, worksSoreMuscle, type SoreMuscle } from '../workouts/soreness'
 import { chosenLevel } from '../workouts/levels'
@@ -1011,16 +1011,18 @@ export function hasMastered(
  * (D-116): 5 flexiones de 10 no son «casi», son otra variante.
  */
 export const FALL_SHORT_SHARE = 0.7
+/** Por debajo de estas repeticiones sin peso, se sube de una en una (D-138). */
+export const SMALL_STEP_BELOW = 6
 /** Veces seguidas (días normales) quedándose corto para bajar de variante (D-116). */
 export const FALL_SHORT_SESSIONS = 2
 
 /**
  * `true` si las últimas `FALL_SHORT_SESSIONS` veces que se hizo este ejercicio
- * sin peso y por repeticiones, la mejor serie no llegó al 70 % de lo pedido
+ * sin peso (también por tiempo, D-138), la mejor serie no llegó al 70 % de lo pedido
  * (D-116). Es la señal para pasar a la variante más fácil hasta dominarla.
  */
 export function fallingShort(exercise: Exercise, history: readonly WorkoutSession[]): boolean {
-  if (exercise.work.isTimed || usesLoad(exercise)) return false
+  if (usesLoad(exercise) || exercise.category === 'cardio') return false
   const recent = [...history]
     .filter((session) => session.status === 'completed')
     .sort((a, b) => b.dayKey.localeCompare(a.dayKey))
@@ -1126,16 +1128,22 @@ export function suggestWorkFor(
   }
 
   const lastWeight = baseWeight === null ? null : (last.weightKg ?? baseWeight)
-  // Sin peso y por repeticiones, se reconstruye desde lo que de verdad sale (D-116): si la
-  // última vez se pidió menos que las de partida, se parte de ahí y se sube hasta ellas.
-  const rebuilding = !usesLoad(exercise) && !exercise.work.isTimed
-  const floor = rebuilding && last.targetReps !== null ? Math.min(baseReps, last.targetReps) : baseReps
+  // Se reconstruye desde lo que de verdad sale (D-116; por tiempo y con peso, D-138): si la
+  // última vez se pidió menos que las de partida, se parte de ahí y se sube hasta ellas. Con
+  // peso, solo si no hay otro más ligero: si lo hay, se vuelve a las de partida con él (D-056).
+  const lightestLoad = lastWeight === null || !loads.some((kg) => kg < lastWeight)
+  const floor = lightestLoad && last.targetReps !== null ? Math.min(baseReps, last.targetReps) : baseReps
   // Lo hecho en una sesión de otro objetivo puede pasar del techo de esta (D-047): se parte del techo.
   const lastReps = Math.min(Math.max(floor, last.reps), cap)
 
   // Muy por debajo de lo pedido (D-116): pedir otra vez lo mismo es fallar otra vez. Se pide lo que salió.
-  if (rebuilding && !last.allSetsCompleted && last.targetReps !== null && last.reps < last.targetReps * FALL_SHORT_SHARE) {
-    return { sets, reps: Math.max(1, Math.min(last.reps, cap)), weightKg: lastWeight }
+  if (!last.allSetsCompleted && last.targetReps !== null && last.reps < last.targetReps * FALL_SHORT_SHARE) {
+    if (lastWeight === null) return { sets, reps: roundedWork(exercise, Math.min(last.reps, cap)), weightKg: null }
+    // Con peso, primero uno más ligero con el que salgan las de partida; sin él, las que salen, pero no series máximas.
+    const oneRepMax = lastWeight * (1 + last.reps / 30)
+    const lighter = [...loads].reverse().find((kg) => kg < lastWeight && repsAt(oneRepMax, kg, 0) >= baseReps)
+    if (lighter !== undefined) return { sets, reps: baseReps, weightKg: lighter }
+    return { sets, reps: Math.max(Math.min(baseReps, MIN_LOADED_REPS), Math.min(last.reps, cap)), weightKg: lastWeight }
   }
 
   if (!last.allSetsCompleted || deload) {
@@ -1147,7 +1155,9 @@ export function suggestWorkFor(
     return { sets, reps: Math.min(lastReps + HOLD_PROGRESSION_BY_RESERVE[last.holdReserve], cap), weightKg: lastWeight }
   }
 
-  const baseStep = exercise.work.isTimed ? HOLD_PROGRESSION_STEP : REP_PROGRESSION_STEP
+  // Con pocas repeticiones sin peso, de una en una (D-138): de 3 a 5 es un 66 % más, y se fallaba siempre.
+  const repStep = !usesLoad(exercise) && lastReps < SMALL_STEP_BELOW ? 1 : REP_PROGRESSION_STEP
+  const baseStep = exercise.work.isTimed ? HOLD_PROGRESSION_STEP : repStep
   if (last.capacity && !exercise.work.isTimed) {
     const work = fromCapacity(last.capacity, {
       loads,

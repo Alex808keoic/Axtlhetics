@@ -91,10 +91,60 @@ test('con pesas: ni 6 kg a quien levanta 14, ni más peso del que sale', () => {
   const first = { reps: 10, weightKg: 6 }
   assert.deepEqual(adjustToEvidence(bench, first, doing('press-suelo-mancuernas', 10, 14), { cap: 15, loads }), { reps: 10, weightKg: 12 })
   assert.deepEqual(adjustToEvidence(bench, first, doing('press-suelo-mancuernas', 10, 4), { cap: 15, loads }), { reps: 10, weightKg: 4 })
-  // Sin haberlo hecho entero, no se sube.
-  assert.deepEqual(adjustToEvidence(bench, first, doing('press-suelo-mancuernas', 10, 14, false), { cap: 15, loads }), first)
+  // Sin que conste que salía, más margen.
+  assert.deepEqual(adjustToEvidence(bench, first, doing('press-suelo-mancuernas', 10, 14, false), { cap: 15, loads }), { reps: 10, weightKg: 10 })
   // Con una sola pesa, menos repeticiones, pero nunca series máximas.
-  assert.deepEqual(adjustToEvidence(bench, first, doing('press-suelo-mancuernas', 10, 4), { cap: 15, loads: [5] }), { reps: 8, weightKg: 5 })
+  assert.deepEqual(adjustToEvidence(bench, first, doing('press-suelo-mancuernas', 10, 4), { cap: 15, loads: [5] }), { reps: 6, weightKg: 5 })
+})
+
+test('con pesas: el peso que ya se maneja no baja a la mitad, y añadirlo no pide más repeticiones', () => {
+  const loads = [2, 4, 6, 8]
+  assert.deepEqual(
+    adjustToEvidence(exercise('curl-biceps-unilateral'), { reps: 12, weightKg: 2 }, doing('curl-martillo-unilateral', 18, 4), { cap: 18, loads }),
+    { reps: 8, weightKg: 4 },
+  )
+  assert.deepEqual(
+    adjustToEvidence(exercise('sentadilla-con-pesa'), { reps: 12, weightKg: 4 }, doing('sentadilla', 8), { cap: 18, loads }),
+    { reps: 8, weightKg: 4 },
+  )
+})
+
+test('de repeticiones a segundos apenas se baja: quien hace 3 dominadas aguanta colgado', () => {
+  assert.equal(suggestWorkFor(exercise('colgarse-barra'), { ...base, evidence: doing('dominadas-asistidas-goma', 3) }).reps, 10)
+})
+
+test('lo que da para una o dos no se ofrece por ningún motivo, aunque no haya otra cosa', () => {
+  const pushups = EXERCISE_CATALOG.filter((item) => item.family === 'flexion').map((item) => item.id)
+  const left = swapOptions(exercise('flexiones-rodillas'), 'no_me_gusta', { equipment: ['ninguno'], evidence: doing('flexiones-rodillas', 5), inSession: pushups })
+  assert.deepEqual(left, [])
+  for (const reason of ['sin_material', 'no_me_gusta', 'otro'] as const) {
+    const options = swapOptions(exercise('flexiones'), reason, { equipment: ['ninguno'], evidence: doing('flexiones', 5) })
+    assert.ok(!options.some((item) => item.id === 'flexiones-arquero'), reason)
+  }
+  const heavy = swapOptions(exercise('ytw-boca-abajo'), 'otro', { equipment: ALL, tooHeavy: (item) => item.id === 'elevaciones-laterales' })
+  assert.ok(!heavy.some((item) => item.id === 'elevaciones-laterales'))
+})
+
+test('sesión a sesión se llega a lo que sale, sin pedir siempre lo mismo (D-138)', () => {
+  const gear = { items: [], weights: [{ kind: 'mancuerna' as const, kg: 4, pair: true }] }
+  /** Lo que se pide durante `count` sesiones a quien solo puede hacer `able`. */
+  const run = (id: string, able: number, count = 6) => {
+    let history: WorkoutSession[] = []
+    const asked: number[] = []
+    for (let i = 0; i < count; i++) {
+      const work = suggestWorkFor(exercise(id), { ...base, experience: 'principiante', gear, history })
+      asked.push(work.reps)
+      const next = session(id, Math.min(work.reps, able), work.reps)
+      for (const performed of next.exercises) for (const set of performed.sets) set.weightKg = work.weightKg
+      history = [{ ...next, dayKey: `2026-12-${10 + i}` } as WorkoutSession, ...history]
+    }
+    return asked
+  }
+  // Antes: 30, 30, 30… y 12, 12, 12…
+  assert.deepEqual(run('plancha', 15, 3), [30, 15, 20])
+  assert.deepEqual(run('press-hombro-unilateral', 7, 3), [12, 7, 9])
+  // Con pocas, de una en una: antes 3, 5, 3, 5…
+  assert.deepEqual(run('flexiones-arquero', 3, 4), [6, 3, 4, 4])
 })
 
 test('en una sesión nueva, la primera vez se parte de lo que sale en el parecido', () => {
