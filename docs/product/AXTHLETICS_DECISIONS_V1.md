@@ -3266,6 +3266,15 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Nota de salud (D-064) y «Tus enfoques» (D-123)**: con señal de crisis el texto **no se envía a la IA esa vez** (se lee en el dispositivo, `crisis: true` en la lectura) y se guarda normalmente; debajo del cuadro de texto aparece la tarjeta de aviso (`CRISIS_NOTICE_TEXT`, `components/crisis-help.tsx` `CrisisNotice`) con el botón «Llamar al 024» (`tel:024`, `CallCrisisLine`), el mismo en toda la app.
 - **Chat y chat del entreno**: el mismo botón «Llamar al 024» bajo el mensaje de crisis y bajo la pregunta del entreno (`isCrisisReply`).
 
+## D-128 — Registro del motivo de descarte de la IA
+
+**Fecha:** 2026-12-23 · **Estado:** implementada · Pedido por Alex tras la auditoría de la IA: cuando la puerta (`checkModelText`) descarta lo que escribió el modelo sale la respuesta del motor, y el motivo no quedaba en ningún sitio, así que no se podía saber cuántas se pierden ni por qué. **Solo el código, nunca texto** del usuario ni del modelo.
+
+- **En el dispositivo** (`conversation/discards.ts`): el mensaje guarda `discarded` (el código) y `reachedAi` (alguna petición suya llegó al servidor). `transport_error` no es un descarte: los fallos de los proveedores ya los registra la cadena (D-016).
+- **Viaje**: los descartes que el servidor aún no conoce (`pendingDiscards`, incluidos los de ayer, máximo 10) van con la primera petición del siguiente mensaje que llegue. Si la petición falla, esperan a la siguiente.
+- **En el servidor**: `parseProxyRequest` solo acepta códigos de la lista cerrada e ignora el resto sin rechazar la pregunta; el modelo no los ve. La ruta escribe una línea por código, `[axis-ai] {"discarded":"invented_number"}`, y solo si la petición sale bien.
+- **Límites**: el último descarte de una conversación no se registra hasta la siguiente petición a la IA (de hoy o de mañana), y se pierde si antes se borra el hilo. El chat del entreno tiene otra puerta y aún no registra.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

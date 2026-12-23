@@ -27,6 +27,7 @@ import {
   type AiRejectionReason,
   type AxisAiTransport,
 } from './ai'
+import type { AiDiscardCode } from './discards'
 import { answerFromBriefing, createDeterministicConversation } from './deterministic'
 import { matchIntent } from './intents'
 import {
@@ -65,6 +66,8 @@ export type AxisConversationResult = AxisAnswer & {
   rejectedReason: AiRejectionReason | null
   /** Cómo reescribió el modelo un mensaje que el determinista no entendía (D-028). */
   reinterpretedAs?: string
+  /** `true` si alguna petición de este mensaje obtuvo respuesta del servidor (D-128). */
+  reachedAi?: boolean
 }
 
 /**
@@ -97,8 +100,43 @@ export function createAxisConversation(
     memory?: AxisConversationMemory,
   ): Promise<AxisConversationResult>
 } {
-  const deterministic = createDeterministicConversation()
   const transport = options.transport ?? createHttpTransport(options.aiEndpoint ?? null)
+  return {
+    engine: createDeterministicConversation(),
+    async ask(question, briefing, memory) {
+      const reporting = reportDiscards(transport, memory?.discarded ?? [])
+      const result = await createAsk(reporting.transport)(question, briefing, memory)
+      return reporting.reached() ? { ...result, reachedAi: true } : result
+    },
+  }
+}
+
+/**
+ * El transporte de un mensaje, que lleva los descartes pendientes (D-128).
+ *
+ * Un mensaje puede hacer dos peticiones: los lleva la primera que llegue, y
+ * solo esa.
+ */
+function reportDiscards(transport: AxisAiTransport, discarded: readonly AiDiscardCode[]) {
+  let reached = false
+  return {
+    reached: () => reached,
+    transport: {
+      isConfigured: () => transport.isConfigured(),
+      async send(request, signal) {
+        const response = await transport.send(
+          !reached && discarded.length > 0 ? { ...request, discarded } : request,
+          signal,
+        )
+        reached = true
+        return response
+      },
+    } satisfies AxisAiTransport,
+  }
+}
+
+function createAsk(transport: AxisAiTransport) {
+  const deterministic = createDeterministicConversation()
   const ai = createAiConversation(transport, answerFromBriefing)
   // Lo que no se entiende ni reescrito se contesta como charla (D-042), no con «no he entendido».
   const chat = createAiConversation(transport, (question, briefing, memory) => ({
@@ -157,8 +195,9 @@ export function createAxisConversation(
       try {
         const voiced = await createAiConversation(transport, () => domain).answer(question, briefing, memory)
         return { ...voiced, ...reinterpreted }
-      } catch {
+      } catch (cause) {
         // Si la voz falla, la respuesta del motor a la frase reescrita, diciendo cómo se entendió.
+        return { ...presented, ...reinterpreted, rejectedReason: cause instanceof AxisAiRejection ? cause.reason : 'transport_error' }
       }
     }
     return { ...presented, ...reinterpreted }
@@ -252,7 +291,7 @@ export function createAxisConversation(
     }
   }
 
-  return { engine: deterministic, ask }
+  return ask
 }
 
 export { answerFromBriefing, createDeterministicConversation, suggestionsFor } from './deterministic'
@@ -278,6 +317,7 @@ export type {
   AxisAiResponse,
   AxisAiTransport,
 } from './ai'
+export { discardMarkOf, pendingDiscards } from './discards'
 export { detectIntent } from './intents'
 export type {
   AxisAnswer,

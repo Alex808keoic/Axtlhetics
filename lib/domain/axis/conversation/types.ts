@@ -6,6 +6,7 @@
  * segundo sistema de decisión.
  */
 
+import type { AiDiscardCode } from './discards'
 import type { AxisActionEffect, AxisActionProposal, AxisActionTarget } from '../actions'
 import type { AxisBriefing } from '../briefing'
 import type { ReportedLoad } from '../memory'
@@ -77,6 +78,10 @@ export type AxisMessage = {
    * para que un modelo que discrepa deje rastro.
    */
   modelDisagreed?: boolean
+  /** Por qué se descartó lo que escribió la IA, si se descartó (D-128). Solo el código. */
+  discarded?: AiDiscardCode
+  /** `true` si alguna petición de este mensaje llegó a la IA: ya llevó los descartes anteriores (D-128). */
+  reachedAi?: boolean
   /** Las preguntas de seguimiento de esta respuesta (D-070): botones bajo el último mensaje. */
   followUps?: string[]
   /**
@@ -196,6 +201,8 @@ export type AxisConversationMemory = {
    * (D-070, bloque 2): viaja con el briefing, nunca con fotos ni con el nombre.
    */
   aiMemory?: AxisAiMemory
+  /** Descartes que el servidor aún no conoce (D-128): viajan con la primera petición que llegue. */
+  discarded?: readonly AiDiscardCode[]
 }
 
 /**

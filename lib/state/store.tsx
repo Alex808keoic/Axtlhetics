@@ -131,7 +131,7 @@ import {
   undoLastApplied,
   type AxisDayMemory,
 } from '../domain/axis/memory'
-import { createAxisConversation, createHttpTransport, fallbackNoticeOf, suggestionsFor } from '../domain/axis/conversation'
+import { createAxisConversation, createHttpTransport, discardMarkOf, fallbackNoticeOf, pendingDiscards, suggestionsFor } from '../domain/axis/conversation'
 import { accessFetch } from '../ecosystem/ecosystem-client'
 import { AI_CONVERSATION_ID } from '../domain/axis/conversation/ai'
 import { buildAiMemory, MEMORY_DAYS } from '../domain/axis/conversation/memory-pack'
@@ -1678,7 +1678,12 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
           scan: briefing.scan,
           assessments: assessments.assessments,
         })
-        const result = await conversation.ask(text, briefing, { ...conversationMemoryOf(memory), aiMemory })
+        const result = await conversation.ask(text, briefing, {
+          ...conversationMemoryOf(memory),
+          aiMemory,
+          // Los de ayer también: el último descarte del día se sabría hoy (D-128).
+          discarded: pendingDiscards([...(yesterdayMemory?.messages ?? []), ...memory.messages]),
+        })
 
         const answer: AxisMessage = {
           id: createId(),
@@ -1695,6 +1700,8 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
            */
           action: day ? proposeAction(day, result) : null,
           ...(result.modelDisagreed ? { modelDisagreed: true } : {}),
+          // El motivo del descarte, solo el código (D-128).
+          ...discardMarkOf(result),
           // Lo que podría preguntar después, propuesto por la IA (D-070).
           ...(result.followUps?.length ? { followUps: result.followUps } : {}),
           // Quién la escribió, como en Finax (D-094). Lo reescrito por la IA lo contesta el motor.

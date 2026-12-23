@@ -453,3 +453,32 @@ test('solo con Cloudflare configurado la IA está disponible', async () => {
     useCloudflare(false)
   }
 })
+
+test('D-128: los descartes van al log, solo el código, y solo si la petición sale bien', async () => {
+  process.env.GROQ_API_KEY = 'clave-de-prueba'
+  const lines: string[] = []
+  const silent = console.info
+  console.info = (line: string) => void lines.push(line)
+  const body = validBody({ discarded: ['invented_number', 'me duele la rodilla'] })
+  const discards = () => lines.filter((line) => line.includes('discarded'))
+  try {
+    await withProvider(
+      () => new Response('{}', { status: 500 }),
+      async () => {
+        assert.equal((await call({ method: 'POST', body })).status, 502)
+        assert.deepEqual(discards(), [], 'el navegador lo volverá a mandar')
+      },
+    )
+    await withProvider(
+      () => providerReply('{"message":"Hoy toca tren superior.","action":null}'),
+      async () => {
+        const { status, body: reply } = await call({ method: 'POST', body })
+        assert.equal(status, 200)
+        assert.deepEqual(discards(), ['[axis-ai] {"discarded":"invented_number"}'])
+        assert.doesNotMatch(lines.join(' ') + JSON.stringify(reply), /rodilla/)
+      },
+    )
+  } finally {
+    console.info = silent
+  }
+})

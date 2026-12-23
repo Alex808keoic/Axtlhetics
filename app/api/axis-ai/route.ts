@@ -18,12 +18,13 @@
  *   petición; aquí solo se le pide al modelo que la escriba mejor.
  * - No guarda nada. No hay base de datos ni registro de conversaciones. Lo
  *   único que deja son líneas de log con metadatos de cada intento (ver
- *   `provider-chain.ts`), sin contenido.
+ *   `provider-chain.ts`) y los códigos de las respuestas descartadas (D-128),
+ *   sin contenido.
  * - No deja salir nada del proveedor. Ni mensajes de error, ni trazas, ni
  *   cuotas, ni cuál respondió: solo `{text, action}` o un código propio.
  */
 
-import { PROVIDER_CHAIN, askWithFallback } from '../../../lib/ai/provider-chain'
+import { PROVIDER_CHAIN, askWithFallback, logDiscards } from '../../../lib/ai/provider-chain'
 import {
   MAX_REQUEST_BYTES,
   PROXY_HEADERS,
@@ -145,6 +146,9 @@ async function answer(request: Request): Promise<Response> {
   if (!result.ok) {
     return fail(result.code, result.code === 'AI_NOT_CONFIGURED' ? 503 : 502)
   }
+
+  // Solo si la petición sale bien: si falla, el navegador los vuelve a mandar con la siguiente.
+  logDiscards(parsed.discarded ?? [])
 
   return new Response(
     JSON.stringify({ text: result.message, action: result.action, followUps: result.followUps }),

@@ -22,6 +22,7 @@
  * ningún proveedor. Cambiar de proveedor o de modelo no se toca aquí.
  */
 
+import type { AiDiscardCode } from './discards'
 import type { AxisActionTarget } from '../actions'
 import type { AxisBriefing } from '../briefing'
 import { AXIS_PERSONALITY, AXIS_SYSTEM_PROMPT } from '../personality'
@@ -287,7 +288,10 @@ export function chatHistory(recent: readonly AxisChatTurn[], question: string, n
 
 /** Lo que viaja a la ruta: pedir una redacción o, sin briefing, reescribir un mensaje (D-028). */
 // …o, durante el entreno, contestar con el entreno en curso como briefing (D-104).
-export type AxisAiTransportRequest = AxisAiRequest | AxisAiReinterpretRequest | AxisAiWorkoutRequest
+export type AxisAiTransportRequest = (AxisAiRequest | AxisAiReinterpretRequest | AxisAiWorkoutRequest) & {
+  /** Por qué se descartaron las respuestas anteriores (D-128): códigos, para el log del servidor. El modelo no los ve. */
+  discarded?: readonly AiDiscardCode[]
+}
 
 /** Lo único que el modelo puede sugerir. Sigue teniendo que pasar por el dominio. */
 export type AxisAiAction = {

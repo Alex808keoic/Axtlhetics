@@ -11,6 +11,8 @@
  * orden en que se prueban en `provider-chain.ts`.
  */
 
+import { readDiscards, type AiDiscardCode } from '../domain/axis/conversation/discards'
+
 /** Techo de lo que se acepta del cliente. Un briefing normal ronda los 4 KB. */
 export const MAX_REQUEST_BYTES = 64 * 1024
 
@@ -89,6 +91,8 @@ export type ProxyRequest = {
   domain: { text: string; intent: string; proposedTarget: unknown }
   /** La conversación reciente de hoy (D-042; desde D-070, en todas las preguntas). */
   history?: { role: 'user' | 'axis'; text: string }[]
+  /** Por qué se descartaron las respuestas anteriores (D-128). Va al log, nunca al modelo. */
+  discarded?: AiDiscardCode[]
 }
 
 /** Lo que se acepta de historial: unos pocos mensajes cortos. */
@@ -129,6 +133,9 @@ export function parseProxyRequest(body: unknown): ProxyRequest | null {
     history = (raw.history as { role: 'user' | 'axis'; text: string }[]).map(({ role, text }) => ({ role, text }))
   }
 
+  // Es un registro, no parte de la pregunta: lo que no se reconoce se ignora sin rechazar la petición.
+  const discarded = readDiscards(raw.discarded)
+
   return {
     system: raw.system,
     question: raw.question,
@@ -139,6 +146,7 @@ export function parseProxyRequest(body: unknown): ProxyRequest | null {
       proposedTarget: d.proposedTarget ?? null,
     },
     ...(history ? { history } : {}),
+    ...(discarded.length > 0 ? { discarded } : {}),
   }
 }
 

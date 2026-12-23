@@ -93,6 +93,11 @@ export function logAttempt(entry: AttemptLog): void {
   console.info(`[axis-ai] ${JSON.stringify(entry)}`)
 }
 
+/** Un descarte de la puerta del dispositivo (D-128): una línea por código, sin nada más. */
+export function logDiscards(codes: readonly string[]): void {
+  for (const code of codes) console.info(`[axis-ai] ${JSON.stringify({ discarded: code })}`)
+}
+
 function outcomeForStatus(status: number): AttemptOutcome {
   if (status === 429) return 'rate_limited'
   if (status >= 500) return 'server_error'
