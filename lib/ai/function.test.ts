@@ -509,3 +509,37 @@ test('D-133: lo que tarda la comprobación de acceso se descuenta; sin tiempo, n
     Request.prototype.text = realBody
   }
 })
+
+test('D-136: el límite cuenta mensajes: la segunda petición va a otra cuenta, y también tiene tope', async () => {
+  process.env.GROQ_API_KEY = 'clave-de-prueba'
+  const redis = { KV_REST_API_URL: process.env.KV_REST_API_URL, KV_REST_API_TOKEN: process.env.KV_REST_API_TOKEN }
+  process.env.KV_REST_API_URL = 'https://redis.prueba'
+  process.env.KV_REST_API_TOKEN = 'token'
+  const counts = new Map<string, number>()
+  try {
+    await withProvider(
+      ({ url, init }) => {
+        if (!url.startsWith('https://redis.prueba')) return providerReply('{"message":"Hola.","action":null}')
+        const key = (JSON.parse(String(init.body)) as string[][])[0][1].split(':rl:')[0]
+        counts.set(key, (counts.get(key) ?? 0) + 1)
+        return new Response(JSON.stringify([{ result: counts.get(key) }, { result: 1 }]))
+      },
+      async () => {
+        const headers = { 'x-forwarded-for': '203.0.113.7' }
+        const ask = async (overrides = {}) => (await call({ method: 'POST', headers, body: validBody(overrides) })).status
+        assert.equal(await ask(), 200)
+        assert.equal(await ask({ continuation: true }), 200)
+        assert.deepEqual(Object.fromEntries(counts), { 'axis-ai': 1, 'axis-ai-2': 1 })
+        counts.set('axis-ai', 40)
+        assert.equal(await ask(), 429)
+        counts.set('axis-ai-2', 40)
+        assert.equal(await ask({ continuation: true }), 429)
+      },
+    )
+  } finally {
+    for (const [key, value] of Object.entries(redis)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
+})

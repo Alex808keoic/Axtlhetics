@@ -34,7 +34,7 @@ import {
   type AxisAiErrorCode,
 } from '../../../lib/ai/provider-contract'
 import type { ProviderEnv } from '../../../lib/ai/providers/types'
-import { clientKeyOf, createRateLimiter } from '../../../lib/ai/rate-limit'
+import { AXIS_RATE_LIMIT, clientKeyOf, CONTINUATION_RATE_LIMIT, createRateLimiter, type RateLimit } from '../../../lib/ai/rate-limit'
 import { storeConfigFromEnv } from '../../../lib/push/store'
 import { withAccess } from '../../../lib/access/server'
 
@@ -72,7 +72,7 @@ function providerEnv(): ProviderEnv {
 }
 
 /** El límite de uso, con el Redis de los avisos de entreno (D-044) si está configurado. */
-function rateLimiter() {
+function rateLimiter(limit: RateLimit) {
   return createRateLimiter(
     storeConfigFromEnv({
       KV_REST_API_URL: process.env.KV_REST_API_URL,
@@ -80,6 +80,9 @@ function rateLimiter() {
       UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
       UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
     }),
+    fetch,
+    Date.now,
+    limit,
   )
 }
 
@@ -126,12 +129,6 @@ async function answer(request: Request, deadline: number): Promise<Response> {
     return fail('AI_NOT_CONFIGURED', 503)
   }
 
-  // 40 peticiones cada 10 minutos por persona (D-070): pasado el límite, responde el determinista.
-  const clientKey = clientKeyOf(request.headers)
-  if (clientKey && !(await rateLimiter()(clientKey))) {
-    return fail('RATE_LIMITED', 429)
-  }
-
   const raw = await request.text()
   if (raw.length > MAX_REQUEST_BYTES) {
     return fail('BAD_REQUEST', 413)
@@ -147,6 +144,13 @@ async function answer(request: Request, deadline: number): Promise<Response> {
   const parsed = parseProxyRequest(body)
   if (!parsed) {
     return fail('BAD_REQUEST', 400)
+  }
+
+  // 40 mensajes cada 10 minutos por persona (D-070, D-136): pasado el límite, responde el determinista.
+  const limit = parsed.continuation ? CONTINUATION_RATE_LIMIT : AXIS_RATE_LIMIT
+  const clientKey = clientKeyOf(request.headers, limit.prefix)
+  if (clientKey && !(await rateLimiter(limit)(clientKey))) {
+    return fail('RATE_LIMITED', 429)
   }
 
   const result = await askWithFallback(parsed, env, {

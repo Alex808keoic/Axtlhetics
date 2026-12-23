@@ -5,7 +5,7 @@ import test from 'node:test'
 
 import { CHAIN_DEADLINE_MS } from '../../../ai/provider-chain'
 import type { AxisBriefing } from '../briefing'
-import { AI_TIMEOUT_MS, type AxisAiTransport } from './ai'
+import { AI_CONVERSATION_ID, AI_TIMEOUT_MS, type AxisAiTransport } from './ai'
 import { createAxisConversation, MESSAGE_DEADLINE_MS, MIN_SECOND_CALL_MS } from './index'
 
 const briefing = {
@@ -64,4 +64,54 @@ test('D-133: la segunda petición solo sale si queda tiempo', async () => {
   const onTime = await createAxisConversation({ transport: roomy.transport }).ask('blablabla plof', briefing)
   assert.equal(roomy.signals.length, 2)
   assert.equal(onTime.text, 'Cuéntame más.')
+})
+
+test('D-136: al salir del chat se corta la petición, no sale otra y contesta el motor', async () => {
+  const first = slowTransport([null], [])
+  const leave = new AbortController()
+  const pending = createAxisConversation({ transport: first.transport }).ask('hola', briefing, undefined, leave.signal)
+  setTimeout(() => leave.abort(), 20)
+  const result = await pending
+  assert.equal(first.signals[0]?.aborted, true)
+  assert.equal(result.usedFallback, true)
+  assert.ok(result.text.length > 0)
+
+  // Si sale mientras se reescribe, la segunda petición ya no se gasta.
+  const { transport, signals } = slowTransport([0, 0], ['NO_ENTIENDO', 'Cuéntame más.'])
+  const gone = new AbortController()
+  const wrapped: AxisAiTransport = {
+    ...transport,
+    async send(request, signal) {
+      const response = await transport.send(request, signal)
+      gone.abort()
+      return response
+    },
+  }
+  await createAxisConversation({ transport: wrapped }).ask('blablabla plof', briefing, undefined, gone.signal)
+  assert.equal(signals.length, 1)
+})
+
+test('D-136: la segunda petición de un mensaje dice que lo es, y la etiqueta es de quien escribe', async () => {
+  const ask = async (replies: (string | Error)[]) => {
+    const marks: unknown[] = []
+    const transport: AxisAiTransport = {
+      isConfigured: () => true,
+      async send(request) {
+        marks.push(request.continuation)
+        const reply = replies.shift()!
+        if (reply instanceof Error) throw reply
+        return { text: reply }
+      },
+    }
+    return { result: await createAxisConversation({ transport }).ask('blablabla plof', briefing), marks }
+  }
+
+  const voiced = await ask(['Estoy muy cansado.', 'Hoy vamos más suave.'])
+  assert.deepEqual(voiced.marks, [undefined, true])
+  assert.ok(voiced.result.reinterpretedAs)
+  assert.equal(voiced.result.engineId, AI_CONVERSATION_ID, 'la escribió la IA')
+
+  const unvoiced = await ask(['Estoy muy cansado.', new Error('caído')])
+  assert.ok(unvoiced.result.reinterpretedAs)
+  assert.notEqual(unvoiced.result.engineId, AI_CONVERSATION_ID, 'la escribió el motor')
 })

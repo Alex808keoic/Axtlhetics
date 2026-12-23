@@ -110,13 +110,15 @@ export function createAxisConversation(
     question: string,
     briefing: AxisBriefing,
     memory?: AxisConversationMemory,
+    /** Si se corta, no se pide nada más y contesta el motor (D-136). */
+    signal?: AbortSignal,
   ): Promise<AxisConversationResult>
 } {
   const transport = options.transport ?? createHttpTransport(options.aiEndpoint ?? null)
   return {
     engine: createDeterministicConversation(),
-    async ask(question, briefing, memory) {
-      const own = messageTransport(transport, memory?.discarded ?? [], options.deadlineMs ?? MESSAGE_DEADLINE_MS)
+    async ask(question, briefing, memory, signal) {
+      const own = messageTransport(transport, memory?.discarded ?? [], options.deadlineMs ?? MESSAGE_DEADLINE_MS, signal)
       const result = await createAsk(own.transport)(question, briefing, memory)
       return own.reached() ? { ...result, reachedAi: true } : result
     },
@@ -128,8 +130,10 @@ export function createAxisConversation(
  *
  * - Los descartes pendientes (D-128) los lleva la primera que llegue, y solo esa.
  * - El plazo (D-133) es de las dos juntas, y la segunda solo sale si queda tiempo.
+ * - La segunda dice que lo es: el límite de uso cuenta mensajes, no peticiones (D-136).
+ * - Si el usuario sale del chat, se corta la que esté en marcha y no sale otra (D-136).
  */
-function messageTransport(transport: AxisAiTransport, discarded: readonly AiDiscardCode[], deadlineMs: number) {
+function messageTransport(transport: AxisAiTransport, discarded: readonly AiDiscardCode[], deadlineMs: number, left?: AbortSignal) {
   const deadline = Date.now() + deadlineMs
   let calls = 0
   let reached = false
@@ -137,30 +141,42 @@ function messageTransport(transport: AxisAiTransport, discarded: readonly AiDisc
     reached: () => reached,
     transport: {
       isConfigured: () => transport.isConfigured(),
-      async send(request, signal) {
+      async send(request) {
+        if (left?.aborted) throw new Error('El usuario ha salido del chat.')
         const remaining = deadline - Date.now()
         if (calls > 0 && remaining < MIN_SECOND_CALL_MS) throw new Error('No queda tiempo para otra petición.')
+        const continuation = calls > 0
         calls += 1
 
         const cut = new AbortController()
-        signal?.addEventListener('abort', () => cut.abort(), { once: true })
         let timer: ReturnType<typeof setTimeout> | undefined
+        let stop = () => {}
         // No basta con la señal: antes de la petición se renueva la sesión, y eso no la mira.
         const expired = new Promise<never>((_, reject) => {
-          timer = setTimeout(() => {
+          stop = () => {
             cut.abort()
-            reject(new Error('La IA no ha contestado a tiempo.'))
-          }, remaining)
+            reject(new Error('La petición se ha cortado: fuera de plazo o fuera del chat.'))
+          }
+          timer = setTimeout(stop, remaining)
+          left?.addEventListener('abort', stop, { once: true })
         })
         try {
           const response = await Promise.race([
-            transport.send(!reached && discarded.length > 0 ? { ...request, discarded } : request, cut.signal),
+            transport.send(
+              {
+                ...request,
+                ...(!reached && discarded.length > 0 ? { discarded } : {}),
+                ...(continuation ? { continuation: true } : {}),
+              },
+              cut.signal,
+            ),
             expired,
           ])
           reached = true
           return response
         } finally {
           clearTimeout(timer)
+          left?.removeEventListener('abort', stop)
         }
       },
     } satisfies AxisAiTransport,
@@ -229,10 +245,11 @@ function createAsk(transport: AxisAiTransport) {
         return { ...voiced, ...reinterpreted }
       } catch (cause) {
         // Si la voz falla, la respuesta del motor a la frase reescrita, diciendo cómo se entendió.
-        return { ...presented, ...reinterpreted, rejectedReason: cause instanceof AxisAiRejection ? cause.reason : 'transport_error' }
+        return { ...presented, ...reinterpreted, engineId: deterministic.id, rejectedReason: cause instanceof AxisAiRejection ? cause.reason : 'transport_error' }
       }
     }
-    return { ...presented, ...reinterpreted }
+    // Lo escribe el motor, aunque la IA reescribiera la pregunta: la etiqueta es «Directa» (D-136).
+    return { ...presented, ...reinterpreted, engineId: deterministic.id }
   }
 
   async function chatInstead(

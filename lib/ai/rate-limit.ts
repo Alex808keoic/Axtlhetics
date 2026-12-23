@@ -1,6 +1,6 @@
 /**
  * Límite de uso de AXIS en el servidor (D-070, bloque 3), como en Mentax: 40
- * peticiones cada 10 minutos por persona, para que nadie pueda gastar la cuota
+ * mensajes cada 10 minutos por persona, para que nadie pueda gastar la cuota
  * de los proveedores.
  *
  * Ventana fija en Redis (el de los avisos de entreno, D-044): una clave por
@@ -15,6 +15,12 @@
 import { createHash } from 'node:crypto'
 
 export const AXIS_RATE_LIMIT = { prefix: 'axis-ai', requests: 40, windowSeconds: 600 } as const
+/**
+ * Las segundas peticiones de un mensaje (D-136), con su propia cuenta: el límite
+ * es de mensajes. Lo dice el navegador, así que también tienen tope: mintiendo
+ * se llega, como mucho, al doble.
+ */
+export const CONTINUATION_RATE_LIMIT = { ...AXIS_RATE_LIMIT, prefix: 'axis-ai-2' } as const
 /** Los avisos de entreno (auditoría S1): suscribirse, quitarse y probar, 20 cada 10 minutos. */
 export const PUSH_RATE_LIMIT = { prefix: 'push', requests: 20, windowSeconds: 600 } as const
 

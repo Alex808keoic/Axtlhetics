@@ -93,6 +93,8 @@ export type ProxyRequest = {
   history?: { role: 'user' | 'axis'; text: string }[]
   /** Por qué se descartaron las respuestas anteriores (D-128). Va al log, nunca al modelo. */
   discarded?: AiDiscardCode[]
+  /** La segunda petición del mismo mensaje (D-136). Solo cambia en qué cuenta del límite entra. */
+  continuation?: true
 }
 
 /** Lo que se acepta de historial: unos pocos mensajes cortos. */
@@ -147,6 +149,7 @@ export function parseProxyRequest(body: unknown): ProxyRequest | null {
     },
     ...(history ? { history } : {}),
     ...(discarded.length > 0 ? { discarded } : {}),
+    ...(raw.continuation === true ? { continuation: true as const } : {}),
   }
 }
 

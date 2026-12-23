@@ -1656,6 +1656,8 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
   // Conversación con AXIS
   // -------------------------------------------------------------------------
 
+  /** La pregunta en marcha: salir del chat la corta (D-136). */
+  const askInFlightRef = useRef<AbortController | null>(null)
   const askAxis = useCallback(
     async (question: string) => {
       const text = question.trim()
@@ -1685,12 +1687,14 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
           scan: briefing.scan,
           assessments: assessments.assessments,
         })
+        const inFlight = new AbortController()
+        askInFlightRef.current = inFlight
         const result = await conversation.ask(text, briefing, {
           ...conversationMemoryOf(memory),
           aiMemory,
           // Los de ayer también: el último descarte del día se sabría hoy (D-128).
           discarded: pendingDiscards([...(yesterdayMemory?.messages ?? []), ...memory.messages]),
-        })
+        }, inFlight.signal)
 
         const answer: AxisMessage = {
           id: createId(),
@@ -1711,8 +1715,8 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
           ...discardMarkOf(result),
           // Lo que podría preguntar después, propuesto por la IA (D-070).
           ...(result.followUps?.length ? { followUps: result.followUps } : {}),
-          // Quién la escribió, como en Finax (D-094). Lo reescrito por la IA lo contesta el motor.
-          source: result.engineId === AI_CONVERSATION_ID && !result.reinterpretedAs ? 'ia' : 'local',
+          // Quién la escribió, como en Finax (D-094, D-136).
+          source: result.engineId === AI_CONVERSATION_ID ? 'ia' : 'local',
         }
 
         /*
@@ -1916,6 +1920,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const closeAxisChat = useCallback(() => {
+    askInFlightRef.current?.abort()
     commitMemory((current) => closeChangeThread(current))
   }, [])
 

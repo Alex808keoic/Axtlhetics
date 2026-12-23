@@ -287,6 +287,8 @@ export function chatHistory(recent: readonly AxisChatTurn[], question: string, n
 export type AxisAiTransportRequest = (AxisAiRequest | AxisAiReinterpretRequest | AxisAiWorkoutRequest) & {
   /** Por qué se descartaron las respuestas anteriores (D-128): códigos, para el log del servidor. El modelo no los ve. */
   discarded?: readonly AiDiscardCode[]
+  /** Es la segunda petición del mismo mensaje (D-136): no gasta otro del límite de uso. */
+  continuation?: boolean
 }
 
 /** Lo único que el modelo puede sugerir. Sigue teniendo que pasar por el dominio. */

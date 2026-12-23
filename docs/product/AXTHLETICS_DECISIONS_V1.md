@@ -3334,6 +3334,14 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - `checkWorkoutAiText` usa `tidyForm` → `checkModelText` → `trimToLength`, como el chat. Respaldan las cifras el entreno en curso y lo que el usuario ha escrito en ese chat. Las cifras generales (D-132) no valen aquí.
 - Sus descartes también se registran (**amplía** D-128): el código queda en el mensaje del entreno y viaja con la siguiente petición de ese mismo entreno. El último se pierde al terminar.
 
+## D-136 — Detalles del chat: etiqueta, salir y límite de uso
+
+**Fecha:** 2026-12-23 · **Estado:** implementada
+
+- **Etiqueta «IA» / «Directa»**: la pone quien escribe el texto. Un mensaje que la IA reescribe y luego contesta es «IA»; si la contesta el motor, «Directa». Antes, siempre «Directa».
+- **Salir del chat** corta la petición en marcha y no sale otra. La pregunta se queda con la respuesta del motor.
+- **Límite de uso** (D-070): 40 **mensajes** cada 10 minutos, no peticiones. La segunda petición de un mensaje (`continuation`) va a una cuenta aparte con el mismo tope, porque lo dice el navegador.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.
