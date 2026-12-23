@@ -129,6 +129,15 @@ export const EXERCISE_JOINTS: Readonly<Record<string, readonly CareZone[]>> = {
   'bici-suave': [],
   'trote-suave': ['rodilla', 'tobillo', 'cadera'],
   'comba-suave': ['tobillo', 'rodilla'],
+
+  // --- Huecos del catálogo (D-143) -------------------------------------------
+  'puente-una-pierna': ['cadera'],
+  'elevacion-gemelos-pesa': ['tobillo'],
+  'pajaros-mancuernas': ['hombro', 'espalda_baja'],
+  'crunch-inverso': ['espalda_baja'],
+  'plancha-copenhague': ['cadera', 'rodilla', 'hombro'],
+  'curl-goma': ['codo', 'muneca'],
+  'press-hombro-goma': ['hombro', 'codo', 'espalda_baja'],
 }
 
 /**

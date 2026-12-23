@@ -104,6 +104,7 @@ export const EXTRA_MUSCLES: Readonly<Record<string, readonly SoreMuscle[]>> = {
   'ytw-boca-abajo': ['trapecio'],
   'face-pull-goma': ['trapecio'],
   'separacion-goma': ['trapecio'],
+  'pajaros-mancuernas': ['trapecio'],
   'flexion-pino-pared': ['trapecio'],
 
   // --- Antebrazos: lo que depende del agarre ---------------------------------

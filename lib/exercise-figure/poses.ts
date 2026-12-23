@@ -704,6 +704,46 @@ export const FIGURES: Readonly<Record<string, FigureSpec>> = {
       { hip: [118, STAND_HIP_Y - 8], torso: 180, arm: { a: 15, b: 100 }, leg: { a: 2, b: -2 }, foot: 35 },
     ],
   },
+
+  // --- Huecos del catálogo (D-143) ------------------------------------------
+  'puente-una-pierna': {
+    faces: -1,
+    frames: [
+      { hip: [106, SUPINE_Y], torso: 90, head: 90, arm: { a: -88, b: -88 }, leg: { to: [64, 190], bend: 1 }, farLeg: { a: -128, b: -128 }, foot: -90, farFoot: 180 },
+      { hip: [112, 160], torso: 61, head: 90, arm: { a: -88, b: -88 }, leg: { to: [64, 190], bend: 1 }, farLeg: { a: -119, b: -119 }, foot: -90, farFoot: 180 },
+    ],
+  },
+  'elevacion-gemelos-pesa': {
+    weight: true,
+    props: [{ kind: 'wall', x: 176 }],
+    frames: calfRaise({ farLeg: { a: -5, b: -70 }, farArm: { a: 85, b: 85 } }),
+  },
+  'pajaros-mancuernas': {
+    weight: 'pair',
+    frames: [hinge([100, 112], 112, { a: 0, b: 0 }), { ...hinge([100, 112], 112, { a: 72, b: 80 }), farArm: { a: -72, b: -80 } }],
+  },
+  'crunch-inverso': {
+    faces: -1,
+    frames: [
+      { hip: [104, SUPINE_Y], torso: 90, head: 90, arm: { a: -88, b: -88 }, leg: { a: 180, b: -90 }, foot: 180 },
+      { hip: [108, 172], torso: 78, head: 90, arm: { a: -88, b: -88 }, leg: { a: 138, b: -128 }, foot: 150 },
+    ],
+  },
+  'plancha-copenhague': {
+    props: [{ kind: 'box', x: 30, y: 158, w: 46, h: 39 }],
+    frames: [
+      { hip: [104, 178], torso: 112, leg: { a: -100, b: -90 }, farLeg: { a: -84, b: -84 }, arm: { a: 0, b: 90 }, farArm: { a: -60, b: -70 }, foot: 0 },
+      { hip: [100, 150], torso: 94, leg: { a: -90, b: -90 }, farLeg: { a: -70, b: -70 }, arm: { a: 0, b: 90 }, farArm: { a: -80, b: -80 }, foot: 0 },
+    ],
+  },
+  'curl-goma': {
+    band: { from: [118, 194], both: true },
+    frames: [standing({ a: -4, b: 0 }, { farArm: { a: -4, b: 0 } }), standing({ a: 3, b: 155 }, { farArm: { a: 3, b: 155 } })],
+  },
+  'press-hombro-goma': {
+    band: { from: [118, 194], both: true },
+    frames: [standing({ a: 25, b: 165 }, { farArm: { a: 25, b: 165 } }), standing({ a: 174, b: 178 }, { farArm: { a: 174, b: 178 } })],
+  },
 }
 
 export function figureFor(exerciseId: string): FigureSpec | null {

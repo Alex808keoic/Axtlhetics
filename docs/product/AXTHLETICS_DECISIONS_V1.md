@@ -3398,6 +3398,17 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **No se tocan** los objetivos, las zonas de un enfoque, los brazos pedidos, el material, las zonas a cuidar ni las agujetas.
 - **El superman no sustituye al remo** si hay una pesa que se puede mover, y bajar de nivel una zancada ya no la convierte en sentadilla al meterla por aquí.
 
+## D-143 — Siete ejercicios que faltaban
+
+**Fecha:** 2026-12-23 · **Estado:** implementada · Pedido por Alex al revisar el catálogo. **Amplía** D-091: de 100 a 107.
+
+- **Puente de glúteos a una pierna**: el paso que faltaba entre el normal y el peso muerto a una pierna.
+- **Elevación de gemelos con pesa**: lo siguiente a hacerla a una pierna.
+- **Pájaros con mancuernas**: hombro de detrás con poco peso.
+- **Crunch inverso**, y **plancha copenhague con la rodilla apoyada** (ingle, para quien cambia de dirección en su deporte).
+- **Curl y press de hombro con goma**: a quien solo tiene gomas le faltaban bíceps y hombro.
+- **Tope semanal** (D-108): en una semana de cuerpo completo, el día de piernas es solo de piernas si un grupo de cuerpo completo ya pasó su tope y las piernas no.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

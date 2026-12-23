@@ -235,16 +235,17 @@ test('sin grupos que evitar no se filtra nada', () => {
 // Validaciones del catálogo ampliado (D-020)
 // ---------------------------------------------------------------------------
 
-test('el catálogo tiene 100 ejercicios: 23 de D-008, 16 de D-020, 4 de D-020.1, 1 de D-025, 5 de D-033, 3 de D-045, 25 de D-046, 9 de D-047, 10 de D-091 y 4 de D-120', () => {
-  // Cada ampliación es una decisión: antes este test fijaba 39, luego 43, 44, 49, 51, 76, 85, 86 y 96.
-  assert.equal(EXERCISE_CATALOG.length, 100)
+test('el catálogo tiene 107 ejercicios: 23 de D-008, 16 de D-020, 4 de D-020.1, 1 de D-025, 5 de D-033, 3 de D-045, 25 de D-046, 9 de D-047, 10 de D-091, 4 de D-120 y 7 de D-143', () => {
+  // Cada ampliación es una decisión: antes este test fijaba 39, luego 43, 44, 49, 51, 76, 85, 86, 96 y 100.
+  assert.equal(EXERCISE_CATALOG.length, 107)
 })
 
 test('con una sola pesa, lo nuevo de D-046 pide material que no hay; el acondicionamiento (D-047) no pide nada', () => {
   const legacy = availableExercises(EXERCISE_CATALOG, DEFAULT_EQUIPMENT)
   // 61 hasta D-091, que suma 9 que se hacen con una pesa o sin nada (las dominadas con lastre piden barra).
   // D-120 suma caminar y trotar; la bici y la comba piden su material.
-  assert.equal(legacy.length, 72)
+  // D-143 suma el puente y los gemelos con pesa a una pierna, el crunch inverso y la plancha copenhague.
+  assert.equal(legacy.length, 76)
 })
 
 test('el cardio suave (D-120): cuatro formas de lo mismo, un bloque por tiempo, sin carga ni progresión entre ellas', () => {
@@ -421,9 +422,10 @@ test('las relaciones de los 39 ejercicios anteriores no cambian', () => {
     'zancada-atras': [2, 'sentadilla', 'zancada-bulgara'],
     'zancada-bulgara': [4, 'zancadas', 'zancada-bulgara-mancuernas'],
     'peso-muerto-unilateral': [3, 'puente-gluteos', null],
-    'puente-gluteos': [1, null, 'peso-muerto-unilateral'],
+    // D-143 mete el puente a una pierna entre medias.
+    'puente-gluteos': [1, null, 'puente-una-pierna'],
     'elevacion-gemelos': [1, null, 'elevacion-gemelos-una-pierna'],
-    'elevacion-gemelos-una-pierna': [2, 'elevacion-gemelos', null],
+    'elevacion-gemelos-una-pierna': [2, 'elevacion-gemelos', 'elevacion-gemelos-pesa'],
     'sentadilla-isometrica-pared': [2, 'sentadilla', null],
     'subida-escalon': [2, 'sentadilla', 'zancada-bulgara'],
     'puente-talones-silla': [2, 'puente-gluteos', 'curl-nordico'],
@@ -481,4 +483,16 @@ test('lo que se diferencia de verdad no comparte familia', () => {
   ]) {
     assert.equal(findExercise(id)!.family, undefined, id)
   }
+})
+
+test('D-143: lo nuevo encaja en su cadena y pide su material', () => {
+  const chain = (id: string) => [findExercise(id)!.regressionId, findExercise(id)!.progressionId]
+  assert.deepEqual(chain('puente-una-pierna'), ['puente-gluteos', 'peso-muerto-unilateral'])
+  assert.deepEqual(chain('elevacion-gemelos-pesa'), ['elevacion-gemelos-una-pierna', null])
+  assert.ok(usesLoad(findExercise('elevacion-gemelos-pesa')!))
+  assert.deepEqual(findExercise('plancha-copenhague')!.equipment, ['superficie_elevada'])
+  assert.ok(findExercise('plancha-copenhague')!.work.isTimed)
+  for (const id of ['curl-goma', 'press-hombro-goma']) assert.deepEqual(findExercise(id)!.equipment, ['gomas'], id)
+  // Con la rodilla o la ingle a cuidar, la copenhague no sale.
+  assert.ok(loadsCareZone('plancha-copenhague', ['rodilla']) && loadsCareZone('plancha-copenhague', ['cadera']))
 })

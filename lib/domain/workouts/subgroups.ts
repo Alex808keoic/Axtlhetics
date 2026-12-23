@@ -117,6 +117,12 @@ export const EXERCISE_SUBGROUPS: Readonly<Record<string, readonly Subgroup[]>> =
   'sentadilla-pistol': ['cuadriceps'],
   'zancada-bulgara-mancuernas': ['cuadriceps'],
   'curl-nordico': ['isquios'],
+  // --- Huecos del catálogo (D-143) -------------------------------------------
+  'puente-una-pierna': ['isquios'],
+  'elevacion-gemelos-pesa': ['gemelos'],
+  'curl-goma': ['biceps'],
+  'plancha-copenhague': [],
+  'press-hombro-goma': ['triceps'],
   // --- Cardio suave (D-120): no cuenta series por músculo --------------------
   'caminar-rapido': [],
   'bici-suave': [],

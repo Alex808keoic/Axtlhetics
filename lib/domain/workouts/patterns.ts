@@ -117,6 +117,14 @@ export const EXERCISE_PATTERNS: Readonly<Record<string, MovementPattern>> = {
   'plancha-toque-hombro': 'core',
   'elevaciones-rodillas-colgado': 'core',
   'press-pallof-goma': 'core',
+  // --- Huecos del catálogo (D-143) ------------------------------------------
+  'puente-una-pierna': 'bisagra',
+  'elevacion-gemelos-pesa': 'gemelos',
+  'pajaros-mancuernas': 'hombro',
+  'crunch-inverso': 'core',
+  'plancha-copenhague': 'core',
+  'curl-goma': 'biceps',
+  'press-hombro-goma': 'empuje_vertical',
 }
 
 /**
@@ -129,6 +137,7 @@ export const PATTERN_FALLBACKS: readonly string[] = [
   'superman',
   'sentadilla-isometrica-pared',
   'puente-gluteos',
+  'puente-una-pierna',
   'puente-talones-silla',
 ]
 

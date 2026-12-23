@@ -726,10 +726,16 @@ export function chooseFocus(
   // Con deporte de pierna, las piernas no se quedan sin día (D-108): el primero con
   // 48 h hasta el próximo partido, si van por debajo de la mitad de su objetivo.
   const sore = (focus: SessionFocus) => facts.soreFocuses?.[focus] ?? { share: 0, blocked: false }
+  // Grupos del foco que ya pasaron su tope semanal (D-108).
+  const overCapGroups = (focus: SessionFocus) =>
+    FOCUS_MUSCLE_GROUPS[focus].filter((group) => (facts.gymFulfilment?.[group] ?? 0) >= WEEKLY_GROUP_CAP).length
   const legsSore = sore('tren_inferior').share >= SORE_LEG_DAY_SHARE
   if (facts.legDayDue && !legsSore && !blocked.includes('tren_inferior') && !avoid.includes('piernas')) {
     // En una semana de cuerpo completo (D-116), el día de piernas es uno de cuerpo completo: también las lleva.
-    if (facts.fullBodyWeek === true && !blocked.includes('cuerpo_completo')) return 'cuerpo_completo'
+    // Salvo que lo de arriba ya haya pasado su tope: entonces, solo piernas (D-143).
+    if (facts.fullBodyWeek === true && !blocked.includes('cuerpo_completo')) {
+      return overCapGroups('cuerpo_completo') > 0 && overCapGroups('tren_inferior') === 0 ? 'tren_inferior' : 'cuerpo_completo'
+    }
     if (!fewDays) return 'tren_inferior'
   }
 
@@ -746,7 +752,7 @@ export function chooseFocus(
     const tired = groups.filter((group) => sport.includes(group)).length * INTENSE_SPORT_YESTERDAY_WEIGHT
     const repeated = facts.lastStrengthFocus === focus ? LAST_FOCUS_WEIGHT : 0
     // Pasado el tope semanal de un grupo, más series no suman: se busca otra zona (D-108).
-    const overCap = groups.filter((group) => (facts.gymFulfilment?.[group] ?? 0) >= WEEKLY_GROUP_CAP).length * OVER_CAP_WEIGHT
+    const overCap = overCapGroups(focus) * OVER_CAP_WEIGHT
     const split =
       focus === 'cuerpo_completo'
         ? fewDays ? 0 : FULL_BODY_WITH_MANY_DAYS_WEIGHT

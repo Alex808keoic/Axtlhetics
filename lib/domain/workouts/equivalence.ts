@@ -20,7 +20,7 @@ const EQUAL_EFFORT: Record<string, Record<string, number>> = {
   empuje: {
     'flexiones-rodillas': 15, 'flexiones-inclinadas': 14, 'flexiones-negativas': 10, flexiones: 10,
     'flexiones-declinadas': 7, 'flexiones-diamante': 6, 'flexiones-arquero': 3,
-    'fondos-paralelas': 6, 'flexion-pica': 6, 'flexion-pino-pared': 2, 'press-pecho-goma': 15,
+    'fondos-paralelas': 6, 'flexion-pica': 6, 'flexion-pino-pared': 2, 'press-pecho-goma': 15, 'press-hombro-goma': 15,
   },
   tiron: {
     superman: 15,
@@ -31,11 +31,11 @@ const EQUAL_EFFORT: Record<string, Record<string, number>> = {
     sentadilla: 15, 'sentadilla-isometrica-pared': 30, 'sentadilla-caja-una-pierna': 5, 'sentadilla-pistol': 2,
     'subida-escalon': 10, zancadas: 10, 'zancada-atras': 10, 'zancada-lateral': 9, 'zancada-bulgara': 7,
   },
-  bisagra: { 'puente-gluteos': 15, 'puente-talones-silla': 10, 'curl-nordico': 3 },
+  bisagra: { 'puente-gluteos': 15, 'puente-una-pierna': 8, 'puente-talones-silla': 10, 'curl-nordico': 3 },
   gemelos: { 'elevacion-gemelos': 20, 'elevacion-gemelos-una-pierna': 10 },
   core: {
     'dead-bug': 12, 'bird-dog': 12, plancha: 30, 'plancha-lateral': 20, 'hollow-hold': 15,
-    'press-pallof-goma': 10, 'plancha-toque-hombro': 10, 'elevaciones-rodillas-colgado': 8,
+    'press-pallof-goma': 10, 'plancha-toque-hombro': 10, 'elevaciones-rodillas-colgado': 8, 'crunch-inverso': 10, 'plancha-copenhague': 15,
   },
   salto: { 'saltos-tobillo': 20, 'aterrizaje-controlado': 8, 'saltos-patinador': 8, 'sentadilla-salto': 6 },
   // Los intervalos duran lo mismo en una sesión: solo se evita pedir más segundos de los que salen.
@@ -44,6 +44,7 @@ const EQUAL_EFFORT: Record<string, Record<string, number>> = {
     'subidas-escalon-rapidas': 30, 'saltos-estrella': 30, 'zancadas-salto': 30,
   },
   hombro: { 'face-pull-goma': 15, 'separacion-goma': 15, 'ytw-boca-abajo': 8 },
+  curl: { 'curl-goma': 15 },
   triceps: { 'extension-triceps-goma': 15, 'fondos-banco': 10 },
 }
 

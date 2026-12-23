@@ -49,10 +49,12 @@ export const BODYWEIGHT_SHARE: Readonly<Record<string, number>> = {
   'zancada-bulgara-mancuernas': 0.8,
   'subida-escalon': 0.85,
   'puente-gluteos': 0.5,
+  'puente-una-pierna': 0.5,
   'puente-talones-silla': 0.5,
   'hip-thrust-con-pesa': 0.5,
   'elevacion-gemelos': 1,
   'elevacion-gemelos-una-pierna': 1,
+  'elevacion-gemelos-pesa': 1,
   'curl-nordico': 0.6,
 }
 
