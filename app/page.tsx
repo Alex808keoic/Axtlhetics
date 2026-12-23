@@ -1,7 +1,10 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { BottomNav, type Tab } from '@/components/bottom-nav'
+import { BottomNav, TABS, type Tab } from '@/components/bottom-nav'
+import { BrandTile } from '@/components/axis-mark'
+import { AxisSymbol } from '@/components/axis-symbol'
+import { DeskBar, type DeskItem } from '@/components/desk/desk-bar'
 import { cn } from '@/lib/utils'
 import { ErrorBanner } from '@/components/error-banner'
 import { OfflineBadge } from '@/components/offline-badge'
@@ -23,6 +26,16 @@ import { RETURN_TO_PROFILE_KEY } from '@/lib/ecosystem/ecosystem-client'
 import { useEcosystem } from '@/lib/ecosystem/use-ecosystem'
 import { isRestorePending } from '@/lib/ecosystem/use-cloud-sync'
 import { useBackLayer, useScreenStack } from '@/lib/navigation/use-back'
+
+/** En el ordenador, AXIS está a un clic desde cualquier pantalla: es una entrada más de la barra lateral (D-145). */
+const DESK_ITEMS: DeskItem<Tab | 'axis'>[] = [
+  ...TABS.map(({ id, label, icon: Icon }) => ({
+    id,
+    label,
+    icon: (on: boolean) => <Icon size={20} strokeWidth={on ? 2.2 : 1.9} fill={id === 'recuperacion' && on ? 'currentColor' : 'none'} />,
+  })),
+  { id: 'axis', label: 'Habla con AXIS', icon: (on) => <AxisSymbol mono={!on} className="h-5 w-5" /> },
+]
 
 export default function Page() {
   const store = useAxtlhetics()
@@ -79,6 +92,17 @@ export default function Page() {
   const inCarga = !inWorkout && !inSummary && !inTest && !inScan && cargaOpen
   const immersive = inWorkout || inSummary || inTest || inScan || inCarga || perfilOpen || axisOpen || store.status !== 'ready'
 
+  // La barra lateral se queda en todo menos en lo que pide toda la atención: entreno, test, escáner y bienvenida.
+  const deskBar = store.status === 'ready' && !inWorkout && !inSummary && !inTest && !inScan
+  const firstName = store.profile?.name.split(' ')[0] ?? ''
+  const selectDesk = (id: Tab | 'axis') => {
+    setPerfilOpen(false)
+    setCargaOpen(false)
+    if (id === 'axis') return setAxisOpen(true)
+    if (axisOpen) closeAxis()
+    setTab(id)
+  }
+
   /*
    * Todas las vistas comparten el mismo `main` con scroll. Sin esto, abrir el
    * test, el perfil o cambiar de pestaña heredaba el scroll de la vista
@@ -96,19 +120,40 @@ export default function Page() {
 
   return (
     /*
-     * En el ordenador (desde 1024 px, D-102) deja de verse el móvil dibujado: la app ocupa la
-     * ventana, el contenido se reparte a lo ancho y las pestañas flotan abajo en un dock.
+     * En el ordenador (desde 1024 px, D-145) deja de verse el móvil dibujado: la app ocupa la
+     * ventana, con las pestañas en una barra lateral y el contenido repartido en el resto.
      */
-    <div className="flex min-h-dvh w-full items-center justify-center bg-neutral-100 sm:py-8 lg:block lg:bg-background lg:py-0">
+    <>
+      {deskBar && (
+        <DeskBar
+          app="axthletics"
+          logo={<BrandTile />}
+          name="axthletics"
+          items={DESK_ITEMS}
+          active={axisOpen ? 'axis' : perfilOpen ? null : tab}
+          onSelect={selectDesk}
+          account={{
+            icon: firstName ? firstName[0].toUpperCase() : '·',
+            label: firstName || 'Tu perfil',
+            detail: `Nivel ${store.progression.level} · ${store.progression.rankLabel}`,
+            active: perfilOpen && !axisOpen,
+            onClick: () => {
+              if (axisOpen) closeAxis()
+              setPerfilOpen(true)
+            },
+          }}
+        />
+      )}
+    <div className="desk-main flex min-h-dvh w-full items-center justify-center bg-neutral-100 sm:py-8 lg:block lg:bg-background lg:py-0">
       <div className="relative flex h-dvh w-full max-w-[400px] flex-col overflow-hidden bg-background sm:h-[860px] sm:rounded-[44px] sm:border-8 sm:border-neutral-900 sm:shadow-2xl lg:h-dvh lg:max-w-none lg:rounded-none lg:border-0 lg:shadow-none">
         <OfflineBadge />
-        <main ref={mainRef} className={cn('no-scrollbar flex-1 overflow-y-auto pt-2 lg:pt-8', !immersive && 'lg:pb-28')}>
+        <main ref={mainRef} className={cn('no-scrollbar flex-1 overflow-y-auto pt-2 lg:pt-6')}>
           {/*
             Columna del contenido: toda la altura (el onboarding y el chat crecen con flex-1).
-            En el ordenador, las pestañas se reparten a lo ancho y los flujos (entreno, test,
-            perfil, chat…) se leen en una columna centrada.
+            En el ordenador, las pestañas y el perfil se reparten a lo ancho y los flujos (entreno,
+            test, chat…) se leen en una columna centrada.
           */}
-          <div className={cn('flex min-h-full flex-col lg:mx-auto', immersive ? 'lg:max-w-[720px]' : 'lg:max-w-[1120px]')}>
+          <div className={cn('flex min-h-full flex-col lg:mx-auto', perfilOpen && !axisOpen && deskBar ? 'lg:max-w-[1000px]' : immersive ? 'lg:max-w-[720px]' : 'lg:max-w-[1240px] 2xl:max-w-[1400px] lg:px-3 xl:px-5')}>
           {store.status === 'loading' && <AppLoading />}
 
           {/* Al volver de Google desde «¿Ya usas AXTHLETICS?» (D-082): al llegar los datos, la app se recarga. */}
@@ -230,15 +275,13 @@ export default function Page() {
           </div>
         )}
 
-        {/* En el ordenador, la misma barra flota abajo en el centro, como un dock (D-102). */}
         {!immersive && (
-          <div className="lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-6 lg:z-20 lg:flex lg:justify-center">
-            <div className="lg:pointer-events-auto lg:w-[480px]">
-              <BottomNav active={tab} onChange={setTab} />
-            </div>
+          <div className="lg:hidden">
+            <BottomNav active={tab} onChange={setTab} />
           </div>
         )}
       </div>
     </div>
+    </>
   )
 }

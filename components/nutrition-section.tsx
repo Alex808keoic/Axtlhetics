@@ -50,9 +50,12 @@ export function NutritionSection() {
 
   return (
     <section aria-labelledby="nutrition">
-      <h3 id="nutrition" className="mt-10 mb-1 text-body font-semibold">
+      <h3 id="nutrition" className="mt-10 mb-1 text-body font-semibold lg:text-headline lg:font-extrabold">
         Alimentación
       </h3>
+      {/* En el ordenador (D-145), tu objetivo a la izquierda y lo de hoy a la derecha. */}
+      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
+      <div>
       <ChoiceGroup
         label={plan ? 'Tu objetivo' : '¿Qué buscas con lo que comes?'}
         options={GOAL_OPTIONS}
@@ -94,6 +97,9 @@ export function NutritionSection() {
         </div>
       )}
 
+      </div>
+
+      <div>
       <FoodLog meals={meals} targets={targets} onAdd={addMeal} onRemove={removeMeal} />
 
       {plan && meals.length === 0 && (
@@ -115,6 +121,8 @@ export function NutritionSection() {
           ))}
         </div>
       )}
+      </div>
+      </div>
     </section>
   )
 }

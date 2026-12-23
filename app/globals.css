@@ -384,3 +384,26 @@
     animation-delay: calc(min(var(--ax-index, 0), 12) * var(--ax-stagger-tight));
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Ordenador, desde 1024 px (D-145): colores de la barra lateral (desk.css),
+   barra de desplazamiento a la vista y respuesta al pasar el ratón.
+   --------------------------------------------------------------------------- */
+:root {
+  --desk-bg: var(--surface);
+  --desk-line: var(--border);
+  --desk-ink: var(--foreground);
+  --desk-muted: var(--muted-foreground);
+  --desk-hover: var(--fill);
+  --desk-accent: var(--primary);
+  --desk-accent-soft: var(--secondary);
+}
+@media (min-width: 1024px) {
+  .desk-main main.no-scrollbar { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  .desk-main main.no-scrollbar::-webkit-scrollbar { display: block; }
+  .desk-main button:not(:disabled), .desk-main select, .desk-main summary { cursor: pointer; }
+}
+@media (min-width: 1024px) and (hover: hover) {
+  .desk-main .ax-press { transition: transform var(--ax-fast) var(--ax-ease), filter 140ms ease, background-color 140ms ease; }
+  .desk-main .ax-press:not(:disabled):hover { filter: brightness(0.96); }
+}

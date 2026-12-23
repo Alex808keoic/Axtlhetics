@@ -47,6 +47,9 @@ export function ProgressSection() {
         <p className="mt-1.5 text-callout text-muted-foreground">Cómo avanzas hacia lo que buscas.</p>
       </div>
 
+      {/* En el ordenador (D-145), dos columnas: nivel, enfoques y objetivos; y fuerza, series y cuerpo. */}
+      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
+      <div>
       {/* Tu nivel (D-071) */}
       <LevelSection />
 
@@ -98,6 +101,9 @@ export function ProgressSection() {
       )}
       {targets.length > 0 && latestTest && <TargetRecommendations assessment={latestTest} first={false} />}
 
+      </div>
+
+      <div className="lg:[&>*:first-child]:mt-6">
       {/* Fuerza por ejercicio */}
       <p className="mt-9 mb-3 text-subhead font-semibold">Tu fuerza</p>
       {chosen ? (
@@ -134,6 +140,8 @@ export function ProgressSection() {
 
       {/* Peso y medidas (D-060). */}
       <BodySection />
+      </div>
+      </div>
     </>
   )
 }

@@ -69,9 +69,9 @@ export function RecuperacionScreen() {
     .toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
     .replace(/^./, (c) => c.toUpperCase())
 
-  // En el ordenador (D-102): score y agua a la izquierda, factores a la derecha, alimentación abajo.
+  // En el ordenador (D-145): score y agua a la izquierda, factores a la derecha, alimentación abajo.
   return (
-    <div className="px-5 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
+    <div className="px-5 pb-12 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start lg:gap-x-6">
       {/* Header: en el ordenador, a todo lo ancho, para que las dos columnas empiecen a la par. */}
       <header className="ax-enter pt-6 lg:col-span-2 lg:mb-2">
         <p className="text-caption font-bold tracking-[0.08em] text-primary uppercase">{dateLabel}</p>
@@ -277,7 +277,7 @@ function FactorRow({
       type="button"
       onClick={onToggle}
       aria-expanded={expanded}
-      className="flex min-h-16 w-full items-center gap-3.5 px-4 py-3 text-left transition-colors duration-150 active:bg-fill"
+      className="flex min-h-16 w-full items-center gap-3.5 px-4 py-3 text-left transition-colors duration-150 active:bg-fill lg:px-5 lg:hover:bg-fill"
     >
       <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', CATEGORY_TILE[tone])}>
         <Icon className="h-[18px] w-[18px]" strokeWidth={2} />

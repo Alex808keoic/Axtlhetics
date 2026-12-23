@@ -5,6 +5,7 @@ import { AxtlheticsProvider } from '@/lib/state/store'
 import { EcosystemProvider } from '@/lib/ecosystem/use-ecosystem'
 import { AccessGate } from '@/components/access-gate'
 import './globals.css'
+import './desk.css'
 
 // Plus Jakarta Sans (D-077): la fuente de la familia AXIS, la misma que Finax.
 const jakarta = Plus_Jakarta_Sans({

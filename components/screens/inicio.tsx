@@ -91,14 +91,14 @@ export function InicioScreen({
   const glasses = recoveryInputs.hydrationGlasses ?? 0
 
   /*
-   * En el ordenador (D-102): el saludo a todo lo ancho y, debajo, dos columnas que empiezan a
-   * la misma altura: lo de hoy con AXIS a la izquierda; estado, semana y accesos a la derecha.
+   * En el ordenador (D-145): el saludo a todo lo ancho; debajo, lo de hoy con AXIS a la izquierda, más
+   * ancho, y estado y semana a la derecha; y abajo los accesos, en una fila.
    */
   return (
-    <div className="px-5 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
+    <div className="px-5 pb-12 lg:pt-6 lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-x-6">
       <div className="lg:col-span-2 lg:mb-6">
       {/* Header */}
-      <header className="flex items-center justify-between pt-2 pb-6">
+      <header className="flex items-center justify-between pt-2 pb-6 lg:hidden">
         <div className="flex items-center gap-2.5">
           <BrandTile />
           <span className="text-headline font-extrabold tracking-[-0.03em] text-foreground">axthletics</span>
@@ -124,7 +124,7 @@ export function InicioScreen({
         <h1 className="mt-2 text-title-lg font-extrabold text-balance">
           {firstName ? `Hola, ${firstName}` : copy.title}
         </h1>
-        <p className="mt-1.5 max-w-[34ch] text-callout text-muted-foreground text-pretty">
+        <p className="mt-1.5 max-w-[34ch] lg:max-w-none text-callout text-muted-foreground text-pretty">
           {firstName && <span className="font-semibold text-foreground">{copy.title} </span>}
           {copy.subtitle}
         </p>
@@ -139,11 +139,11 @@ export function InicioScreen({
       {proposal && (
         <section
           key={proposal.id}
-          className="ax-enter mt-6 rounded-3xl border border-border bg-surface p-5 shadow-card-lg"
+          className="ax-enter mt-6 rounded-3xl border border-border bg-surface p-5 shadow-card-lg lg:mt-0 lg:p-7"
           style={{ animationDelay: '60ms' }}
         >
           <p className="text-overline font-bold tracking-[0.12em] text-muted-foreground">HOY</p>
-          <h2 className="mt-1.5 text-title font-extrabold text-balance">{proposal.headline}</h2>
+          <h2 className="mt-1.5 text-title font-extrabold text-balance lg:text-title-lg">{proposal.headline}</h2>
           {movedToTomorrow && !proposal.session && (
             <p className="mt-2 text-footnote text-muted-foreground">Tu entrenamiento se ha movido a mañana.</p>
           )}
@@ -172,10 +172,11 @@ export function InicioScreen({
             <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-axis-ink/60" />
           </button>
 
+          <div className="lg:mt-6 lg:flex lg:items-center lg:gap-3">
           <button
             type="button"
             onClick={trains ? onStartTraining : onGoRecuperacion}
-            className="ax-press group mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-primary text-callout font-bold text-primary-foreground shadow-action"
+            className="ax-press group mt-5 lg:mt-0 lg:w-auto lg:px-8 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-primary text-callout font-bold text-primary-foreground shadow-action"
           >
             {trains ? 'Empezar entrenamiento' : 'Ver recuperación'}
             <ArrowRight className="h-4 w-4 transition-transform duration-200 group-active:translate-x-0.5" />
@@ -187,10 +188,11 @@ export function InicioScreen({
               openChangeConversation()
               onOpenAxis()
             }}
-            className="ax-press mt-1 min-h-11 w-full text-subhead font-bold text-primary"
+            className="ax-press mt-1 lg:mt-0 lg:h-[52px] lg:w-auto lg:rounded-full lg:bg-secondary lg:px-6 min-h-11 w-full text-subhead font-bold text-primary"
           >
             Habla con AXIS
           </button>
+          </div>
         </section>
       )}
 
@@ -296,9 +298,12 @@ export function InicioScreen({
         todayDate={todayDate}
       />
 
-      {/* Accesos: una lista agrupada, no una rejilla de iconos. */}
+      </div>
+
+      {/* Accesos: una lista agrupada, no una rejilla de iconos. En el ordenador, los tres en una fila. */}
+      <div className="lg:col-span-2">
       <SectionHeader title="Accesos" />
-      <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
+      <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface shadow-card lg:grid lg:grid-cols-3 lg:divide-x lg:divide-y-0">
         <QuickRow
           icon={GlassWater}
           tone="water"
@@ -379,7 +384,7 @@ function QuickRow({
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left transition-colors duration-150 active:bg-track/60"
+      className="flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left transition-colors duration-150 active:bg-track/60 lg:px-5 lg:py-4 lg:hover:bg-fill"
     >
       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${CATEGORY_TILE[tone]}`}>
         <Icon className="h-[18px] w-[18px]" strokeWidth={2} />

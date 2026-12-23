@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 
 export type Tab = 'inicio' | 'entrenamiento' | 'recuperacion' | 'historial'
 
-const TABS: { id: Tab; label: string; icon: typeof Home }[] = [
+export const TABS: { id: Tab; label: string; icon: typeof Home }[] = [
   { id: 'inicio', label: 'Inicio', icon: Home },
   { id: 'entrenamiento', label: 'Entrenamiento', icon: Dumbbell },
   { id: 'recuperacion', label: 'Recuperación', icon: Heart },
@@ -22,9 +22,9 @@ export function BottomNav({
   const activeIndex = TABS.findIndex((t) => t.id === active)
 
   return (
-    // En el ordenador (D-102), la misma barra como pastilla flotante: ver app/page.tsx.
-    <nav className="border-t border-border bg-surface/95 backdrop-blur-xl lg:rounded-full lg:border lg:shadow-card-lg">
-      <div className="relative flex items-stretch px-2 pt-2 pb-[max(env(safe-area-inset-bottom),20px)] lg:pb-2">
+    // Solo en el móvil: en el ordenador (D-145) las pestañas están en la barra lateral, ver app/page.tsx.
+    <nav className="border-t border-border bg-surface/95 backdrop-blur-xl">
+      <div className="relative flex items-stretch px-2 pt-2 pb-[max(env(safe-area-inset-bottom),20px)]">
         {/*
           Indicador del tab activo (D-075). Una sola pieza que se desliza de un
           tab a otro en lugar de cuatro que se encienden y apagan: el ojo sigue

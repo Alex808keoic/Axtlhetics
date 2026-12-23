@@ -52,7 +52,7 @@ export function StrengthChart({
         </span>
       </figcaption>
 
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full" role="img" aria-label={`${title}: de ${formatValue(points[0].best)} a ${formatValue(points[points.length - 1].best)} ${unit}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full lg:[&_text]:text-[8.5px] xl:[&_text]:text-[6.5px]" role="img" aria-label={`${title}: de ${formatValue(points[0].best)} a ${formatValue(points[points.length - 1].best)} ${unit}`}>
         {guides.map((value) => (
           <g key={value}>
             <line x1={PAD.left} x2={W - PAD.right} y1={y(value)} y2={y(value)} stroke="var(--border)" strokeWidth={1} opacity={value === 0 ? 1 : 0.5} />

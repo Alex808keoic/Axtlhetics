@@ -292,7 +292,7 @@ export function PerfilScreen({ onClose }: { onClose?: () => void }) {
         {VIEW_TITLE[view]}
       </h1>
 
-      <div key={`body-${view}`} className="ax-fade">
+      <div key={`body-${view}`} className={cn('ax-fade', view !== 'root' && 'lg:max-w-[640px]')}>
         {view === 'root' && <PerfilRoot onOpen={open} />}
 
         {view === 'about' && (
@@ -471,6 +471,8 @@ function PerfilRoot({ onOpen }: { onOpen: (view: PerfilView) => void }) {
         </span>
       </div>
 
+      {/* En el ordenador (D-145), los grupos en dos columnas. */}
+      <div className="lg:mt-8 lg:columns-2 lg:gap-x-6 lg:[&>*]:mt-0 lg:[&>*]:mb-7 lg:[&>*]:break-inside-avoid">
       <SettingsGroup title="Tú">
         <SettingsRow
           icon={UserRound}
@@ -530,6 +532,7 @@ function PerfilRoot({ onOpen }: { onOpen: (view: PerfilView) => void }) {
         <SettingsRow icon={Download} title="Copia de seguridad" summary="Descargar o restaurar un archivo" onClick={() => onOpen('backup')} />
         <SettingsRow icon={Trash2} title="Borrar mis datos de este móvil" tone="danger" onClick={() => onOpen('delete')} />
       </SettingsGroup>
+      </div>
 
       <LegalLinks className="mt-2" />
     </>

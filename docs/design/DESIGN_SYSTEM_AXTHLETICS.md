@@ -86,7 +86,7 @@ La interfaz base está diseñada para teléfono vertical:
 - uso con una mano
 - safe areas
 - controles táctiles claros
-- sin sidebars de escritorio
+- sin sidebars en el móvil; en el ordenador (desde 1024 px), la barra lateral de `D-145`
 - sin tablas densas
 - sin convertir la aplicación en un dashboard
 

@@ -77,9 +77,9 @@ export function EntrenamientoScreen({
   const main = exercises.filter(isMainExercise)
   const cooldown = exercises.filter((exercise) => exercise.phase === 'vuelta_calma')
 
-  // En el ordenador (D-102), dos columnas: la sesión de hoy a la izquierda; evaluación, planificación y progreso a la derecha.
+  // En el ordenador (D-145), la sesión de hoy y las series a la izquierda, la semana a la derecha; debajo, las revisiones y el progreso en dos columnas.
   return (
-    <div className="px-5 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
+    <div className="px-5 pb-12 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-6">
       {/* Header: en el ordenador, a todo lo ancho, para que las dos columnas empiecen a la par. */}
       <header className="ax-enter pt-6 lg:col-span-2 lg:mb-2">
         <p className="text-caption font-bold tracking-[0.08em] text-primary uppercase">Tu próximo paso</p>
@@ -143,7 +143,7 @@ export function EntrenamientoScreen({
         <button
           type="button"
           onClick={trains ? onStart : onGoRecuperacion}
-          className="ax-press group mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-primary text-callout font-bold text-primary-foreground shadow-action"
+          className="ax-press group mt-5 lg:mt-6 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-primary text-callout font-bold text-primary-foreground shadow-action"
         >
           {trains ? 'Empezar entrenamiento' : 'Ver recuperación'}
           <ArrowRight className="h-4 w-4 transition-transform duration-200 group-active:translate-x-0.5" />
@@ -216,7 +216,7 @@ export function EntrenamientoScreen({
       )}
       </div>
 
-      <div className="lg:[&>*:first-child]:mt-6">
+      <div className="lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:[&>*:first-child]:mt-6">
       {/* La evaluación inicial (D-058), el test de evolución (D-021) y el escáner
           corporal (D-023): secundarios, después de la sesión de hoy. */}
       <div className="mt-8 lg:mt-0">
@@ -265,16 +265,25 @@ export function EntrenamientoScreen({
         className="mt-5"
       />
 
-      <p className="mt-8 mb-3 text-subhead font-semibold">Series por músculo</p>
+      </div>
+
+      <div className="lg:col-start-1 lg:row-start-3">
+      <p className="mt-8 mb-3 text-subhead font-semibold lg:text-headline lg:font-extrabold">Series por músculo</p>
       <WeeklyVolume volumes={volumes} />
       {lagging && <p className="mt-2 text-footnote text-muted-foreground">{lagging}</p>}
 
+      </div>
+
+      <div className="lg:col-span-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
       {/* La revisión de la semana pasada (D-059). */}
       <WeeklyReviewSection review={weeklyReview} />
 
       {/* El cierre del bloque (D-062). */}
       <BlockReviewSection />
 
+      </div>
+
+      <div className="lg:col-span-2">
       {/* Tu progreso (D-036): dentro de Entrenamiento, sin pestaña propia (D-040). */}
       <ProgressSection />
 

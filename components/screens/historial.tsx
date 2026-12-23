@@ -46,9 +46,9 @@ export function HistorialScreen() {
 
   const rangeIndex = RANGES.indexOf(range)
 
-  // En el ordenador (D-102), dos columnas: rendimiento y resumen a la izquierda; entrenamientos, tests y escáneres a la derecha.
+  // En el ordenador (D-145), dos columnas: rendimiento y resumen a la izquierda; entrenamientos, tests y escáneres a la derecha.
   return (
-    <div className="px-5 pb-12 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
+    <div className="px-5 pb-12 lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-x-6">
       {/* Header: en el ordenador, a todo lo ancho, para que las dos columnas empiecen a la par. */}
       <header className="ax-enter pt-6 lg:col-span-2 lg:mb-2">
         <p className="text-caption font-bold tracking-[0.08em] text-primary uppercase">Tu evolución</p>
@@ -85,7 +85,7 @@ export function HistorialScreen() {
       </div>
 
       {/* Rendimiento (fuerza) y series, en un solo módulo (D-119) */}
-      <section key={range} className="ax-fade mt-4 rounded-3xl bg-surface shadow-card-lg p-5">
+      <section key={range} className="ax-fade mt-4 rounded-3xl bg-surface shadow-card-lg p-5 lg:p-7">
         <p className="text-overline font-semibold tracking-[0.16em] text-muted-foreground">RENDIMIENTO</p>
         {stats.performance.available && stats.performance.percent !== null ? (
           <>
@@ -133,7 +133,7 @@ export function HistorialScreen() {
               <button
                 type="button"
                 onClick={() => setOpenSessionId(session.id)}
-                className="ax-press flex min-h-16 w-full items-center gap-3.5 px-4 py-3 text-left"
+                className="ax-press flex min-h-16 w-full items-center gap-3.5 px-4 py-3 text-left lg:hover:bg-fill"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-fill">
                   <Dumbbell className="h-[18px] w-[18px] text-foreground" strokeWidth={1.75} />

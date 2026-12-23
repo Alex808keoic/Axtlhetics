@@ -3416,6 +3416,15 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - La app los proponía entre dos sillas, y una silla que se mueve es una caída con todo el peso en los hombros. Para tríceps y pecho siguen los fondos en banco, las flexiones diamante y los press.
 - Los entrenos guardados conservan el nombre y las series. Un objetivo con ellos se ve como «Ejercicio retirado» y se puede borrar; sus series ya no cuentan en el reparto por músculos.
 
+## D-145 — Modo ordenador con barra lateral
+
+**Fecha:** 2026-12-23 · **Estado:** aprobada e implementada · Pedido por Alex: que las 4 apps se vean «como si estuviesen diseñadas para ordenador» y sean fáciles de manejar. Se le preguntó por la navegación y eligió la **barra lateral fija**. Sustituye al dock de `D-102` y a «sin barra lateral» de `D-006`, **solo desde 1024 px**; en el móvil y la tableta no cambia nada.
+
+- **Barra lateral** común a las cuatro apps (`components/desk/desk-bar.tsx` y `app/desk.css`: el mismo archivo en las cuatro; si cambia, se copia). Logo, pestañas con su nombre, las otras apps y tu perfil abajo. Desde 1280 px, entera (248 px); entre 1024 y 1279, estrecha (100 px).
+- En AXTHLETICS suma **«Habla con AXIS»**: el mismo chat, a un clic desde cualquier pantalla. Teclas `1`-`5` para cambiar de pantalla; no actúan al escribir ni con una ventana abierta.
+- **El entreno, el resumen, el test, el escáner y la bienvenida** van sin barra, en una columna de 720 px. El perfil, la carga y el chat la conservan.
+- **Contenido** hasta 1240 px (1400 px en pantallas grandes). Inicio: lo de hoy más ancho y los accesos en una fila. Entrenamiento: la sesión y las series junto a la semana, y el progreso en dos columnas. Recuperación: alimentación en dos columnas. Perfil: los grupos en dos columnas.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.
