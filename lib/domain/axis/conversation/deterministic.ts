@@ -38,6 +38,7 @@ import { matchName } from '../actions'
 import { answerAssessment, asksAboutAssessment } from './assessment-answer'
 import { answerScan, asksAboutScan } from './scan-answer'
 import { CRISIS_TEXT, detectCrisis } from './crisis'
+import { answerFeeling, detectFeeling } from './feelings'
 import { detectGeneral, GENERAL_FALLBACK_TEXT } from './general'
 import { answerWeekSkip, detectWeekSkip } from './skip-week'
 import { answerFocusRequest, detectFocusRequest } from './focus-goal'
@@ -73,6 +74,9 @@ import type {
 } from './types'
 
 export const DETERMINISTIC_CONVERSATION_ID = 'axis-conversation-deterministic-v1'
+
+/** Lo que el motor entendía por error cuando le contaban cómo se sienten (D-131). */
+const FEELING_INTENTS: ReadonlySet<AxisIntent> = new Set(['week', 'last_session', 'today', 'recovery', 'load', 'why', 'unknown'])
 
 /** El ámbito de AXIS, en sus propias palabras. */
 const SCOPE = 'tu entrenamiento, tu recuperación, tu carga, tus deportes y tu planificación física'
@@ -139,6 +143,15 @@ export function answerFromBriefing(
 
     const statement = answerStatement(question, briefing, memory)
     if (statement) return statement
+
+    /*
+     * Cómo se siente (D-131), antes de que «llevo» o «semana» lo lean como una
+     * pregunta de datos. Si en el mismo mensaje pide un cambio, manda el cambio.
+     */
+    if (FEELING_INTENTS.has(match.intent) && detectFeeling(message)) {
+      const request = parseChangeRequest(question, briefing.activitiesToday.map((activity) => activity.name))
+      if (request.kind === 'unclear' && request.reportedLoad === null) return answerFeeling()
+    }
   }
 
   if (memory?.changeMode) {

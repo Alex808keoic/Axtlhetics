@@ -25,6 +25,33 @@ type IntentRule = {
   any: readonly string[]
   /** Si se indica, además debe aparecer alguno de estos. */
   and?: readonly string[]
+  /** Y, además, que se cumpla esto con el mensaje original. */
+  when?: (question: string) => boolean
+}
+
+/** «He descansado» lleva «cansado» dentro y dice lo contrario (D-131). */
+function notJustRested(question: string): boolean {
+  const text = normalizeQuestion(question)
+  return !/\bdescansad/.test(text) || /\bcansad|fatigad|agotad|reventad|sin fuerzas|hecho polvo|no puedo mas/.test(text)
+}
+
+/** Palabras con las que se habla de entrenar (D-131). Sobre texto normalizado. */
+export const TRAINING_WORDS =
+  /\b(entren|sesion|serie|repeticion|ejercicio|rutina|gimnasio|gym|kilos?\b|kg\b|volumen|minutos|pesas|fuerza|deporte|corr(er|iendo|ido)|plancha|sentadilla|flexion|dominada|remo\b|press|estir)/
+
+/**
+ * «Llevo» y «semana» solo preguntan por su semana de entreno si se pregunta algo,
+ * se habla de entrenar o se pide el resumen (D-131). «Esta semana tengo
+ * exámenes» o «llevo dos meses en Madrid» no lo hacen.
+ */
+function asksAboutMyWeek(question: string): boolean {
+  const text = normalizeQuestion(question)
+  return (
+    looksLikeQuestion(question) ||
+    TRAINING_WORDS.test(text) ||
+    /\b(resumen|resumeme|cuentame|dime|que tal|como)\b/.test(text) ||
+    text.split(/\s+/).length <= 2
+  )
 }
 
 /** El orden importa: la primera regla que encaja gana. Las más específicas, antes. */
@@ -60,7 +87,7 @@ const RULES: readonly IntentRule[] = [
   { intent: 'change', any: ['cambiar', 'cambia', 'otra sesion', 'otra sesión', 'otro entrenamiento', 'algo distinto', 'algo diferente'] },
   { intent: 'shorten', any: ['20 minutos', '15 minutos', '10 minutos', 'media hora', 'mas corto', 'más corto', 'menos tiempo', 'poco tiempo', 'solo hago', 'solo tengo'] },
 
-  { intent: 'tired', any: ['cansado', 'cansada', 'fatigado', 'fatigada', 'agotado', 'agotada', 'reventado', 'sin fuerzas', 'hecho polvo', 'no puedo mas', 'no puedo más'] },
+  { intent: 'tired', any: ['cansado', 'cansada', 'fatigado', 'fatigada', 'agotado', 'agotada', 'reventado', 'sin fuerzas', 'hecho polvo', 'no puedo mas', 'no puedo más'], when: notJustRested },
 
   { intent: 'factors', any: ['tienes en cuenta', 'has tenido en cuenta', 'como decides', 'cómo decides', 'en que te basas', 'en qué te basas', 'que miras', 'qué miras'] },
 
@@ -75,7 +102,8 @@ const RULES: readonly IntentRule[] = [
   { intent: 'sport_today', any: ['deporte', 'partido', 'entreno de', 'actividad', ...SPORT_TERMS] },
 
   { intent: 'last_session', any: ['ultimo', 'último', 'ayer', 'anterior', 'hice', 'entrene', 'entrené'] },
-  { intent: 'week', any: ['semana', 'progres', 'evolucion', 'evolución', 'llevo', 'racha'] },
+  { intent: 'week', any: ['progres', 'evolucion', 'evolución', 'racha'] },
+  { intent: 'week', any: ['semana', 'llevo'], when: asksAboutMyWeek },
   { intent: 'load', any: ['carga', 'acumulad', 'volumen'] },
 
   {
@@ -568,6 +596,8 @@ export function matchIntent(
     const matchesAny = rule.any.some((term) => haystack.includes(normalizeQuestion(term)))
     if (!matchesAny) continue
     if (rule.and && !rule.and.some((term) => text.includes(normalizeQuestion(term)))) continue
+
+    if (rule.when && !rule.when(question)) continue
 
     // «15 minutos más» nombra una cifra de acortar, pero pide lo contrario.
     if (rule.intent === 'shorten' && asksForMoreTime(question)) continue

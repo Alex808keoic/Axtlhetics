@@ -423,6 +423,14 @@ const CLAIM_FAMILIES: readonly ClaimFamily[] = [
       'me siento',
       'tengo fatiga',
       'tengo energia',
+      // Si cuenta que está triste o agobiado (D-131), «entiendo que te sientes así» lo respalda él.
+      'triste',
+      'agobiad',
+      'ansiedad',
+      'fatal',
+      'bajon',
+      'desanimad',
+      'desmotivad',
     ],
   },
   {

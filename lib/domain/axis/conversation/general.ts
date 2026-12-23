@@ -51,6 +51,9 @@ const KNOWLEDGE_PATTERNS: readonly RegExp[] = [
   /\b(vale la pena|sirve de algo|que opinas de|que piensas de|que me recomiendas para)\b/,
 ]
 
+/** Cuánto se descansa entre series (D-131): conocimiento, aunque diga «hoy». El motor lo leía como recuperación. */
+const REST_BETWEEN_SETS = /\bdescans\w*\b[^.;]*\bentre (las )?(series?|ejercicios)\b/
+
 /**
  * El tema general del mensaje, o `null` si es algo que el motor sabe responder.
  *
@@ -59,6 +62,7 @@ const KNOWLEDGE_PATTERNS: readonly RegExp[] = [
 export function detectGeneral(message: string): GeneralTopic | null {
   const text = normalizeQuestion(message)
   if (NUTRITION_PATTERNS.some((pattern) => pattern.test(text))) return 'nutrition'
+  if (REST_BETWEEN_SETS.test(text)) return 'knowledge'
   if (PLAN_WORDS.test(text)) return null
   if (KNOWLEDGE_PATTERNS.some((pattern) => pattern.test(text))) return 'knowledge'
   return null

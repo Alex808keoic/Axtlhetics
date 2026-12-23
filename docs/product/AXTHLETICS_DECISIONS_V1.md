@@ -3290,6 +3290,15 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - Las respuestas anteriores van como `{message, action}`, sin `followUps`.
 - Coste: algo más de texto por petición. El efecto en el tiempo está sin medir hasta la prueba con la IA real.
 
+## D-131 — Los sentimientos no son «mi semana»
+
+**Fecha:** 2026-12-23 · **Estado:** implementada · «Llevo unos días muy triste» o «esta semana estoy agobiado con los exámenes» recibían el resumen de entrenos, porque «llevo» y «semana» bastaban para leerlo así. **Amplía** D-042 y D-097.
+
+- **Cómo se siente** (`conversation/feelings.ts`): se contesta como charla (`social`), con la IA y su regla de temas serios; sin IA, un texto fijo que invita a hablarlo con un adulto o un profesional. La crisis (D-127) se mira siempre antes. Si en el mismo mensaje pide un cambio, manda el cambio. El cansancio físico (`tired`) y el estrés sin más (recuperación) no cambian.
+- **«Llevo» y «semana»** solo son la semana de entreno si se pregunta algo, se habla de entrenar o se pide el resumen (`asksAboutMyWeek`).
+- **«¿Cuánto descanso entre series?»** es una pregunta general (D-097), no de recuperación. «¿He descansado bien?» sí lo es: antes se leía «cansado» dentro de «descansado».
+- En la puerta, que el usuario haya contado que está triste o agobiado respalda «entiendo que te sientes así», como ya hacía D-074 con el cansancio.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.
