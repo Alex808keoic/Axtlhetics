@@ -425,6 +425,8 @@ Voice (D-139): engine phrases are written as chat, not as a report (`spokenHeadl
 
 What the engine does not know goes to the AI (D-140): intent `open` (`openSystemPrompt`) for non-training topics, missing-data answers, uncatalogued exercises; one retry with `correctionFor` when the gate rejects. Medical, crisis, politics, religion and prompt injection never reach the model.
 
+Weekly basics (D-142, D-143, D-144): strength sessions make sure of core (2 days), calves and a lunge (1) every 7 days, as a 2-set add-on taken from another exercise; never in short sessions. The catalogue has 106 exercises; `fondos-paralelas` was retired (saved sessions keep their stored name). The 024 and 112 helplines always pass the number gate (D-141).
+
 In-workout AXIS chat (D-104, `lib/domain/axis/workout-chat.ts`, `components/workout/workout-chat.tsx`): written chat opened from the AXIS button in the workout bar. The deterministic layer decides (`understandInWorkout` → `answerInWorkout`): swap offers (D-095 alternatives as buttons, nothing changes until tapped), notes applied directly (`ActiveWorkout.notes` → `WorkoutSession.notes`), stop on red flags. Only `other` goes to the free AI with the workout as briefing; `acceptWorkoutAiText` drops long replies or invented numbers.
 
 Assessment report (D-105, `lib/domain/assessment/report.ts`): each protocol test carries a `guide` (valid cues + stop rule) shown with the exercise figure; `diagnoseAssessment` maps results to four orientative levels (inicial/base/bueno/muy bueno, thresholds in the file and in D-105) with strengths, focus and row asymmetry; `progressReport` compares each test with the first comparable one. No percentages or global score.

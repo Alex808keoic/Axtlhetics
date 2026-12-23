@@ -1525,23 +1525,6 @@ export const EXERCISE_CATALOG: readonly Exercise[] = [
     imageUrl: null,
   },
   {
-    id: 'fondos-paralelas',
-    name: 'Fondos en paralelas',
-    category: 'empuje',
-    primaryMuscles: ['pecho', 'brazos'],
-    secondaryMuscles: ['hombros'],
-    equipment: ['superficie_elevada'],
-    unilateral: false,
-    difficulty: 3,
-    progressionId: null,
-    regressionId: null,
-    stimulus: 'fuerza',
-    instructions:
-      'Entre dos sillas firmes (o unas paralelas), apoya una mano en cada respaldo y sube con los brazos estirados y los pies en el aire. Baja doblando los codos, con el pecho algo inclinado hacia delante, hasta que los hombros queden a la altura de los codos, y empuja hasta arriba. Comprueba antes que las sillas no se mueven.',
-    work: { sets: 3, reps: 8, restSeconds: 120, isTimed: false, tempo: null },
-    imageUrl: null,
-  },
-  {
     id: 'remo-invertido',
     name: 'Remo invertido',
     family: 'remo',

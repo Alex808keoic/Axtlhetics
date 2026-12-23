@@ -27,7 +27,6 @@ export const BODYWEIGHT_SHARE: Readonly<Record<string, number>> = {
   'flexion-pica': 0.7,
   'flexion-pino-pared': 0.9,
   'fondos-banco': 0.55,
-  'fondos-paralelas': 0.9,
   // Tirón
   'remo-invertido': 0.6,
   'remo-invertido-pies-elevados': 0.7,

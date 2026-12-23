@@ -235,17 +235,17 @@ test('sin grupos que evitar no se filtra nada', () => {
 // Validaciones del catálogo ampliado (D-020)
 // ---------------------------------------------------------------------------
 
-test('el catálogo tiene 107 ejercicios: 23 de D-008, 16 de D-020, 4 de D-020.1, 1 de D-025, 5 de D-033, 3 de D-045, 25 de D-046, 9 de D-047, 10 de D-091, 4 de D-120 y 7 de D-143', () => {
-  // Cada ampliación es una decisión: antes este test fijaba 39, luego 43, 44, 49, 51, 76, 85, 86, 96 y 100.
-  assert.equal(EXERCISE_CATALOG.length, 107)
+test('el catálogo tiene 106 ejercicios: 23 de D-008, 16 de D-020, 4 de D-020.1, 1 de D-025, 5 de D-033, 3 de D-045, 25 de D-046, 9 de D-047, 10 de D-091, 4 de D-120, 7 de D-143 y uno menos en D-144', () => {
+  // Cada ampliación es una decisión: antes este test fijaba 39, luego 43, 44, 49, 51, 76, 85, 86, 96, 100 y 107.
+  assert.equal(EXERCISE_CATALOG.length, 106)
 })
 
 test('con una sola pesa, lo nuevo de D-046 pide material que no hay; el acondicionamiento (D-047) no pide nada', () => {
   const legacy = availableExercises(EXERCISE_CATALOG, DEFAULT_EQUIPMENT)
   // 61 hasta D-091, que suma 9 que se hacen con una pesa o sin nada (las dominadas con lastre piden barra).
   // D-120 suma caminar y trotar; la bici y la comba piden su material.
-  // D-143 suma el puente y los gemelos con pesa a una pierna, el crunch inverso y la plancha copenhague.
-  assert.equal(legacy.length, 76)
+  // D-143 suma el puente y los gemelos con pesa a una pierna, el crunch inverso y la plancha copenhague; D-144 quita los fondos en paralelas.
+  assert.equal(legacy.length, 75)
 })
 
 test('el cardio suave (D-120): cuatro formas de lo mismo, un bloque por tiempo, sin carga ni progresión entre ellas', () => {

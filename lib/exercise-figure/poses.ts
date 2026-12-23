@@ -651,13 +651,6 @@ export const FIGURES: Readonly<Record<string, FigureSpec>> = {
       { hip: [120, 116], torso: 0, arm: { to: [112, 196], bend: 1 }, leg: { a: 170, b: 170 }, foot: 180 },
     ],
   },
-  'fondos-paralelas': {
-    props: [{ kind: 'box', x: 100, y: 114, w: 8, h: 83 }],
-    frames: [
-      { hip: [118, 110], torso: 175, arm: { to: [110, 113], bend: 1 }, leg: { a: 20, b: -80 }, foot: 90 },
-      { hip: [116, 140], torso: 165, arm: { to: [110, 113], bend: 1 }, leg: { a: 20, b: -80 }, foot: 90 },
-    ],
-  },
   'remo-invertido': invertedRow([40, 192], [100, 112], [172, 117], [{ kind: 'box', x: 150, y: 110, w: 84, h: 6 }]),
   'remo-invertido-pies-elevados': invertedRow([40, 150], [90, 98], [172, 100], [
     { kind: 'box', x: 18, y: 154, w: 40, h: 43 },

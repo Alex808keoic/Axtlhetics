@@ -3409,6 +3409,13 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Curl y press de hombro con goma**: a quien solo tiene gomas le faltaban bíceps y hombro.
 - **Tope semanal** (D-108): en una semana de cuerpo completo, el día de piernas es solo de piernas si un grupo de cuerpo completo ya pasó su tope y las piernas no.
 
+## D-144 — Sin fondos en paralelas
+
+**Fecha:** 2026-12-23 · **Estado:** implementada · Pedido por Alex. **Cambia** D-091: el catálogo queda en 106.
+
+- La app los proponía entre dos sillas, y una silla que se mueve es una caída con todo el peso en los hombros. Para tríceps y pecho siguen los fondos en banco, las flexiones diamante y los press.
+- Los entrenos guardados conservan el nombre y las series. Un objetivo con ellos se ve como «Ejercicio retirado» y se puede borrar; sus series ya no cuentan en el reparto por músculos.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

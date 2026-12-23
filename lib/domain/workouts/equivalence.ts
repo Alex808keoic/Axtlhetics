@@ -20,7 +20,7 @@ const EQUAL_EFFORT: Record<string, Record<string, number>> = {
   empuje: {
     'flexiones-rodillas': 15, 'flexiones-inclinadas': 14, 'flexiones-negativas': 10, flexiones: 10,
     'flexiones-declinadas': 7, 'flexiones-diamante': 6, 'flexiones-arquero': 3,
-    'fondos-paralelas': 6, 'flexion-pica': 6, 'flexion-pino-pared': 2, 'press-pecho-goma': 15, 'press-hombro-goma': 15,
+    'flexion-pica': 6, 'flexion-pino-pared': 2, 'press-pecho-goma': 15, 'press-hombro-goma': 15,
   },
   tiron: {
     superman: 15,

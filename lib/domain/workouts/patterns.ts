@@ -101,7 +101,6 @@ export const EXERCISE_PATTERNS: Readonly<Record<string, MovementPattern>> = {
   // --- Fuerza en casa (D-091) -----------------------------------------------
   'flexiones-arquero': 'empuje_horizontal',
   'flexion-pino-pared': 'empuje_vertical',
-  'fondos-paralelas': 'empuje_vertical',
   'remo-invertido': 'tiron_horizontal',
   'remo-invertido-pies-elevados': 'tiron_horizontal',
   'dominadas-lastre': 'tiron_vertical',

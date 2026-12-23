@@ -392,7 +392,7 @@ export function buildBriefing(
             const progress = targetProgress(target, sessions, context.dayKey, context.assessments ?? [])
             const exercise = findExercise(target.exerciseId)
             return {
-              exercise: exercise?.name ?? target.exerciseId,
+              exercise: exercise?.name ?? 'un ejercicio retirado',
               unit: exercise?.work.isTimed ? ('s' as const) : ('reps' as const),
               target: target.target,
               current: progress.current,

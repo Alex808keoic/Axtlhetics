@@ -114,7 +114,6 @@ export const EXERCISE_JOINTS: Readonly<Record<string, readonly CareZone[]>> = {
   // --- Fuerza en casa (D-091) -------------------------------------------------
   'flexiones-arquero': ['hombro', 'codo', 'muneca'],
   'flexion-pino-pared': ['hombro', 'codo', 'muneca', 'cuello'],
-  'fondos-paralelas': ['hombro', 'codo', 'muneca'],
   'remo-invertido': ['hombro', 'codo'],
   'remo-invertido-pies-elevados': ['hombro', 'codo'],
   'dominadas-lastre': ['hombro', 'codo'],

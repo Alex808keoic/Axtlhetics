@@ -109,7 +109,6 @@ export const EXERCISE_SUBGROUPS: Readonly<Record<string, readonly Subgroup[]>> =
   // --- Fuerza en casa (D-091) -----------------------------------------------
   'flexiones-arquero': ['triceps'],
   'flexion-pino-pared': ['triceps'],
-  'fondos-paralelas': ['triceps'],
   'remo-invertido': ['biceps'],
   'remo-invertido-pies-elevados': ['biceps'],
   'dominadas-lastre': ['biceps'],
