@@ -3380,6 +3380,7 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Si falta un dato** (no ha apuntado su recuperación, no ha entrenado), contesta la IA sabiendo que falta: lo dice, pregunta y da algo útil.
 - **Un ejercicio fuera del catálogo** lo explica la IA como pregunta general.
 - **«¿Y por qué?»** tras una respuesta general o ajena sigue ese tema.
+- **Si el motor lee otra cosa** («¿qué me pongo hoy para salir?» → la sesión de hoy), la IA puede dejar esa respuesta y contestar a la pregunta. En respuestas de cifras y en cambios de sesión, nunca.
 - **Segundo intento**: si la puerta descarta la respuesta, se pide otra diciendo qué fallaba. Dos como mucho y dentro de los 10 s de D-133. El primer descarte se apunta igual (D-128).
 - **Cifras**: en lo ajeno valen años y cuentas, solo en frases que no hablen de él, su cuerpo, su comida, su entreno o algo que se tome.
 

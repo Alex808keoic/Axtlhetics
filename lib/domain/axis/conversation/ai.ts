@@ -77,6 +77,10 @@ export function aiSystemPrompt(intent?: AxisIntent, missing = false): string {
     long
       ? 'Empieza por la conclusión y da el porqué con lo que sabes de él. Un consejo práctico solo si aporta.'
       : 'Ve al grano: la respuesta y, si aporta, el porqué o lo que tú harías.',
+    // El motor lee palabras sueltas: «¿qué me pongo hoy para salir?» le suena a la sesión de hoy (D-140).
+    ...(!data && intent !== undefined && intent !== 'change'
+      ? ['Única excepción: si `domain.text` habla de otra cosa y no responde a `question`, déjalo y contesta a lo que pregunta.']
+      : []),
     ...(missing
       ? ['Aquí falta el dato que pide. Dilo en pocas palabras, sin suponer cómo está ni qué ha hecho, pregúntale lo que te falta y dale algo útil que le sirva igual.']
       : []),

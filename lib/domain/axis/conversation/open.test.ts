@@ -6,7 +6,7 @@ import test from 'node:test'
 import { buildBriefing } from '../briefing'
 import { buildAxisContext } from '../context'
 import { decide } from '../engine'
-import type { AxisAiTransportRequest } from './ai'
+import { aiSystemPrompt, type AxisAiTransportRequest } from './ai'
 import { answerFromBriefing } from './deterministic'
 import { createAxisConversation } from './index'
 
@@ -107,6 +107,11 @@ test('si la puerta descarta la respuesta, un segundo intento que dice qué falla
   const failed = await stubborn.conversation.ask('¿Qué como antes de entrenar?', briefing)
   assert.equal(stubborn.sent.length, 2)
   assert.equal(failed.usedFallback, true)
+})
+
+test('si el motor ha leído otra cosa, la IA puede dejar su respuesta; en datos y cambios, nunca', () => {
+  for (const intent of ['today', 'exercise', 'why'] as const) assert.match(aiSystemPrompt(intent), /Única excepción/, intent)
+  for (const intent of ['recovery', 'week', 'load', 'last_session', 'change'] as const) assert.doesNotMatch(aiSystemPrompt(intent), /Única excepción/, intent)
 })
 
 test('sin IA, se dice; no se contesta otra cosa', async () => {
