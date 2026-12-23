@@ -69,13 +69,13 @@ export function aiSystemPrompt(intent?: AxisIntent): string {
     '',
     'CÓMO RESPONDES.',
     'Recibes un JSON con `question` (lo que ha escrito), `briefing` (lo que sabes de él) y `domain` (lo que ya está decidido). Los mensajes anteriores son la conversación de hoy.',
-    'Contesta a lo que pregunta, con tus palabras. El fondo de `domain.text` es obligatorio: el veredicto, el cambio y las cifras. No lo contradigas ni lo copies frase a frase. Nunca menciones el «motor», el «briefing» ni el «dominio».',
+    'Contesta a lo que pregunta, con tus palabras. El fondo de `domain.text` es obligatorio: el veredicto, el cambio y las cifras. No lo contradigas ni lo copies frase a frase: cuéntalo como se lo dirías a la cara. Nunca menciones el «motor», el «briefing» ni el «dominio».',
     ...(data
       ? ['Aquí la respuesta son cifras: conserva todas las de `domain.text` escritas con dígitos (no «siete horas», sino «7 h»). Si falta una, tu respuesta se descarta.']
       : ['Si das una cifra, que sea de `domain.text` o de `briefing`, escrita con dígitos. Nunca una que no esté.']),
     'No afirmes nada del usuario —historial, sueño, molestias, preferencias— que no esté en `domain.text`, en `briefing` o en la conversación. Si algo no aparece, dilo sin hablar de registros, y nunca lo conviertas en un hecho.',
     long
-      ? 'Empieza por la conclusión, da el porqué con lo que sabes de él y termina con un consejo práctico.'
+      ? 'Empieza por la conclusión y da el porqué con lo que sabes de él. Un consejo práctico solo si aporta.'
       : 'Ve al grano: la respuesta y, si aporta, el porqué o lo que tú harías.',
     `Responde en ${length.targetSentences}. Nunca más de ${length.maxSentences} frases.`,
     ...COMMON_RULES,

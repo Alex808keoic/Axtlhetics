@@ -55,9 +55,9 @@ test('D-134: lo que incumple una regla se descarta aunque estuviera en la parte 
 })
 
 test('D-134: las instrucciones se quedan cortas, para un modelo pequeño', () => {
-  // Antes pasaban de 8.000 caracteres. Si crecen, que sea a propósito.
+  // Antes pasaban de 8.000 caracteres. Si crecen, que sea a propósito: los ejemplos de tono (D-139) sumaron unos 600.
   for (const prompt of [aiSystemPrompt('why'), aiSystemPrompt('recovery'), chatSystemPrompt(15), generalSystemPrompt(15)]) {
-    assert.ok(prompt.length < 5800, `${prompt.length} caracteres`)
+    assert.ok(prompt.length < 6100, `${prompt.length} caracteres`)
     assert.match(prompt, /frases cortas/)
   }
   assert.equal(AXIS_PERSONALITY.longLimits.maxSentences, 6)

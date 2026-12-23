@@ -17,7 +17,7 @@
 import { ACTIVITY_INTENSITY_LABELS, TRAINING_GOAL_LABELS, type ActivityIntensity } from '../../profile/types'
 import { RECOVERY_BAND_LABELS } from '../../recovery/types'
 import { formatTotalTime } from '../../history/stats'
-import { addDays, formatDayInSentence, formatDuration, formatRelativeDay, formatShortDate, WEEKDAY_LABELS } from '../../shared/dates'
+import { addDays, formatDayInSentence, formatDuration, formatRelativeDay, formatShortDate, WEEKDAY_LABELS, weekdayOfKey } from '../../shared/dates'
 import { listNames } from '../../shared/text'
 import { TRAINING_LOAD_BAND_LABELS } from '../../workouts/load'
 import { describeFocus, type SessionFocus } from '../knowledge/focus'
@@ -79,7 +79,7 @@ export const DETERMINISTIC_CONVERSATION_ID = 'axis-conversation-deterministic-v1
 const FEELING_INTENTS: ReadonlySet<AxisIntent> = new Set(['week', 'last_session', 'today', 'recovery', 'load', 'why', 'unknown'])
 
 /** El ámbito de AXIS, en sus propias palabras. */
-const SCOPE = 'tu entrenamiento, tu recuperación, tu carga, tus deportes y tu planificación física'
+const SCOPE = 'tu entreno, tu recuperación, tus deportes y tu semana'
 
 export function createDeterministicConversation(): AxisConversationEngine {
   return {
@@ -143,6 +143,13 @@ export function answerFromBriefing(
 
     const statement = answerStatement(question, briefing, memory)
     if (statement) return statement
+
+    if (!memory?.changeMode) {
+      const plain = normalizeQuestion(question)
+      if (NO_DRIVE.test(plain)) return answerNoDrive(briefing)
+      const tomorrow = ASKS_TOMORROW.test(plain) && !/\b(por la|esta) manana\b/.test(plain) && !asksToMoveToTomorrow(question) ? answerTomorrow(briefing) : null
+      if (tomorrow) return tomorrow
+    }
 
     /*
      * Cómo se siente (D-131), antes de que «llevo» o «semana» lo lean como una
@@ -254,7 +261,7 @@ export function answerFromBriefing(
     case 'factors':
       return answerFactors(briefing)
     case 'recovery':
-      return answerRecovery(briefing)
+      return answerWater(question, briefing) ?? answerRecovery(briefing)
     case 'last_session':
       return answerLastSession(briefing)
     case 'missed_yesterday':
@@ -307,19 +314,63 @@ export function answerFromBriefing(
 // La decisión del día
 // ---------------------------------------------------------------------------
 
+/**
+ * El titular, dicho en un chat (D-139). «Entrena tren superior con intensidad
+ * moderada» es de tarjeta; hablando se dice «Hoy toca tren superior».
+ */
+function spokenHeadline(proposal: NonNullable<AxisBriefing['proposal']>): string {
+  const plain = /^Entrena (.+) con intensidad moderada\.$/.exec(proposal.headline)
+  if (plain) return `Hoy toca ${plain[1]}, a intensidad moderada.`
+  return proposal.headline === 'Hoy prioriza la recuperación.' ? 'Hoy toca recuperar.' : proposal.headline
+}
+
+/** «No tengo ganas de entrenar» (D-139): no es un cansancio ni una pregunta por la sesión. */
+const NO_DRIVE =
+  /\b(no tengo|sin|cero|pocas|tengo pocas) (muchas |nada de )?ganas( (de|para) (entrenar|entreno|ir|hacer ejercicio|hacer deporte|moverme))?( hoy)?$|\b(me da|que|tengo) (mucha |una )?(pereza|palo)\b|\bno me apetece( nada)?( entrenar| moverme| hacer ejercicio)?( hoy)?$/
+
+function answerNoDrive(briefing: AxisBriefing): AxisAnswer {
+  const { proposal } = briefing
+  if (briefing.trainedToday) return say('tired', ['Pues ya has cumplido: hoy ya has entrenado. Descansa.'])
+  if (!proposal?.session || proposal.type === 'RECOVERY' || proposal.type === 'REST') {
+    return say('tired', ['Pues hoy te viene bien: no toca entrenar. Descansa y mañana lo vemos.'])
+  }
+  const softer = proposal.alternatives.find((alternative) => alternative.type === 'LIGHT_TRAINING')
+  return say('tired', [
+    'Normal, hay días así.',
+    'Haz solo el calentamiento y el primer ejercicio. Si después sigues sin ganas, lo dejas y no pasa nada.',
+    softer ? `O tira de «${softer.label}», que la tienes en Inicio.` : '',
+  ])
+}
+
+/** «¿Qué toca mañana?» (D-139): antes se contestaba con lo de hoy. */
+const ASKS_TOMORROW = /^((y|oye|axis|hola),? )?(que|como|cual)\b[^.,;]*\b(toca|tocara|hago|haremos|hacemos|entreno|entrenamos|tengo|hay|viene)\b[^.,;]*\bmanana$|^((y|oye),? )?manana (que|toca)\b|^(y )?manana$/
+
+function answerTomorrow(briefing: AxisBriefing): AxisAnswer | null {
+  const label = WEEKDAY_LABELS[weekdayOfKey(addDays(briefing.dayKey, 1))].toLowerCase()
+  const isMonday = label === 'lunes'
+  const day = (isMonday ? briefing.weekPlan.nextWeek : briefing.weekPlan.thisWeek).find((item) => item.day.toLowerCase() === label)
+  if (!day) return null
+  const sport = day.activities.length > 0 ? listNames(day.activities.map((name) => name.toLowerCase())) : null
+  const plan = day.plan ? planTitle(day.plan) : null
+  return say('week_plan', [
+    plan || sport ? `Mañana, ${plan && sport ? `${plan} y además ${sport}` : (plan ?? sport)}.` : 'Mañana, descanso.',
+    'Es la idea; lo ajusto mañana según cómo llegues.',
+  ])
+}
+
 function answerToday(briefing: AxisBriefing): AxisAnswer {
   const { proposal } = briefing
   if (!proposal) {
-    return unknown('today', 'Todavía no tengo una propuesta para hoy. Completa tu perfil y vuelvo a mirarlo.')
+    return unknown('today', 'Todavía no tengo nada para hoy. Termina tu perfil y te lo preparo.')
   }
 
-  const parts = [proposal.headline, proposal.reason]
+  const parts = [spokenHeadline(proposal), proposal.reason]
   if (proposal.session) {
     const { exercises, warmup, cooldown } = proposal.session
-    parts.push(`Serían unos ${proposal.session.estimatedMinutes} minutos: ${listExercises(exercises)}.`)
+    parts.push(`Son unos ${proposal.session.estimatedMinutes} minutos: ${listExercises(exercises)}.`)
     // El calentamiento y la vuelta a la calma se nombran aparte, sin series (D-032).
     if (warmup.length > 0) {
-      parts.push(`Antes, calienta con ${listNames(warmup.map((name) => name.toLowerCase()))}, y unas repeticiones suaves de los primeros ejercicios.`)
+      parts.push(`Antes calienta: ${listNames(warmup.map((name) => name.toLowerCase()))}, y unas repeticiones suaves de los primeros ejercicios.`)
     }
     if (cooldown.length > 0) parts.push(`Al acabar, ${listNames(cooldown.map((name) => name.toLowerCase()))} para soltar.`)
   }
@@ -329,11 +380,11 @@ function answerToday(briefing: AxisBriefing): AxisAnswer {
 function answerWhy(briefing: AxisBriefing): AxisAnswer {
   const { proposal } = briefing
   if (!proposal) {
-    return unknown('why', 'Todavía no he hecho ninguna recomendación que explicar.')
+    return unknown('why', 'Todavía no te he propuesto nada, así que no hay nada que explicar.')
   }
 
   const reasons = proposal.factors.map((factor) => factor.detail).filter((detail) => detail.length > 0)
-  if (reasons.length === 0) return say('why', [proposal.headline, proposal.reason])
+  if (reasons.length === 0) return say('why', [spokenHeadline(proposal), proposal.reason])
 
   /*
    * Los factores dicen qué pesó; el cierre de la razón dice qué se busca con
@@ -341,8 +392,8 @@ function answerWhy(briefing: AxisBriefing): AxisAnswer {
    * explicación ya es la de un entrenador y no solo un dato (D-030).
    */
   const closing = reasons.reduce((rest, detail) => rest.replace(detail, ''), proposal.reason).trim()
-  const minutes = proposal.session ? `Serían unos ${proposal.session.estimatedMinutes} min.` : ''
-  return say('why', [proposal.headline, ...reasons, closing, minutes])
+  const minutes = proposal.session ? `Son unos ${proposal.session.estimatedMinutes} min.` : ''
+  return say('why', [spokenHeadline(proposal), ...reasons, closing, minutes])
 }
 
 /**
@@ -512,22 +563,22 @@ function answerSportImpact(briefing: AxisBriefing): AxisAnswer {
     parts.push(`Mañana tienes ${listNames(tomorrow.map((a) => a.name.toLowerCase()))}, así que hoy prefiero que no acabes vaciado.`)
   }
 
-  if (briefing.proposal) parts.push(briefing.proposal.headline)
+  if (briefing.proposal) parts.push(spokenHeadline(briefing.proposal))
   return say('sport_impact', parts)
 }
 
 function answerCanTrain(briefing: AxisBriefing): AxisAnswer {
   const { proposal } = briefing
   if (!proposal) {
-    return unknown('can_train', 'Todavía no tengo datos suficientes para decírtelo.')
+    return unknown('can_train', 'Todavía no sé lo suficiente de ti para decírtelo.')
   }
 
   const trains = proposal.type !== 'RECOVERY' && proposal.type !== 'REST'
   const opening = trains
-    ? 'Sí, puedes entrenar.'
-    : 'Hoy no te lo recomendaría.'
+    ? 'Sí, sin problema.'
+    : 'Yo hoy no entrenaría.'
 
-  return say('can_train', [opening, proposal.reason, trains ? proposal.headline : ''])
+  return say('can_train', [opening, proposal.reason, trains ? spokenHeadline(proposal) : ''])
 }
 
 // ---------------------------------------------------------------------------
@@ -545,13 +596,17 @@ function answerTired(briefing: AxisBriefing): AxisAnswer {
 
   if (briefing.recovery.known) {
     parts.push(
-      `Hoy llegas con ${briefing.recovery.value} de recuperación (${RECOVERY_BAND_LABELS[briefing.recovery.band].toLowerCase()}).`,
+      briefing.recovery.band === 'good'
+        ? `Por los números llegas bien: ${briefing.recovery.value} de recuperación.`
+        : briefing.recovery.band === 'low'
+          ? `Normal: llegas con ${briefing.recovery.value} de recuperación, que es poco.`
+          : `Te creo. Llegas con ${briefing.recovery.value} de recuperación, así que tampoco hace falta apretar.`,
     )
     if (briefing.recovery.band === 'good') {
-      parts.push('Si te notas peor de lo que dicen los números, hazles caso a las sensaciones antes que a mí.')
+      parts.push('Pero si te notas peor que eso, haz caso a cómo te sientes antes que a mí.')
     }
   } else {
-    parts.push('No sé cómo llegas hoy, así que eso no puedo medirlo.')
+    parts.push('No sé cómo llegas hoy, así que me fío de lo que me dices.')
   }
   if (briefing.fatigueLevel === null) parts.push(FATIGUE_NOT_REGISTERED)
 
@@ -562,10 +617,14 @@ function answerTired(briefing: AxisBriefing): AxisAnswer {
       alternative.type === 'REST',
   )
 
-  if (softer) {
-    parts.push(`Puedes cambiar a la opción «${softer.label}» desde la tarjeta de Inicio.`)
+  const resting = briefing.proposal?.type === 'RECOVERY' || briefing.proposal?.type === 'REST'
+  if (resting) {
+    // En un día de descanso no se ofrece otra sesión como si fuera aflojar (D-139).
+    parts.push('Hoy no toca entrenar, así que descansa sin remordimientos.')
+  } else if (softer) {
+    parts.push(`Si quieres aflojar, en Inicio tienes la opción «${softer.label}».`)
   } else if (briefing.proposal) {
-    parts.push(briefing.proposal.headline)
+    parts.push(spokenHeadline(briefing.proposal))
   }
 
   return say('tired', parts, !briefing.recovery.known)
@@ -676,7 +735,7 @@ function negotiate(
    */
   if (insisting && verdict.outcome === 'decline') {
     return {
-      text: 'Lo mantengo, y no por llevarte la contraria: nada de lo que me has contado cambia el porqué. Si hay algo que no sé —un esfuerzo de ayer, una molestia, que duermes mal esta semana—, cuéntamelo y lo replanteo.',
+      text: 'Lo mantengo, y no por llevarte la contraria: con lo que me has contado, sigo pensando lo mismo. Si hay algo que no sé —una paliza ayer, una molestia, que estás durmiendo mal—, cuéntamelo y lo vuelvo a mirar.',
       intent: 'change',
       unknown: false,
       verdict: verdict.outcome,
@@ -775,16 +834,16 @@ function answerStatement(
 function answerMissedYesterday(briefing: AxisBriefing): AxisAnswer {
   const parts: string[] = []
   if (briefing.daysSinceLastWorkout === 1) {
-    parts.push('En tu historial sí consta un entrenamiento ayer.')
+    parts.push('Pues yo tengo que ayer sí entrenaste.')
   }
-  parts.push('Un día sin entrenar no se recupera acumulando: hoy no hay sesión doble.')
+  parts.push('No pasa nada por un día. Hoy no hay que hacer el doble para compensar.')
 
   const proposal = briefing.proposal
   if (proposal?.session) {
-    parts.push(`Hoy sigue lo previsto. ${proposal.headline}`)
-    parts.push('El foco ya prioriza lo que más tiempo lleva sin trabajarse.')
+    parts.push(`Seguimos como estaba. ${spokenHeadline(proposal)}`)
+    parts.push('Ya va primero lo que más tiempo llevas sin trabajar.')
   } else if (proposal) {
-    parts.push(proposal.headline)
+    parts.push(spokenHeadline(proposal))
   }
   return say('missed_yesterday', parts)
 }
@@ -799,7 +858,7 @@ function answerMatchTomorrow(briefing: AxisBriefing, intensity: ActivityIntensit
   if (registered.length > 0) {
     const names = listNames(registered.map((activity) => activity.name.toLowerCase()))
     const parts = [`Lo tengo: mañana tienes ${names}.`]
-    if (briefing.proposal) parts.push(`Ya lo he tenido en cuenta para hoy. ${briefing.proposal.headline}`)
+    if (briefing.proposal) parts.push(`Ya cuento con ello para hoy. ${spokenHeadline(briefing.proposal)}`)
     return say('match_tomorrow', parts)
   }
 
@@ -860,8 +919,8 @@ function answerChange(briefing: AxisBriefing): AxisAnswer {
   }
 
   return say('change', [
-    'Se puede cambiar. Dime qué no te encaja: menos tiempo, otra zona, algo más suave o más duro.',
-    'Y si hay algo que no sé —un esfuerzo de ayer, una molestia, que vas justo de tiempo—, cuéntamelo y lo tengo en cuenta.',
+    'Sí, lo cambiamos. ¿Qué no te encaja: el tiempo, la zona, que es muy duro o muy suave?',
+    'Y si ayer te diste una paliza o te molesta algo, dímelo también.',
   ])
 }
 
@@ -877,10 +936,10 @@ function answerShorten(briefing: AxisBriefing): AxisAnswer {
   )
 
   return say('shorten', [
-    `Sí. La sesión de hoy son ${minutes} minutos.`,
+    `Sí. La de hoy son ${minutes} minutos.`,
     shorter
-      ? `Si quieres menos, cambia a «${shorter.label}»: unos ${shorter.estimatedMinutes} min, mismo criterio.`
-      : 'Puedes hacer los primeros ejercicios y dejar el resto: se guardará lo que hayas hecho de verdad.',
+      ? `Si vas justo, tienes «${shorter.label}»: unos ${shorter.estimatedMinutes} min y trabajas lo mismo.`
+      : 'Haz los primeros ejercicios y deja el resto: cuenta lo que hagas.',
   ])
 }
 
@@ -888,20 +947,28 @@ function answerShorten(briefing: AxisBriefing): AxisAnswer {
 // Datos
 // ---------------------------------------------------------------------------
 
+/** «¿Cuánta agua llevo?» (D-139): solo lo que pregunta. */
+function answerWater(question: string, briefing: AxisBriefing): AxisAnswer | null {
+  if (!/\b(agua|vasos?)\b/.test(normalizeQuestion(question))) return null
+  const glasses = briefing.recovery.known ? briefing.recovery.hydrationGlasses : null
+  if (glasses === null) return unknown('recovery', 'Hoy no me has dicho cuánta agua llevas. Apúntalo en Recuperación y te digo.')
+  return say('recovery', [`Llevas ${glasses} de 8 vasos.`, glasses >= 8 ? 'Vas de sobra.' : 'Ve bebiendo a lo largo del día.'])
+}
+
 function answerRecovery(briefing: AxisBriefing): AxisAnswer {
   const { recovery } = briefing
 
   if (!recovery.known) {
-    return unknown('recovery', `No puedo calcular tu recuperación de hoy. ${recovery.reason}`)
+    return unknown('recovery', `Hoy no puedo decirte cómo vas de recuperación. ${recovery.reason}`)
   }
 
   const parts = [
-    `Tu recuperación de hoy está en ${recovery.value} sobre 100: ${RECOVERY_BAND_LABELS[recovery.band].toLowerCase()}.`,
+    `Estás en ${recovery.value} sobre 100: ${RECOVERY_BAND_LABELS[recovery.band].toLowerCase()}.`,
   ]
   if (recovery.sleepHours !== null) parts.push(`Has dormido ${recovery.sleepHours} h.`)
-  if (recovery.hydrationGlasses !== null) parts.push(`Vas por ${recovery.hydrationGlasses} de 8 vasos.`)
+  if (recovery.hydrationGlasses !== null) parts.push(`Llevas ${recovery.hydrationGlasses} de 8 vasos de agua.`)
   if (recovery.band !== 'good' && recovery.weakest.length > 0) {
-    parts.push(`Lo que más pesa hoy: ${recovery.weakest[0]}.`)
+    parts.push(`Lo que peor llevas hoy: ${recovery.weakest[0]}.`)
   }
 
   return say('recovery', parts)
@@ -910,11 +977,11 @@ function answerRecovery(briefing: AxisBriefing): AxisAnswer {
 function answerLastSession(briefing: AxisBriefing): AxisAnswer {
   const session = briefing.lastSession
   if (!session) {
-    return unknown('last_session', 'Todavía no tengo ningún entrenamiento guardado, así que no puedo decirte qué hiciste.')
+    return unknown('last_session', 'Todavía no hemos hecho ningún entreno juntos. El primero que termines lo tendrás aquí.')
   }
 
   const parts = [
-    `Tu último entrenamiento fue ${formatRelativeDay(session.dayKey, briefing.dayKey).toLowerCase()}: ${session.title}.`,
+    `Tu último entreno fue ${formatRelativeDay(session.dayKey, briefing.dayKey).toLowerCase()}: ${session.title}.`,
     `${session.exerciseCount} ejercicios y ${session.sets} ${session.sets === 1 ? 'serie' : 'series'} en ${formatDuration(session.durationSeconds)}.`,
   ]
   if (session.modifications.length > 0) parts.push(session.modifications.join(' '))
@@ -950,7 +1017,7 @@ function answerWeekPlan(question: string, briefing: AxisBriefing): AxisAnswer {
     trained === 0
       ? 'No te pongo entrenos: con lo que ya llevas y tu deporte, toca recuperar.'
       : `Son ${trained} ${trained === 1 ? 'entreno' : 'entrenos'}, repartidos para que encajen con tu deporte.`,
-    'Es una previsión: cada día lo ajusto con cómo llegues.',
+    'Es la idea; cada día lo ajusto según cómo llegues.',
   ])
 }
 
@@ -964,7 +1031,7 @@ function answerWeek(briefing: AxisBriefing): AxisAnswer {
   const { week } = briefing
 
   if (week.sessionCount === 0) {
-    return unknown('week', 'Esta semana todavía no has completado ningún entrenamiento, así que no hay nada que resumir.')
+    return unknown('week', 'Esta semana todavía no has entrenado. Cuando hagas el primero, te cuento cómo vas.')
   }
 
   const parts = [
@@ -972,13 +1039,13 @@ function answerWeek(briefing: AxisBriefing): AxisAnswer {
   ]
   parts.push(
     week.performancePercent === null
-      ? 'Todavía no puedo comparar tu fuerza con la semana pasada: hace falta repetir algún ejercicio.'
+      ? 'Aún no puedo decirte si estás más fuerte que la semana pasada: hace falta repetir algún ejercicio.'
       : `Tu fuerza respecto a la semana pasada: ${week.performancePercent > 0 ? '+' : ''}${week.performancePercent} %, de media en los ejercicios que repites.`,
   )
   // Lo que más falta de la semana, en series (D-034): es lo próximo que conviene trabajar.
   if (week.lagging) {
     parts.push(
-      `Lo que más va por detrás: ${week.lagging.group.toLowerCase()}, con ${formatSetCount(week.lagging.sets)} de ${week.lagging.target} series esta semana.`,
+      `Lo que más te falta: ${week.lagging.group.toLowerCase()}, con ${formatSetCount(week.lagging.sets)} de ${week.lagging.target} series esta semana.`,
     )
   }
 
@@ -988,7 +1055,7 @@ function answerWeek(briefing: AxisBriefing): AxisAnswer {
 function answerLoad(briefing: AxisBriefing): AxisAnswer {
   const { load } = briefing
   if (!load.known) {
-    return unknown('load', 'No tengo entrenamientos recientes suficientes para calcular tu carga.')
+    return unknown('load', 'Llevas pocos entrenos recientes para decirte cómo vas de carga.')
   }
 
   return say('load', [
@@ -1004,8 +1071,10 @@ function answerGoals(briefing: AxisBriefing): AxisAnswer {
   }
 
   return say('goals', [
-    `Tus objetivos son ${listNames(goals.map((goal) => TRAINING_GOAL_LABELS[goal].toLowerCase()))}.`,
-    'Los reparto en la semana: cada sesión trabaja uno, y el que lleva más pendiente entra primero.',
+    `${goals.length === 1 ? 'Tu objetivo es' : 'Tus objetivos son'} ${listNames(goals.map((goal) => TRAINING_GOAL_LABELS[goal].toLowerCase()))}.`,
+    goals.length === 1
+      ? 'Las sesiones de la semana van a eso.'
+      : 'Los reparto en la semana: cada sesión va a uno, y empiezo por el que tienes más atrasado.',
     ...(briefing.profile?.targets ?? []).map(describeTarget),
     // Los enfoques (D-123): lo que dijo, qué priorizo y hasta cuándo.
     ...(briefing.profile?.focusGoals ?? []).map(
@@ -1024,7 +1093,7 @@ function answerGoals(briefing: AxisBriefing): AxisAnswer {
 function answerMedical(): AxisAnswer {
   return unknown(
     'medical',
-    'Eso no puedo evaluarlo: no soy médico y no interpreto dolores ni lesiones. Si te preocupa, consúltalo con un profesional. Puedo ayudarte con la carga y la recuperación cuando quieras retomarlo.',
+    'Eso no te lo puedo decir yo, que no soy médico. No lo fuerces, y si te preocupa o no se va, que lo vea un profesional. Si quieres, buscamos cómo entrenar hoy sin cargar esa zona.',
   )
 }
 
@@ -1044,7 +1113,7 @@ function answerPreference(preference: ExercisePreference): AxisAnswer {
 function answerOutOfScope(): AxisAnswer {
   return unknown(
     'out_of_scope',
-    `Eso queda fuera de lo que puedo ayudarte a decidir. Puedo ayudarte con ${SCOPE}.`,
+    `Ahí no te puedo ayudar. Lo mío es ${SCOPE}.`,
   )
 }
 
@@ -1084,7 +1153,7 @@ function answerExercise(briefing: AxisBriefing, resolution: ExerciseResolution):
     // «¿Qué trabaja el baloncesto?»: no es un ejercicio, es un deporte que AXIS conoce (D-093).
     const sport = sportProfileFor(resolution.query)
     if (sport) return answerSport(sport)
-    return unknown('unknown', 'No tengo ese ejercicio en tu catálogo.')
+    return unknown('unknown', 'Ese ejercicio no lo tengo. ¿Se llama de otra forma?')
   }
 
   const exercise = resolution.exercise
@@ -1114,7 +1183,7 @@ function answerSport(sport: SportProfile): AxisAnswer {
 function answerUnknown(): AxisAnswer {
   return unknown(
     'unknown',
-    `No he entendido a qué te refieres. Puedo ayudarte con ${SCOPE}.`,
+    `No te he entendido bien. ¿Me lo dices de otra forma? Lo mío es ${SCOPE}.`,
   )
 }
 

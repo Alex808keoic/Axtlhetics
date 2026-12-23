@@ -552,6 +552,16 @@ function evaluateAvoid(
   const focus = currentFocus && isEnduranceFocus(asked) && isEnduranceFocus(currentFocus) ? currentFocus : asked
   const label = describeFocus(focus)
 
+  // En un día de recuperar no hay zona que quitar (D-139): decía «la sesión es de cuerpo completo».
+  const proposed = briefing.proposal?.type
+  if (currentFocus === null && (proposed === 'RECOVERY' || proposed === 'REST')) {
+    return {
+      outcome: 'accept',
+      text: `Tranquilidad: hoy no hay ${label}. Hoy toca recuperar.`,
+      proposedTarget: null,
+    }
+  }
+
   // Puede que ni siquiera sea lo que hay previsto.
   if (currentFocus !== focus && currentFocus !== 'cuerpo_completo') {
     return {
@@ -840,7 +850,7 @@ function evaluateLonger(
   if (briefing.recovery.known && briefing.recovery.band === 'low') {
     return {
       outcome: 'decline',
-      text: `No. Tu recuperación está en ${briefing.recovery.value}${briefing.recovery.weakest.length > 0 ? ` y lo que peor está es ${listNames(briefing.recovery.weakest)}` : ''}. Más tiempo hoy no es más entrenamiento, es más fatiga que pagarás en las próximas sesiones. No alargo el entrenamiento: hoy toca priorizar la recuperación.`,
+      text: `No. Tu recuperación está en ${briefing.recovery.value}${briefing.recovery.weakest.length > 0 ? ` y lo que peor llevas es ${listNames(briefing.recovery.weakest)}` : ''}. Más tiempo hoy no es más entrenamiento, es más fatiga que pagarás en las próximas sesiones. No alargo el entrenamiento: hoy toca priorizar la recuperación.`,
       proposedTarget: null,
     }
   }
@@ -908,7 +918,7 @@ function evaluateHarder(
   if (briefing.recovery.known && briefing.recovery.band === 'low') {
     return {
       outcome: 'decline',
-      text: `No. Tu recuperación está en ${briefing.recovery.value}${briefing.recovery.weakest.length > 0 ? ` y lo que peor está es ${listNames(briefing.recovery.weakest)}` : ''}. Subir la carga ahí no entrena más, solo acumula fatiga que pagarás en las próximas sesiones. Hoy la sesión se queda como está.`,
+      text: `No. Tu recuperación está en ${briefing.recovery.value}${briefing.recovery.weakest.length > 0 ? ` y lo que peor llevas es ${listNames(briefing.recovery.weakest)}` : ''}. Subir la carga ahí no entrena más, solo acumula fatiga que pagarás en las próximas sesiones. Hoy la sesión se queda como está.`,
       proposedTarget: null,
     }
   }
@@ -972,7 +982,7 @@ function lowRecovery(briefing: AxisBriefing): boolean {
 function lowRecoveryRefusal(briefing: AxisBriefing, alternatives: readonly BriefingAlternative[]): ChangeVerdict {
   const recovery = briefing.recovery
   const weakest =
-    recovery.known && recovery.weakest.length > 0 ? ` y lo que peor está es ${listNames(recovery.weakest)}` : ''
+    recovery.known && recovery.weakest.length > 0 ? ` y lo que peor llevas es ${listNames(recovery.weakest)}` : ''
   const mobility = alternatives.find((a) => a.focus === 'core_movilidad') ?? null
   return {
     outcome: mobility ? 'compromise' : 'decline',
@@ -1315,7 +1325,7 @@ function evaluateMinutes(
   }
   return {
     outcome: 'accept',
-    text: `Ajusto la sesión de hoy a tus ${minutes} minutos. El tiempo es un límite real: prefiero una sesión corta hecha que una larga a medias.`,
+    text: `Ajusto la sesión de hoy a tus ${minutes} minutos. Mejor una corta bien hecha que una larga a medias.`,
     proposedTarget: null,
     proposedEffect: { kind: 'set_available_minutes', minutes },
   }
@@ -1353,7 +1363,7 @@ export function evaluateNoEquipment(briefing: AxisBriefing): ChangeVerdict {
   }
   return {
     outcome: 'accept',
-    text: 'Rehago la sesión de hoy solo con tu peso corporal y una silla, con el mismo criterio de siempre. Vale solo para hoy: mañana vuelvo a contar con tu material.',
+    text: 'Rehago la sesión de hoy solo con tu peso corporal y una silla, pensada igual que siempre. Vale solo para hoy: mañana vuelvo a contar con tu material.',
     proposedTarget: null,
     proposedEffect: { kind: 'train_without_equipment' },
   }

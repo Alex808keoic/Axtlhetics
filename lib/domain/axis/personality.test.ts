@@ -27,6 +27,7 @@ test('otra personalidad produce otro prompt: no hay texto escrito aparte', () =>
     ...AXIS_PERSONALITY,
     identity: ['Eres PRUEBA.'],
     tone: [],
+    examples: [],
     register: [],
     explanation: [],
     disagreement: ['Sin firmeza.'],

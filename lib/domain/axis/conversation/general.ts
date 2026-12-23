@@ -25,6 +25,7 @@ export type GeneralTopic = 'nutrition' | 'knowledge'
  * mención va a la IA. El agua no está: la hidratación es de Recuperación.
  */
 const NUTRITION_PATTERNS: readonly RegExp[] = [
+  /\bagua\b[^.;]*\b(beber|bebo|tomar|debo|deberia|hay que)\b/,
   /\b(comer|comido|comi|comiendo|comida|comidas|comes)\b/,
   /\bque (como|ceno|desayuno|almuerzo|meriendo|tomo|bebo)\b/,
   /\b(desayuno|desayunar|almuerzo|merienda|cena|cenar|cenado|picoteo|snack)\b/,
@@ -71,7 +72,7 @@ export function detectGeneral(message: string): GeneralTopic | null {
 /** Sin IA, la respuesta honesta: mejor eso que contestar otra cosa. */
 export const GENERAL_FALLBACK_TEXT =
   // Sin la causa (auditoría CH4): se usa sin conexión y también cuando la respuesta no pasa el filtro.
-  'Esa es una buena pregunta, pero ahora mismo no puedo contestarla bien. Pruébalo de nuevo en un momento o pregúntamelo de otra forma. Mientras, puedo contarte tu sesión de hoy, cómo vas de recuperación o tu semana.'
+  'Ahora mismo no sé contestarte bien a eso. Prueba otra vez en un momento o pregúntamelo de otra forma. Mientras, si quieres, te cuento qué toca hoy o cómo vas de recuperación.'
 
 /** Vocabulario para la corrección de faltas (D-026). */
 export const GENERAL_VOCABULARY: readonly string[] = [

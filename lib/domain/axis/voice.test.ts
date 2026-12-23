@@ -43,3 +43,13 @@ test('las frases de AXIS no hablan de registros ni de «tus datos»', () => {
     }
   }
 })
+
+/** Frases de folleto o de informe (D-139): AXIS habla como en un chat. */
+const BROCHURE = /se recomienda|es recomendable|cabe destacar|es importante que|optimiz|adecuadamente|planificación física|mismo criterio|queda fuera de lo que/i
+
+test('D-139: las frases de AXIS no suenan a folleto', () => {
+  for (const file of VOICE_FILES) {
+    const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8')
+    for (const text of literals(source)) assert.doesNotMatch(text, BROCHURE, `${file}: ${text}`)
+  }
+})

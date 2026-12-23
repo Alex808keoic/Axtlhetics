@@ -182,7 +182,7 @@ test('sin recuperación registrada, AXIS dice que no puede calcularla', () => {
   const answer = answerFromBriefing('¿Cómo estoy recuperando?', briefing)
 
   assert.equal(answer.unknown, true)
-  assert.match(answer.text, /no puedo calcular/i)
+  assert.match(answer.text, /no puedo decirte cómo vas/i)
   assert.ok(!/\d+ sobre 100/.test(answer.text), 'no debe aparecer ninguna puntuación')
 })
 
@@ -191,7 +191,7 @@ test('sin historial, AXIS no se inventa un último entrenamiento', () => {
   const answer = answerFromBriefing('¿Qué hice en mi último entrenamiento?', briefing)
 
   assert.equal(answer.unknown, true)
-  assert.match(answer.text, /todavía no tengo/i)
+  assert.match(answer.text, /todavía no hemos hecho ningún entreno/i)
 })
 
 test('sin deportes registrados, AXIS no inventa un partido', () => {
@@ -209,8 +209,8 @@ test('una pregunta fuera de ámbito recibe la respuesta acordada', () => {
 
   assert.equal(answer.intent, 'out_of_scope')
   assert.equal(answer.unknown, true)
-  assert.match(answer.text, /queda fuera de lo que puedo ayudarte a decidir/i)
-  assert.match(answer.text, /entrenamiento/i)
+  assert.match(answer.text, /ahí no te puedo ayudar/i)
+  assert.match(answer.text, /tu entreno/i)
 })
 
 test('AXIS no opina sobre salud ni diagnostica', () => {
@@ -695,7 +695,7 @@ test('en día de recuperación, preguntar si se puede entrenar no dice que sí',
   const answer = answerFromBriefing('¿Puedo entrenar hoy?', briefing)
 
   assert.equal(briefing.proposal?.type, 'RECOVERY')
-  assert.match(answer.text, /no te lo recomendar/i)
+  assert.match(answer.text, /yo hoy no entrenaría/i)
 })
 
 test('decir que estás cansado usa los datos si existen y lo admite si no', () => {
@@ -719,7 +719,7 @@ test('pedir un cambio sin motivo no despliega un menú de opciones: AXIS pregunt
   assert.equal(answer.intent, 'change')
   // Antes esto listaba las alternativas y el usuario elegía la que le apetecía.
   // Ahora AXIS pide el motivo, que es lo que le permite decidir.
-  assert.match(answer.text, /dime qué no te encaja/i)
+  assert.match(answer.text, /qué no te encaja/i)
 })
 
 test('acortar la sesión parte de la duración real propuesta', () => {
@@ -1053,7 +1053,7 @@ test('D-034: «¿qué tal la semana?» dice qué zona va más por detrás de su 
   assert.notEqual(briefing.week.lagging!.group, 'Piernas')
 
   const answer = answerFromBriefing('¿Qué tal la semana?', briefing)
-  assert.match(answer.text, /Lo que más va por detrás: [a-zúé]+, con 0 de \d+ series esta semana\./)
+  assert.match(answer.text, /Lo que más te falta: [a-zúé]+, con 0 de \d+ series esta semana\./)
 })
 
 test('D-035: «¿cuáles son mis objetivos?» incluye los medibles con cómo van', () => {

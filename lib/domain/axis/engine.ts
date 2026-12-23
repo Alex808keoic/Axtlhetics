@@ -959,13 +959,13 @@ export function reasonFor(
 function closingFor(type: AxisRecommendationType): string {
   switch (type) {
     case 'TRAINING':
-      return 'Es un buen día para entrenar con normalidad.'
+      return 'Buen día para entrenar.'
     case 'LIGHT_TRAINING':
-      return 'Mejor estimular sin sobrecargar.'
+      return 'Mejor algo suave que pasarse.'
     case 'MODIFIED_TRAINING':
-      return 'La sesión se ajusta para que encaje sin interferir.'
+      return 'Te he ajustado la sesión para que encaje.'
     case 'RECOVERY':
-      return 'Hoy conviene recuperar antes de volver a entrenar.'
+      return 'Mejor recuperar hoy y volver con ganas.'
     case 'REST':
       return 'Descansar también forma parte del plan.'
   }

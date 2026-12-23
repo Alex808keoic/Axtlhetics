@@ -308,7 +308,7 @@ test('«ayer no pude entrenar» informa y no cambia nada, ni negociando', () => 
     assert.equal(answer.intent, 'missed_yesterday')
     assert.equal(answer.proposedTarget ?? null, null)
     assert.equal(answer.proposedEffect ?? null, null)
-    assert.match(answer.text, /no hay sesión doble/)
+    assert.match(answer.text, /no hay que hacer el doble/)
   }
 })
 

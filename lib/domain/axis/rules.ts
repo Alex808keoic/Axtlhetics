@@ -100,7 +100,7 @@ const lowRecovery: Rule = {
       factors.push({
         key: 'recovery_score',
         label: 'Recuperación baja',
-        detail: `Tu recuperación de hoy está en ${facts.recoveryValue}.`,
+        detail: `Llegas con ${facts.recoveryValue} de recuperación.`,
         direction: 'limits',
       })
     }
@@ -550,7 +550,7 @@ const acceptableRecovery: Rule = {
         {
           key: 'recovery_score',
           label: 'Recuperación aceptable',
-          detail: `Tu recuperación de hoy está en ${facts.recoveryValue}: da para una sesión normal.`,
+          detail: `Llegas con ${facts.recoveryValue} de recuperación: da para una sesión normal.`,
           direction: 'supports',
         },
       ],
@@ -568,7 +568,7 @@ const moderateRecovery: Rule = {
       {
         key: 'recovery_score',
         label: 'Recuperación moderada',
-        detail: `Tu recuperación de hoy está en ${facts.recoveryValue}.`,
+        detail: `Llegas con ${facts.recoveryValue} de recuperación.`,
         direction: 'limits',
       },
     ]
@@ -594,7 +594,7 @@ const goodRecovery: Rule = {
       {
         key: 'recovery_score',
         label: 'Buena recuperación',
-        detail: `Tu recuperación de hoy está en ${facts.recoveryValue}.`,
+        detail: `Llegas con ${facts.recoveryValue} de recuperación.`,
         direction: 'supports',
       },
     ]

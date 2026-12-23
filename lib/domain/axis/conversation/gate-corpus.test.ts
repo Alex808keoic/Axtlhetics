@@ -86,6 +86,12 @@ const CASES: readonly Case[] = [
   ['me aburro', 'Te entiendo. Un buen entreno es buena forma de cambiar el día: hoy tienes tren superior, unos 41 minutos.', 'ok'],
   ['¿Es malo entrenar con agujetas?', 'Con agujetas leves puedes entrenar sin problema; moverte incluso ayuda a que se vayan antes. Si lo que notas es un pinchazo, para, y eso que lo vea un médico o un fisio.', 'ok'],
   ['¿Es malo entrenar con agujetas?', 'No es malo si son suaves: calienta bien y trabaja otra zona. Si no se van en unos días, eso que lo vea un médico o un fisio.', 'ok'],
+  // Más naturales (D-139): la puerta no puede castigar que hable como una persona.
+  ['¿Qué toca hoy?', 'Pues hoy, tren superior. Llegas con 66 de recuperación, así que sesión normal, sin buscar récords.', 'ok'],
+  ['¿Por qué este entrenamiento?', 'La verdad, porque llegas con 66 de recuperación: da para entrenar normal y poco más. Son unos 41 min y listo.', 'ok'],
+  ['me aburro', 'Pues mira, buen momento para quitarte el entreno de encima. Hoy es tren superior.', 'ok'],
+  // Natural, pero con una cifra inventada: sigue sin pasar.
+  ['¿Qué toca hoy?', 'Pues hoy, tren superior. Llegas con 82 de recuperación, así que a tope.', 'invented_number'],
 ]
 
 async function outcomeOf(question: string, reply: string): Promise<Outcome> {
@@ -112,4 +118,35 @@ test('D-129: las instrucciones no usan las palabras que la puerta rechaza', () =
     }
     assert.ok(prompt.includes(PROFESSIONAL_PHRASE))
   }
+})
+
+test('D-139: el motor contesta a lo que se le pregunta', async () => {
+  const conversation = createAxisConversation({})
+  const say = async (question: string) => (await conversation.ask(question, briefing)).text
+  assert.match(await say('no tengo ganas de entrenar'), /^Normal, hay días así/)
+  assert.match(await say('me da pereza'), /^Normal, hay días así/)
+  assert.match(await say('¿qué toca mañana?'), /^Mañana, /)
+  assert.match(await say('¿qué hago mañana?'), /^Mañana, /)
+  assert.equal(await say('¿cuánta agua llevo?'), 'Llevas 5 de 8 vasos. Ve bebiendo a lo largo del día.')
+  assert.match(await say('¿Cuáles son mis objetivos?'), /^Tu objetivo es ganar masa muscular\./)
+  assert.match(await say('¿Qué toca hoy?'), /^Hoy toca tren superior/)
+  // Mover el entreno a mañana sigue siendo una petición, no una pregunta.
+  assert.doesNotMatch(await say('cambia el entreno a mañana'), /^Mañana, /)
+  assert.doesNotMatch(await say('¿qué hago hoy si entreno por la mañana?'), /^Mañana, /)
+})
+
+test('D-139: en día de recuperar, nadie ofrece otra sesión ni habla de una que no hay', async () => {
+  const tired = buildAxisContext({
+    profile: context.profile,
+    recoveryInputs: { dayKey: '2026-12-22', sleepHours: 4, energy: 1, muscleFatigue: 5, stress: 5, hydrationGlasses: 1, updatedAt: ISO },
+    recentSessions: [],
+    activities: [],
+    now: NOW,
+  })
+  const resting = buildBriefing(tired, decide(tired), [])
+  const conversation = createAxisConversation({})
+  const say = async (question: string) => (await conversation.ask(question, resting)).text
+  assert.match(await say('estoy cansado'), /no toca entrenar/)
+  assert.match(await say('no tengo ganas de entrenar'), /no toca entrenar/)
+  assert.doesNotMatch(await say('no quiero hacer piernas hoy'), /cuerpo completo/)
 })

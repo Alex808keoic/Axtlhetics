@@ -111,7 +111,7 @@ test('«plan para la semana que viene» responde con la semana que viene, día a
   assert.match(answer.text, /^La semana que viene, si todo va como hasta ahora: lunes, /)
   assert.match(answer.text, /martes, fútbol/)
   assert.match(answer.text, /domingo, /)
-  assert.match(answer.text, /Es una previsión/)
+  assert.match(answer.text, /Es la idea; cada día lo ajusto/)
   assert.doesNotMatch(answer.text, /no hay nada que resumir/)
 })
 

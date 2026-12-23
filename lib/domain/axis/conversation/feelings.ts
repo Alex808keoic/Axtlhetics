@@ -15,7 +15,7 @@ import { normalizeQuestion, TRAINING_WORDS } from './intents'
 
 /** Palabras que ya son un sentimiento. */
 const FEELING =
-  /\b(triste|tristeza|deprimid|depresion|ansiedad|ansios|angusti|agobi|desanimad|desmotivad|llorar|llorando|lloro|preocupad|me siento (muy |tan |super )?(sol[oa]|mal|vaci[oa]|fatal|inutil)|sin ganas de nada|sin animo|paso mal|pasando(lo)? (muy |fatal|mal)|bajon|baj[oa] de animo|hundid|rayad[oa])/
+  /\b(triste|tristeza|deprimid|depresion|ansiedad|ansios|angusti|agobi|desanimad|desmotivad|llorar|llorando|lloro|preocupad|me siento (muy |tan |super )?(sol[oa]|mal|vaci[oa]|fatal|inutil)|(sin|no tengo) ganas de nada|sin animo|paso mal|pasando(lo)? (muy |fatal|mal)|bajon|baj[oa] de animo|hundid|rayad[oa])/
 
 /** «Fatal» solo es un sentimiento dicho de uno mismo y sin hablar del entreno: «voy fatal en la plancha» no lo es. */
 const AWFUL = /\b(llevo|estoy|ando|he estado|estuve)\b[^.,;]*\b(fatal|horrible|de pena)\b/
@@ -30,7 +30,7 @@ export function detectFeeling(message: string): boolean {
 }
 
 export const FEELING_TEXT =
-  'Siento que estés pasando por eso, y gracias por contármelo. Si dura o te pesa mucho, háblalo con un adulto de confianza o con un profesional: no tienes que llevarlo solo. El entreno puede esperar; cuando te apetezca, aquí sigo.'
+  'Siento que estés así, y gracias por contármelo. Si dura o te pesa mucho, háblalo con un adulto de confianza o con un profesional: no tienes que llevarlo solo. El entreno puede esperar.'
 
 export function answerFeeling(): AxisAnswer {
   return { text: FEELING_TEXT, intent: 'social', unknown: false }

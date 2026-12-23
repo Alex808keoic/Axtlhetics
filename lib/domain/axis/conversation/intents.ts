@@ -102,6 +102,8 @@ const RULES: readonly IntentRule[] = [
   { intent: 'sport_today', any: ['deporte', 'partido', 'entreno de', 'actividad', ...SPORT_TERMS] },
 
   { intent: 'last_session', any: ['ultimo', 'último', 'ayer', 'anterior', 'hice', 'entrene', 'entrené'] },
+  // «¿Cuánta agua llevo?» (D-139): el «llevo» la mandaba al resumen de la semana.
+  { intent: 'recovery', any: ['agua', 'vasos'], when: (text) => /\b(llevo|he bebido|me falta|me faltan|me queda|me quedan)\b/.test(text) },
   { intent: 'week', any: ['progres', 'evolucion', 'evolución', 'racha'] },
   { intent: 'week', any: ['semana', 'llevo'], when: asksAboutMyWeek },
   { intent: 'load', any: ['carga', 'acumulad', 'volumen'] },

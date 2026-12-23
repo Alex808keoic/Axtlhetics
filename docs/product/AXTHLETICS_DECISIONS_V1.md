@@ -3362,6 +3362,15 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Añadir peso** al mismo movimiento no pide más repeticiones que sin él.
 - **Ningún motivo de cambio** ofrece variantes de una o dos repeticiones (salvo «demasiado difícil», donde ya son las fáciles), ni un accesorio cuya pesa más ligera es demasiado para empezar (D-091).
 
+## D-139 — AXIS habla más natural
+
+**Fecha:** 2026-12-23 · **Estado:** implementada; sin medir con la IA real · Pedido por Alex: «que la IA sea más natural y que siempre lo diga bien». La IA copiaba el tono de lo que le pasa el motor, que sonaba a informe. **Amplía** D-074 y D-134.
+
+- **Las frases del motor, reescritas como en un chat**: «Hoy toca tren superior» en vez de «Entrena tren superior con intensidad moderada», «Eso no te lo puedo decir yo, que no soy médico». El titular de las tarjetas no cambia (`spokenHeadline` solo vale en el chat).
+- **Las instrucciones llevan ejemplos de tono** (`AxisPersonality.examples`), sin cifras para que no las copie. Techo de 6.100 caracteres.
+- **La puerta no cambia**: cifras, afirmaciones y palabras médicas se comprueban igual.
+- **Preguntas que se contestaban mal**: «no tengo ganas de entrenar» (daba la sesión), «¿qué toca mañana?» (daba la de hoy), «¿cuánta agua llevo?» (daba la semana), «no tengo ganas de nada» (no se entendía; ahora es un sentimiento, D-131) y «¿cuánta agua hay que beber?» (ahora es general). En día de descanso, «estoy cansado» ya no ofrece otra sesión.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

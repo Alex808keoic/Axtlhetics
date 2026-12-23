@@ -116,7 +116,7 @@ test('preguntar por un ejercicio que no está en el catálogo se dice tal cual',
   for (const question of ['¿Cómo hago el press banca?', '¿Cómo se hace el thruster?', '¿Qué trabaja el press militar?']) {
     assert.ok(resolved(question).startsWith('no-catalogo:'), question)
     const answer = answerFromBriefing(question, {} as AxisBriefing)
-    assert.equal(answer.text, 'No tengo ese ejercicio en tu catálogo.', question)
+    assert.equal(answer.text, 'Ese ejercicio no lo tengo. ¿Se llama de otra forma?', question)
     assert.equal(benefitsFromAi(answer.intent), false, question)
   }
 })
