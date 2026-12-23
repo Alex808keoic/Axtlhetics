@@ -17,6 +17,7 @@
 
 import type { CareZone } from '../profile/types'
 import { CARE_ZONE_LABELS } from '../profile/types'
+import { cutAtSentence } from './conversation/history'
 import { PROFESSIONAL_PHRASE } from './personality'
 import { restRemaining } from '../shared/rest'
 import {
@@ -359,7 +360,6 @@ export type AxisAiWorkoutRequest = {
 }
 
 const HISTORY_TURNS = 6
-const HISTORY_CHARACTERS = 400
 
 export function buildWorkoutAiRequest(
   question: string,
@@ -368,7 +368,7 @@ export function buildWorkoutAiRequest(
   recent: readonly { role: 'user' | 'axis'; text: string }[],
 ): AxisAiWorkoutRequest {
   const { exerciseId: _id, noteAt: _noteAt, ...briefing } = situation
-  const history = recent.slice(-HISTORY_TURNS).map(({ role, text }) => ({ role, text: text.slice(0, HISTORY_CHARACTERS) }))
+  const history = recent.slice(-HISTORY_TURNS).map(({ role, text }) => ({ role, text: cutAtSentence(text) }))
   return {
     system: workoutAiSystemPrompt(),
     question: question.slice(0, 2000),

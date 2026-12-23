@@ -34,6 +34,7 @@ import {
   tidyModelText,
   type ModelTextRejection,
 } from '../safety'
+import { cutAtSentence } from './history'
 import type { AxisAiMemory } from './memory-pack'
 import type { AxisAiReinterpretRequest } from './reinterpret'
 import type { AxisAiWorkoutRequest } from '../workout-chat'
@@ -264,9 +265,8 @@ export type AxisAiDomainAnswer = {
 /** Un mensaje anterior de la conversación de hoy, para que la charla tenga memoria (D-042). */
 export type AxisChatTurn = { role: 'user' | 'axis'; text: string }
 
-/** Cuántos mensajes anteriores viajan con la charla, y hasta qué largo cada uno. */
+/** Cuántos mensajes anteriores viajan con la charla. El largo de cada uno, en `history.ts`. */
 export const CHAT_HISTORY_TURNS = 8
-export const CHAT_HISTORY_CHARACTERS = 400
 
 export type AxisAiRequest = {
   system: string
@@ -287,7 +287,7 @@ export function chatHistory(recent: readonly AxisChatTurn[], question: string, n
   if (last?.role === 'user' && last.text.trim() === question.trim()) turns.pop()
   return turns.slice(-CHAT_HISTORY_TURNS).map(({ role, text }) => ({
     role,
-    text: (name ? text.split(name).join('{nombre}') : text).slice(0, CHAT_HISTORY_CHARACTERS),
+    text: cutAtSentence(name ? text.split(name).join('{nombre}') : text),
   }))
 }
 

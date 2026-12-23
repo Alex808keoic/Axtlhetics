@@ -164,11 +164,11 @@ export function buildUserPayload(request: ProxyRequest): string {
  * la personalidad como sistema y el briefing con la pregunta como usuario.
  */
 export function buildChatMessages(request: ProxyRequest): { role: string; content: string }[] {
-  // Lo hablado hoy va como conversación (D-042, D-070). Lo del usuario, siempre dentro de un JSON como dato, nunca como texto suelto que pueda leerse como orden (D-070, bloque 3); las respuestas de AXIS, en el mismo JSON que se le pide.
+  // Lo hablado hoy va como conversación (D-042, D-070). Lo del usuario, siempre dentro de un JSON como dato, nunca como texto suelto que pueda leerse como orden (D-070, bloque 3); las respuestas de AXIS, en el mismo JSON que se le pide, sin `followUps`: vacío le enseñaba a no proponer ninguno (D-130).
   const history = (request.history ?? []).map((turn) =>
     turn.role === 'user'
       ? { role: 'user', content: JSON.stringify({ question: turn.text }) }
-      : { role: 'assistant', content: JSON.stringify({ message: turn.text, followUps: [], action: null }) },
+      : { role: 'assistant', content: JSON.stringify({ message: turn.text, action: null }) },
   )
   return [
     { role: 'system', content: request.system },

@@ -3282,6 +3282,14 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - Fórmula fija para mandar a un profesional: `PROFESSIONAL_PHRASE` («eso que lo vea un médico o un fisio», `personality.ts`), en el chat, las preguntas generales y el entreno.
 - `gate-corpus.test.ts`: respuestas inventadas, cada una con lo que ocurre con ella. Es la medida de antes y después para los cambios de la puerta y de la clasificación. Un test impide que las palabras rechazadas vuelvan a las instrucciones.
 
+## D-130 — La conversación de hoy llega entera a la IA, por frases
+
+**Fecha:** 2026-12-23 · **Estado:** implementada · Cada mensaje anterior se cortaba a 400 caracteres a mitad de frase, y las respuestas anteriores viajaban con `followUps: []`. **Amplía** D-042 y D-070.
+
+- Se corta por frases enteras hasta 600 caracteres (`cutAtSentence`, `conversation/history.ts`), en el chat y en el entreno; es el máximo que ya aceptaba la ruta. Con solo una frase larguísima, por palabras.
+- Las respuestas anteriores van como `{message, action}`, sin `followUps`.
+- Coste: algo más de texto por petición. El efecto en el tiempo está sin medir hasta la prueba con la IA real.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.
