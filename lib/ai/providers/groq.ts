@@ -61,7 +61,7 @@ const REPLY_SCHEMA = {
 
 /** Este modelo tiende a sonar a manual: se le recuerda al final de las instrucciones, solo a él. */
 export const GROQ_STYLE =
-  'Tu voz: frases cortas y palabras de todos los días, como un amigo que entrena con él. Sin tecnicismos («hipertrofia», «glucógeno», «pliométricos», «óptimo») y sin recitar la lista de ejercicios si no te la pide.'
+  'Tu voz: frases cortas y palabras de todos los días, como un amigo que entrena con él. Sin tecnicismos («hipertrofia», «glucógeno», «pliométricos», «óptimo») y sin recitar la lista de ejercicios si no te la pide. Si estas instrucciones traen lo que sabes del tema, di solo eso: no añadas ejercicios, series, descansos ni cifras por tu cuenta.'
 
 export const groqProvider: LanguageProvider = {
   id: 'groq',
