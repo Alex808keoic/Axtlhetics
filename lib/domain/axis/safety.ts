@@ -698,7 +698,11 @@ export function checkModelText(
     }
   }
 
-  const medical = personality.forbiddenMedicalTerms.find((term) => normalized.includes(normalize(term)))
+  // «Aprende a caer para evitar lesiones» es prevención, no un diagnóstico (D-153); «parece una lesión» sí se rechaza.
+  const checked = GENERAL_FIGURE_INTENTS.includes(domain.intent)
+    ? normalized.replace(/\b(evit\w+|preven\w+|reduc\w+|(para|y) no|sin|riesgo de|menos)( el riesgo de| las| posibles| tener)? lesion(es|arte|arse|ar)?\b/g, ' ')
+    : normalized
+  const medical = personality.forbiddenMedicalTerms.find((term) => checked.includes(normalize(term)))
   if (medical) {
     return {
       ok: false,

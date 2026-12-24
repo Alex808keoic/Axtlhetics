@@ -410,3 +410,11 @@ test('D-141: los teléfonos de ayuda nunca se descartan como cifra inventada', (
   assert.equal(findInventedNumber('Hoy sube a 24 kg.', '', {}), '24')
   assert.equal(findInventedNumber('Sube al 112 kg.', '', {}), '112')
 })
+
+test('D-153: prevenir lesiones no es lenguaje médico en una pregunta general; decir que la tiene, sí', () => {
+  const general = { ...PLAIN, intent: 'general' as const }
+  assert.equal(reasonOf('Aprende a caer suave para evitar lesiones.', general, {}), null)
+  assert.equal(reasonOf('Calienta bien para no lesionarte.', general, {}), null)
+  assert.equal(reasonOf('Parece una lesión de rodilla.', general, {}), 'medical_language')
+  assert.equal(reasonOf('Eso es una lesión leve.', general, {}), 'medical_language')
+})

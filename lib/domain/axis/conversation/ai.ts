@@ -226,7 +226,7 @@ export function correctionFor(reason: AiRejectionReason): string {
     invented_number: 'daba una cifra que no puedes dar. Dilo con palabras, sin esa cifra.',
     omitted_number: 'le faltaba alguna cifra de `domain.text`. Ponlas todas, con dígitos.',
     unsupported_claim: 'afirmaba algo de él que no sabes. Quítalo.',
-    medical_language: 'usaba palabras de médico. Dilo con palabras normales.',
+    medical_language: 'usaba palabras de médico. Dilo con palabras de todos los días, como «para no hacerte daño».',
     contradicts_verdict: 'contradecía lo que dice `domain.text`. Respétalo.',
     contradicts_proposal: 'contradecía lo que dice `domain.text`. Respétalo.',
     model_disagreed: 'proponía un cambio que no está aprobado. `action` tiene que ser null.',

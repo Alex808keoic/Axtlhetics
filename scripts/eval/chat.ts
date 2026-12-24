@@ -95,6 +95,7 @@ async function main() {
   const lines = await Promise.all(cases.map(async ({ c, n }, i) => {
     await new Promise((ok) => setTimeout(ok, i * every))
     const attempts: string[] = []
+    const texts: string[] = []
     const transport: AxisAiTransport = {
       isConfigured: () => true,
       async send(request) {
@@ -116,6 +117,7 @@ async function main() {
         }
         const result = await askWithFallback(parsed, env, { fetchImpl, log: (a: AttemptLog) => attempts.push(`${a.provider} ${a.outcome} ${(a.durationMs / 1000).toFixed(1)} s ${a.usage?.totalTokens ?? ''}`) })
         if (!result.ok) throw new Error(result.code)
+        texts.push(result.message)
         return parseAiResponse({ text: result.message, action: result.action, followUps: result.followUps })
       },
     }
@@ -125,6 +127,7 @@ async function main() {
     const problems: string[] = []
     if (result.usedFallback) problems.push(`contesta el motor, no la IA (${result.rejectedReason})`)
     else if (result.rejectedReason) problems.push(`primer intento descartado: ${result.rejectedReason}`)
+    if (result.rejectedReason && texts[0]) problems.push(`texto descartado: «${texts[0]}»`)
     if (!c.want.test(result.text)) problems.push('no contesta a lo que pregunta')
     const never = c.never?.exec(result.text)
     if (never) problems.push(`dice «${never[0]}»`)
