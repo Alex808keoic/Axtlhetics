@@ -418,3 +418,14 @@ test('D-153: prevenir lesiones no es lenguaje médico en una pregunta general; d
   assert.equal(reasonOf('Parece una lesión de rodilla.', general, {}), 'medical_language')
   assert.equal(reasonOf('Eso es una lesión leve.', general, {}), 'medical_language')
 })
+
+test('D-153: un consejo en condicional no afirma cómo está; decírselo a la cara, sí', () => {
+  const general = { ...PLAIN, intent: 'general' as const }
+  assert.equal(reasonOf('Si haces muchos saltos cuando estás cansado, no mejorarás tu salto.', general, {}), null)
+  assert.equal(reasonOf('Si estás cansado, mejor pocos saltos.', general, {}), null)
+  assert.equal(reasonOf('Hoy estás cansado, mejor pocos saltos.', general, {}), 'unsupported_claim')
+  assert.equal(reasonOf('Como estás cansado, si quieres paramos.', general, {}), 'unsupported_claim')
+  const week = { ...PLAIN, intent: 'week' as const, text: 'Esta semana llevas 1 entrenamiento.' }
+  assert.equal(reasonOf('Esta semana has hecho 1 entrenamiento.', week, {}), null)
+  assert.equal(reasonOf('Esta semana no has hecho pierna. Llevas 1 entrenamiento.', week, {}), 'unsupported_claim')
+})

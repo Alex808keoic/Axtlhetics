@@ -299,6 +299,8 @@ export function findOmittedNumber(text: string, domainText: string): string | nu
  * demás listas de esta puerta: o el texto contiene una, o no.
  */
 type ClaimFamily = {
+  /** Lo que se dice en condicional: se quita antes de buscar afirmaciones. */
+  hypothetical?: RegExp
   label: string
   markers: readonly string[]
   patterns?: readonly RegExp[]
@@ -386,7 +388,8 @@ const CLAIM_FAMILIES: readonly ClaimFamily[] = [
       'estos dias',
     ],
     patterns: [/\bllevas\b[^.]*\b(dias|sesiones|semanas|entrenad|trabajad)/, /\bhace \S+ dias\b/],
-    selfMarkers: ['entrene', 'he entrenado', 'jugue', 'he jugado', 'hice', 'he hecho', 'corri', 'he corrido', 'trabaje'],
+    // El resumen de la semana ya dice cuántos lleva: «has hecho 1 entrenamiento» es lo mismo (D-153).
+    selfMarkers: ['esta semana llevas', 'entrene', 'he entrenado', 'jugue', 'he jugado', 'hice', 'he hecho', 'corri', 'he corrido', 'trabaje'],
   },
   {
     label: 'la última sesión',
@@ -406,6 +409,8 @@ const CLAIM_FAMILIES: readonly ClaimFamily[] = [
   },
   {
     label: 'estado de recuperación',
+    // «Si saltas mucho cuando estás cansado…» es un consejo, no decirle que lo está (D-153).
+    hypothetical: /\b(si|cuando) [^,.;:]{0,60}?\b(estas (cansad|agotad|fatigad|estresad|descansad|recuperad)\w*|te sientes)|\b(si|cuando) (estas (cansad|agotad|fatigad|estresad|descansad|recuperad)\w*|te sientes)/g,
     markers: [
       'estas cansad',
       'estas agotad',
@@ -480,7 +485,7 @@ export function findUnsupportedClaim(
   const normalizedDomain = normalize(domainText)
 
   for (const family of CLAIM_FAMILIES) {
-    const claim = claimIn(normalizedText, family)
+    const claim = claimIn(family.hypothetical ? normalizedText.replace(family.hypothetical, ' ') : normalizedText, family)
     if (claim === null) continue
     if (claimIn(normalizedDomain, family) !== null) continue
     if (family.selfMarkers?.some((term) => new RegExp(`\\b${escapeRegExp(term)}`).test(normalizedDomain))) continue
