@@ -35,6 +35,19 @@ function notJustRested(question: string): boolean {
   return !/\bdescansad/.test(text) || /\bcansad|fatigad|agotad|reventad|sin fuerzas|hecho polvo|no puedo mas/.test(text)
 }
 
+/** «Muerto de hambre» o «de risa» no es estar cansado (D-153). */
+function reallyTired(question: string): boolean {
+  return notJustRested(question) && !/\bmuert[oa]s? de (hambre|sed|risa|miedo|frio|calor|asco|verguenza|envidia|ganas)\b/.test(normalizeQuestion(question))
+}
+
+/** Está malo (D-153): antes «estoy resfriado, ¿entreno?» recibía la sesión de hoy. Sobre texto normalizado. */
+const ILLNESS =
+  /\b((estoy|ando|sigo|me he puesto|me he levantado|me puse) (muy |un poco |algo |medio |super )?(mal[oa]|enferm[oa]|resfriad[oa]|constipad[oa]|acatarrad[oa]|griposo|griposa|con (fiebre|gripe|catarro|anginas|gastroenteritis|covid))|(tengo|con) (algo de |un poco de |mucha )?(fiebre|gripe|catarro|anginas|gastroenteritis|covid|vomitos|diarrea|un resfriado|un catarro)|me encuentro (muy |bastante |fatal|mal)|(he vomitado|estoy vomitando|me mareo|estoy maread[oa]))\b/
+
+export function detectIllness(question: string): boolean {
+  return ILLNESS.test(normalizeQuestion(question))
+}
+
 /** Palabras con las que se habla de entrenar (D-131). Sobre texto normalizado. */
 export const TRAINING_WORDS =
   /\b(entren|sesion|serie|repeticion|ejercicio|rutina|gimnasio|gym|kilos?\b|kg\b|volumen|minutos|pesas|fuerza|deporte|corr(er|iendo|ido)|plancha|sentadilla|flexion|dominada|remo\b|press|estir)/
@@ -63,7 +76,9 @@ const APP_WORDS = /\b(recuper|carga|musculo|recovery|score|axis|axthletics|mi (s
 
 function asksSomethingElse(question: string): boolean {
   const text = normalizeQuestion(question)
-  return OTHER_TOPICS.test(text) && !TRAINING_WORDS.test(text) && !APP_WORDS.test(text)
+  // «¿Cuánto es el 15 % de 80?», «¿cuánto es 7x8?» (D-153): la lista de arriba solo veía un número suelto.
+  const asked = OTHER_TOPICS.test(text) || /\bcuanto (es|son) (el |un )?\d/.test(text)
+  return asked && !TRAINING_WORDS.test(text) && !APP_WORDS.test(text)
 }
 
 /** «¿Y por qué?», «¿y eso?» tras una respuesta de la IA (D-140): siguen ese tema, no el de su sesión. */
@@ -84,6 +99,8 @@ const RULES: readonly IntentRule[] = [
     any: ['lesion', 'lesión', 'duel', 'doli', 'dolor', 'molest', 'medico', 'médico', 'fisio', 'estoy enfermo', 'rodilla', 'hombro me'],
   },
 
+  { intent: 'medical', any: [''], when: detectIllness },
+
   // Lo que no va de entrenar (D-140): lo contesta la IA. Después de lo médico, y antes de que «hoy» o «ayer» lo lean como otra cosa.
   { intent: 'open', any: [''], when: asksSomethingElse },
 
@@ -101,14 +118,14 @@ const RULES: readonly IntentRule[] = [
   { intent: 'change', any: ['cambiar', 'cambia', 'otra sesion', 'otra sesión', 'otro entrenamiento', 'algo distinto', 'algo diferente'] },
   { intent: 'shorten', any: ['20 minutos', '15 minutos', '10 minutos', 'media hora', 'mas corto', 'más corto', 'menos tiempo', 'poco tiempo', 'solo hago', 'solo tengo'] },
 
-  { intent: 'tired', any: ['cansado', 'cansada', 'fatigado', 'fatigada', 'agotado', 'agotada', 'reventado', 'sin fuerzas', 'hecho polvo', 'no puedo mas', 'no puedo más'], when: notJustRested },
+  { intent: 'tired', any: ['cansado', 'cansada', 'fatigado', 'fatigada', 'agotado', 'agotada', 'reventado', 'sin fuerzas', 'hecho polvo', 'no puedo mas', 'no puedo más', 'estoy muert', 'estoy fundid', 'estoy destrozad', 'dormi fatal', 'dormi mal', 'dormi poco', 'dormido fatal', 'dormido mal', 'dormido poco', 'no he dormido'], when: reallyTired },
 
   { intent: 'factors', any: ['tienes en cuenta', 'has tenido en cuenta', 'como decides', 'cómo decides', 'en que te basas', 'en qué te basas', 'que miras', 'qué miras'] },
 
   { intent: 'why_not', any: ['por que no', 'porque no', 'por qué no', 'y no ', 'en vez de', 'en lugar de'] },
   { intent: 'why', any: ['por que', 'porque', 'por qué', 'razon', 'razón', 'explica', 'motivo', 'has elegido', 'elegiste'] },
 
-  { intent: 'can_train', any: ['puedo entrenar', 'deberia entrenar', 'debería entrenar', 'tiene sentido entrenar', 'aunque tenga', 'aunque tengo'] },
+  { intent: 'can_train', any: ['entreno igual', 'entrenar igual', 'entreno o no', 'entreno o descanso', 'me salto hoy', 'me lo salto', 'puedo entrenar', 'deberia entrenar', 'debería entrenar', 'tiene sentido entrenar', 'aunque tenga', 'aunque tengo'] },
 
   { intent: 'sport_impact', any: ['afecta', 'influye', 'condiciona'] },
   // Los nombres de deporte salen del conocimiento compartido con la negociación:

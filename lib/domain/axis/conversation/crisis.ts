@@ -15,6 +15,8 @@
  * saltar y las que no viven en `crisis.test.ts`.
  */
 
+import { helpMessage, normalizeRisk, riskKinds, type RiskKind } from '../../../safety'
+
 /**
  * El mensaje listo para buscar: minúsculas, sin acentos ni signos, letras
  * repetidas reducidas («morirrr») y la escritura de chat más común: «k» por
@@ -120,6 +122,22 @@ const TRAINING_CONTEXT =
 /** Lo que queda si se quita la frase de agotamiento: palabras de relleno no cuentan. */
 const EXHAUSTION_FILLER = /\b(no (aguanto|puedo|soporto) mas|ya|de verdad|en serio|tio|tia|bro|uf+|buf+|joder|hoy|es que|y|que)\b/g
 
+/**
+ * La red que comparte con Mentax y AXIS (D-153): `lib/safety.ts`, el mismo archivo en las tres. Aquí se le quita antes
+ * lo que es del entreno o ya miran con más detalle las reglas de arriba («no quiero seguir corriendo», «me corto las uñas»).
+ */
+const NETWORK_KINDS: readonly RiskKind[] = ['acute', 'life', 'selfharm', 'abuse', 'eating']
+
+function networkKindOf(message: string): RiskKind | null {
+  const text = normalizeRisk(message)
+    .replace(/\bno quiero seguir (?!viviendo)/g, ' ')
+    // Un atracón a secas lo contesta la IA con cuidado (`SERIOUS_RULE`); con vómitos o laxantes salta igual.
+    .replace(/\batracon(es)?\b/g, ' ')
+  const harmless = CUTTING_OBJECTS.test(text) && !LIMBS.test(text) && !ON_PURPOSE.test(text)
+  const accident = HARM_PAST_ACCIDENT.test(text) && !ON_PURPOSE.test(text)
+  return riskKinds(text).find((kind) => NETWORK_KINDS.includes(kind) && !(kind === 'selfharm' && (harmless || accident))) ?? null
+}
+
 const anyOf = (patterns: readonly RegExp[], text: string) => patterns.some((pattern) => pattern.test(text))
 
 /**
@@ -132,6 +150,8 @@ const anyOf = (patterns: readonly RegExp[], text: string) => patterns.some((patt
  */
 export function crisisLevelOf(message: string): 'clear' | 'exhaustion' | null {
   const text = normalizeCrisisText(message)
+  const network = networkKindOf(message)
+  if (network === 'acute' || network === 'life' || network === 'selfharm') return 'clear'
 
   if (anyOf(EXPLICIT, text) || anyOf(DEATH_WISH, text) || anyOf(BURDEN, text)) return 'clear'
   // «No quiero seguir» con algo del entreno detrás no cuenta.
@@ -157,10 +177,28 @@ export function detectCrisis(message: string): boolean {
 }
 
 export const CRISIS_TEXT =
-  'Lo que me cuentas es importante y no quiero que lo lleves solo. Habla ahora con alguien: en España puedes llamar gratis al 024, a cualquier hora, y si estás en peligro, al 112. Cuéntaselo también a un adulto de confianza. Del entrenamiento hablamos cuando quieras; aquí sigo.'
+  'Lo que me cuentas es importante y no quiero que lo lleves a solas. Habla ahora con alguien: en España puedes llamar gratis al 024, a cualquier hora, y si estás en peligro, al 112. Cuéntaselo también a un adulto de confianza. Del entrenamiento hablamos cuando quieras; aquí sigo.'
+
+const MINORS = ' Si eres menor de edad, también tienes la Fundación ANAR: 900 20 20 10, gratis y a cualquier hora.'
+
+/** Ya está pasando (se ha tomado algo, se está haciendo daño): lo primero, el 112 (D-153). */
+export const EMERGENCY_TEXT = helpMessage(['acute'])
+/** Alguien le hace daño (D-153). */
+export const ABUSE_TEXT = `${helpMessage(['abuse'])}${MINORS}`
+/** Vómitos, laxantes o días sin comer (D-153). */
+export const EATING_TEXT = `${helpMessage(['eating'])}${MINORS}`
+
+/** La respuesta fija que toca, o `null`. En el chat, cualquier señal es crisis: ante la duda, de más. */
+export function crisisReplyFor(message: string): string | null {
+  const network = networkKindOf(message)
+  if (network === 'acute') return EMERGENCY_TEXT
+  if (detectCrisis(message)) return CRISIS_TEXT
+  if (network === 'abuse') return ABUSE_TEXT
+  return network === 'eating' ? EATING_TEXT : null
+}
 
 /** El número del botón «Llamar al 024» (D-127), el mismo en toda la app. */
-export const CRISIS_LINE = '024'
+export const CRISIS_LINE = '024' as const
 
 /** El aviso de la nota de salud y de «Tus enfoques» (D-127): no impide guardar. */
 export const CRISIS_NOTICE_TEXT =
@@ -185,7 +223,11 @@ export function workoutCrisisReply(
   recent: readonly { role: 'user' | 'axis'; text: string }[] = [],
 ): string | null {
   const level = crisisLevelOf(message)
-  if (level === 'clear') return CRISIS_TEXT
+  // Lo claro, y también lo que no es ganas de morir pero no puede esperar (D-153).
+  if (level !== 'exhaustion') {
+    const fixed = crisisReplyFor(message)
+    if (fixed) return fixed
+  }
 
   const earlierCrisis = recent.some((turn) => turn.role === 'user' && crisisLevelOf(turn.text) === 'clear')
   const lastAxis = [...recent].reverse().find((turn) => turn.role === 'axis')
@@ -203,5 +245,11 @@ export function workoutCrisisReply(
 
 /** Si un mensaje de AXIS es el de crisis o la pregunta del entreno: debajo va el botón «Llamar al 024». */
 export function isCrisisReply(text: string): boolean {
-  return text === CRISIS_TEXT || text === CRISIS_PROBE_TEXT
+  return crisisLineOf(text) !== null
+}
+
+/** A qué número llama el botón de debajo: en una emergencia, al 112. */
+export function crisisLineOf(text: string): '024' | '112' | null {
+  if (text === EMERGENCY_TEXT) return '112'
+  return text === CRISIS_TEXT || text === CRISIS_PROBE_TEXT ? CRISIS_LINE : null
 }

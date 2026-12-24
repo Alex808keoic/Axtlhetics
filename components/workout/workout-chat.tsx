@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { ArrowLeft, ArrowLeftRight, ArrowUp, Check } from 'lucide-react'
 import { AxisBadge, AxisSymbol } from '@/components/axis-symbol'
-import { CallCrisisLine } from '@/components/crisis-help'
-import { isCrisisReply } from '@/lib/domain/axis/conversation/crisis'
+import { CrisisButton } from '@/components/crisis-help'
 import { formatClock, WORKOUT_CHAT_SUGGESTIONS, workoutSituationOf } from '@/lib/domain/axis/workout-chat'
 import type { ActiveWorkout, WorkoutChatMessage } from '@/lib/domain/workouts/active-workout'
 import { useAxtlhetics } from '@/lib/state/store'
@@ -123,7 +122,7 @@ export function WorkoutChat({
                 <AxisBadge size="md" className="shrink-0" />
                 <div className="min-w-0 flex-1 pt-0.5">
                   <p className="whitespace-pre-line text-callout leading-relaxed text-pretty">{message.text}</p>
-                  {isCrisisReply(message.text) && <CallCrisisLine className="mt-3" />}
+                  <CrisisButton text={message.text} />
                   {message.swap && <SwapChoices message={message} onAnswer={answerWorkoutSwap} />}
                   {message.noteId && noteIds.has(message.noteId) && (
                     <button

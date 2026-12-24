@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react'
 import { ArrowLeft, ArrowUp, ArrowUpRight, Check, Trash2 } from 'lucide-react'
 import { AxisBadge, AxisSymbol } from '@/components/axis-symbol'
-import { CallCrisisLine } from '@/components/crisis-help'
-import { isCrisisReply } from '@/lib/domain/axis/conversation/crisis'
+import { CrisisButton } from '@/components/crisis-help'
 import { EmptyNote } from '@/components/section-header'
 import type { AxisActionProposal } from '@/lib/domain/axis/actions'
 import { useAxtlhetics } from '@/lib/state/store'
@@ -187,7 +186,7 @@ export function AxisChatScreen({ onClose }: { onClose: () => void }) {
                 <AxisBadge size="md" className="shrink-0" />
                 <div className="min-w-0 flex-1 pt-0.5">
                   <Paragraphs text={message.text} />
-                  {isCrisisReply(message.text) && <CallCrisisLine className="mt-3" />}
+                  <CrisisButton text={message.text} />
                   {message.source && (
                     <p className="mt-2">
                       <span

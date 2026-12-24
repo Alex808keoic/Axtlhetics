@@ -34,6 +34,7 @@ function plain(word: string): string {
 
 /** Abreviaturas y formas de chat, palabra por palabra. */
 export const CHAT_SHORTHANDS: Readonly<Record<string, string>> = {
+  recu: 'recuperacion',
   xq: 'por que', pq: 'por que', porq: 'por que', porqe: 'por que', porke: 'por que', xk: 'por que', pk: 'por que',
   q: 'que', qe: 'que', k: 'que', ke: 'que',
   tb: 'tambien', tmb: 'tambien', tbn: 'tambien',

@@ -63,6 +63,13 @@ const KNOWLEDGE_PATTERNS: readonly RegExp[] = [
 /** Cuánto se descansa entre series (D-131): conocimiento, aunque diga «hoy». El motor lo leía como recuperación. */
 const REST_BETWEEN_SETS = /\bdescans\w*\b[^.;]*\bentre (las )?(series?|ejercicios)\b/
 
+/**
+ * No avanza, se aburre o está nervioso por un partido (D-153): un «¿qué hago?» o un «hoy» detrás no lo convierte en
+ * preguntar por la sesión.
+ */
+const REAL_TOPIC =
+  /\bno (me |le )?(crec\w+|engord\w+|sub\w+ de peso|gan\w+ (nada de )?(peso|musculo|fuerza)|mejor\w+|progres\w+|avanz\w+)\b|\b(me aburr\w+|me he estancado|estoy estancad[oa]|nervios[oa]?)\b/
+
 /** A qué hora conviene entrenar (D-152): «por la mañana» no es «mañana». */
 const TIME_OF_DAY = /\b(es|seria) (mejor|peor|malo|bueno)\b.*\bpor la (manana|tarde|noche)\b|\bmejor hora\b/
 
@@ -74,7 +81,7 @@ const TIME_OF_DAY = /\b(es|seria) (mejor|peor|malo|bueno)\b.*\bpor la (manana|ta
 export function detectGeneral(message: string): GeneralTopic | null {
   const text = normalizeQuestion(message)
   if (NUTRITION_PATTERNS.some((pattern) => pattern.test(text))) return 'nutrition'
-  if (REST_BETWEEN_SETS.test(text) || TIME_OF_DAY.test(text)) return 'knowledge'
+  if (REST_BETWEEN_SETS.test(text) || TIME_OF_DAY.test(text) || REAL_TOPIC.test(text)) return 'knowledge'
   if (PLAN_WORDS.test(text)) return null
   if (KNOWLEDGE_PATTERNS.some((pattern) => pattern.test(text))) return 'knowledge'
   return null

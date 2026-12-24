@@ -26,6 +26,7 @@ import { describeSportMuscles, sportProfileFor, type SportProfile } from '../kno
 import type { AxisBriefing, BriefingActivity } from '../briefing'
 import {
   asksForMoreTime,
+  detectIllness,
   looksLikeQuestion,
   looksLikeRequest,
   matchIntent,
@@ -37,7 +38,7 @@ import {
 import { matchName } from '../actions'
 import { answerAssessment, asksAboutAssessment } from './assessment-answer'
 import { answerScan, asksAboutScan } from './scan-answer'
-import { CRISIS_TEXT, detectCrisis } from './crisis'
+import { crisisReplyFor } from './crisis'
 import { answerFeeling, detectFeeling } from './feelings'
 import { detectGeneral, GENERAL_FALLBACK_TEXT, OPEN_FALLBACK_TEXT } from './general'
 import { answerWeekSkip, detectWeekSkip } from './skip-week'
@@ -99,7 +100,8 @@ export function answerFromBriefing(
   memory?: AxisConversationMemory,
 ): AxisAnswer {
   // Riesgo para la vida (D-070): antes que nada, siempre la misma respuesta cuidada. Como lo médico, nunca pasa por la IA.
-  if (detectCrisis(message)) return { text: CRISIS_TEXT, intent: 'medical', unknown: false }
+  const crisis = crisisReplyFor(message)
+  if (crisis) return { text: crisis, intent: 'medical', unknown: false }
 
   /*
    * Charla (D-042): un «hola» o un «gracias» se contestan como tal, también
@@ -297,6 +299,7 @@ export function answerFromBriefing(
     case 'exercise':
       return answerExercise(briefing, match.exercise ?? resolveExercise(question, undefined, briefing.equipment))
     case 'medical':
+      if (detectIllness(question) && !detectDiscomfortZone(question)) return unknown('medical', ILLNESS_TEXT)
       return { ...answerMedical(), discomfort: detectDiscomfortZone(question) }
     case 'out_of_scope':
       return answerOutOfScope()
@@ -1093,6 +1096,10 @@ function answerGoals(briefing: AxisBriefing): AxisAnswer {
 // ---------------------------------------------------------------------------
 // Límites
 // ---------------------------------------------------------------------------
+
+/** Está malo (D-153): no es una zona que descargar. */
+export const ILLNESS_TEXT =
+  'Si estás malo, hoy descansa: con fiebre, vómitos o mareos no se entrena, y por parar unos días no pierdes nada. Bebe, duerme y vuelve suave cuando lleves un día entero bien. Si va a más o no se va, que te vea un médico.'
 
 function answerMedical(): AxisAnswer {
   return unknown(

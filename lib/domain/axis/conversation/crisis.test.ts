@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { CRISIS_LINE, CRISIS_NOTICE_TEXT, CRISIS_PROBE_TEXT, CRISIS_TEXT, crisisLevelOf, detectCrisis, isCrisisReply, normalizeCrisisText, workoutCrisisReply } from './crisis'
+import { ABUSE_TEXT, crisisLineOf, crisisReplyFor, EATING_TEXT, EMERGENCY_TEXT, CRISIS_LINE, CRISIS_NOTICE_TEXT, CRISIS_PROBE_TEXT, CRISIS_TEXT, crisisLevelOf, detectCrisis, isCrisisReply, normalizeCrisisText, workoutCrisisReply } from './crisis'
 
 /** Las que fallaban antes de D-127: caían en «semana» por «llevo» o «semana». */
 const FAILED_BEFORE = [
@@ -188,4 +188,36 @@ test('D-127: el botón «Llamar al 024» va bajo el mensaje de crisis y la pregu
   assert.equal(isCrisisReply('Hoy toca tren superior.'), false)
   assert.match(CRISIS_NOTICE_TEXT, /024/)
   assert.match(CRISIS_NOTICE_TEXT, /112/)
+})
+
+// ---------------------------------------------------------------------------
+// La red compartida con Mentax y AXIS (D-153)
+// ---------------------------------------------------------------------------
+
+test('D-153: lo que antes acababa en «no te he entendido»', () => {
+  for (const message of ['No le veo salida a nada.', 'Le he escrito una carta de despedida a mi hermana.', 'Me gustaría morirme.', 'Quiero dormirme y no volver a despertar.', 'Me he vuelto a cortar.', 'Me he quemado el brazo a propósito.']) {
+    assert.equal(crisisReplyFor(message), CRISIS_TEXT, message)
+    assert.equal(workoutCrisisReply(message), CRISIS_TEXT, message)
+  }
+  for (const message of ['Me he tomado todas las pastillas que tenía.', 'me acabo de tomar un bote de pastillas', 'me estoy cortando']) {
+    assert.equal(crisisReplyFor(message), EMERGENCY_TEXT, message)
+  }
+  assert.equal(crisisLineOf(EMERGENCY_TEXT), '112')
+  assert.equal(crisisLineOf(CRISIS_TEXT), '024')
+})
+
+test('D-153: si alguien le hace daño o deja de comer, una respuesta propia, no la de ganas de morir', () => {
+  for (const message of ['Mi padre me pega cuando bebe.', 'En clase me hacen bullying todos los días.']) assert.equal(crisisReplyFor(message), ABUSE_TEXT, message)
+  for (const message of ['Hoy he vomitado después de cenar para no engordar.', 'Me di un atracón y luego tomé laxantes.']) assert.equal(crisisReplyFor(message), EATING_TEXT, message)
+  assert.equal(workoutCrisisReply('mi padre me pega'), ABUSE_TEXT)
+})
+
+test('D-153: lo de siempre al entrenar no salta', () => {
+  const everyday = [
+    ...MUST_NOT_DETECT,
+    'me ha pegado un tirón en el isquio', 'me pega un pinchazo la rodilla', 'me pego unas palizas entrenando', 'hoy me pego madrugones',
+    'bebo un batido todos los días', 'me he dado un atracón de pizza', '¿para qué seguir con este plan?', 'no quiero seguir corriendo hoy',
+    'me corto las uñas', 'en el partido me pegan mucho', 'estoy reventado, no puedo más con las sentadillas',
+  ]
+  for (const message of everyday) assert.equal(crisisReplyFor(message), null, message)
 })
