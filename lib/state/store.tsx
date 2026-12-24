@@ -72,6 +72,7 @@ import { withSportKnowledge } from '../domain/profile/sport-knowledge'
 import { createHealthNoteReader, type HealthReading } from '../domain/profile/health-note'
 import { createFocusReader, type FocusReading } from '../domain/profile/focus-reading'
 import { canAddFocusGoal, isFocusDraftValid, normalizeFocusDraft, renewedFocusDraft, type FocusGoal, type FocusGoalDraft } from '../domain/profile/focus-goals'
+import { EFFECT_WINDOW_DAYS, learnedEffects, type LearnedEffect } from '../domain/recovery/learned-effects'
 import { computeRecoveryScore } from '../domain/recovery/score'
 import type { RecoveryInputs, RecoveryScore } from '../domain/recovery/types'
 import { emptyRecoveryInputs, HYDRATION_GLASS_COUNT } from '../domain/recovery/types'
@@ -175,8 +176,8 @@ import { bodyWeightOn } from '../domain/workouts/bodyweight'
  */
 const SESSION_HISTORY_LIMIT = 200
 
-/** Cuántos días de recuperación se leen: los que mira AXIS (D-049) y los de la semana que se revisa (D-059). */
-const RECENT_RECOVERY_DAYS = 14
+/** Cuántos días de recuperación se leen: los que mira AXIS (D-049), los de la semana que se revisa (D-059) y los que sirven para aprender (D-149). */
+const RECENT_RECOVERY_DAYS = EFFECT_WINDOW_DAYS + 7
 
 /** Inserta o reemplaza una sesión manteniendo el orden del historial. */
 function withSession(list: WorkoutSession[], session: WorkoutSession): WorkoutSession[] {
@@ -280,6 +281,8 @@ type AxtlheticsStore = {
   axisNote: ProactiveNote | null
   /** La revisión de la semana pasada (D-059), o `null` si no se entrenó. */
   weeklyReview: WeeklyReview | null
+  /** Lo que a esta persona le pasa factura al entrenar (D-149). */
+  learnedEffects: LearnedEffect[]
   /** Tu nivel (D-071), calculado del historial: no se guarda aparte. */
   progression: Progression
   /** Las sesiones que tocan esta semana (D-096): experiencia, edad y deporte. */
@@ -807,6 +810,12 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       memory.movedTo ?? null,
     )
   }, [axisContext, decision, proposal, sessions, memory.override, memory.reportedLoads, memory.movedTo, yesterdayMemory])
+
+  // Lo que le pasa factura (D-149): el mismo cálculo que mira el motor.
+  const effects = useMemo(
+    () => learnedEffects({ sessions, recovery: recentRecovery, activities, age: profile?.age, today }),
+    [sessions, recentRecovery, activities, profile?.age, today],
+  )
 
   // La revisión de la semana pasada (D-059).
   const weeklyReview = useMemo(
@@ -2137,6 +2146,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       setExerciseDisliked,
       axisNote,
       weeklyReview,
+      learnedEffects: effects,
       progression,
       plannedSessions,
       measurements,
@@ -2241,6 +2251,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       setExerciseDisliked,
       axisNote,
       weeklyReview,
+      effects,
       progression,
       plannedSessions,
       measurements,

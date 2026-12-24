@@ -433,6 +433,8 @@ Sport as played (D-147, `lib/domain/profile/sport-log.ts`): `ScheduledActivity.l
 
 Coach exam (D-148, `lib/domain/axis/exam/`): 30 invented people follow AXIS for 8 weeks; `faultsOf` lists what a good coach would never do. Any engine change must keep it clean: fix the engine, not the exam. Add real failures as new people or rules.
 
+Learned effects (D-149, `lib/domain/recovery/learned-effects.ts`): compares sessions on bad-sleep/energy/stress/post-sport days with the rest; needs 6+ sessions per side and a Welch t of 2.8. Only ever eases the day (no hard day, one set less in two exercises). Derived, never stored.
+
 In-workout AXIS chat (D-104, `lib/domain/axis/workout-chat.ts`, `components/workout/workout-chat.tsx`): written chat opened from the AXIS button in the workout bar. The deterministic layer decides (`understandInWorkout` → `answerInWorkout`): swap offers (D-095 alternatives as buttons, nothing changes until tapped), notes applied directly (`ActiveWorkout.notes` → `WorkoutSession.notes`), stop on red flags. Only `other` goes to the free AI with the workout as briefing; `acceptWorkoutAiText` drops long replies or invented numbers.
 
 Assessment report (D-105, `lib/domain/assessment/report.ts`): each protocol test carries a `guide` (valid cues + stop rule) shown with the exercise figure; `diagnoseAssessment` maps results to four orientative levels (inicial/base/bueno/muy bueno, thresholds in the file and in D-105) with strengths, focus and row asymmetry; `progressReport` compares each test with the first comparable one. No percentages or global score.

@@ -19,6 +19,7 @@ import { sorenessOfFocus, type SoreFocus } from '../workouts/soreness'
 import { gearToday } from './context'
 import { isMuscleGroup } from './knowledge/muscles'
 import { computeTrainingLoad } from '../workouts/load'
+import { effectToday, learnedEffects } from '../recovery/learned-effects'
 import { learnedVolume } from '../workouts/learned-volume'
 import { fulfilmentOf, weeklyVolume } from '../workouts/weekly-volume'
 import { latestScan, physiquePlan, PRIORITY_VOLUME_FACTOR } from '../scanner/physique'
@@ -190,6 +191,11 @@ export function deriveFacts(context: AxisContext): AxisFacts {
   const experience = profile?.experience ?? 'intermedio'
   // Lo que se ha aprendido de cuántas series le van bien (D-146).
   const volumeAdjust = learnedVolume(recentSessions, dayKey, volumeCatalog, experience, profile?.age)
+  // Lo que le pasa factura, si hoy se cumple (D-149).
+  const effect = effectToday(
+    learnedEffects({ sessions: recentSessions, recovery: context.recentRecovery ?? [], activities, age: profile?.age, today: dayKey }),
+    { inputs: context.recoveryInputs, sportYesterday: yesterdayDemanding.length > 0 },
+  )
   const gymFulfilment = Object.fromEntries(
     weeklyVolume(recentSessions, dayKey, volumeCatalog, experience, volumeAdjust).map(
       (volume) => [volume.group, fulfilmentOf(volume)],
@@ -265,6 +271,7 @@ export function deriveFacts(context: AxisContext): AxisFacts {
     ) as Record<MuscleGroup, number>,
     gymFulfilment,
     volumeAdjust,
+    effectToday: effect,
     legDayDue,
     physique,
     focusGroups,

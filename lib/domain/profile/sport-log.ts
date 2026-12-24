@@ -31,8 +31,8 @@ export const SPORT_EFFORT_LABELS: Record<SportEffort, string> = {
   duro: 'Muy duro',
 }
 
-/** Días que se conserva lo contado: lo que mira el motor es la semana. */
-const KEPT_DAYS = 28
+/** Días que se conserva lo contado: el motor mira la semana y D-149, medio año. */
+const KEPT_DAYS = 180
 
 /** Lo que cansó, en la misma escala que el calendario. */
 const REAL_INTENSITY: Record<Exclude<SportAmount, 'nada'>, Record<SportEffort, ActivityIntensity>> = {

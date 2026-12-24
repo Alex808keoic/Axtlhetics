@@ -10,6 +10,7 @@
 import type { ScheduledActivity, UserProfile } from '../profile/types'
 import type { Assessment } from '../assessment/types'
 import type { ScanRecord } from '../scanner/types'
+import type { LearnedEffect } from '../recovery/learned-effects'
 import type { RecoveryInputs, RecoveryScore } from '../recovery/types'
 import type { DayKey } from '../shared/dates'
 import type { Exercise, MuscleGroup, PlannedSession, SessionFocus, WorkoutSession } from '../workouts/types'
@@ -66,6 +67,8 @@ export type AxisFactorKey =
   | 'body_scan'
   /** Hoy es día fuerte (D-048). */
   | 'hard_day'
+  /** Algo que a esta persona le pasa factura y hoy se cumple (D-149). */
+  | 'learned_effect'
   /** Zonas que el usuario cuida (D-051). */
   | 'care_zones'
   /** Una respuesta de salud con «sí» sin visto bueno del médico (D-058). */
@@ -275,6 +278,8 @@ export type AxisFacts = {
   gymFulfilment?: Record<MuscleGroup, number>
   /** Series de más o de menos a la semana que le van bien, por grupo (D-146). */
   volumeAdjust?: Partial<Record<MuscleGroup, number>>
+  /** Algo que a esta persona le pasa factura y hoy se cumple (D-149). */
+  effectToday?: LearnedEffect | null
   /**
    * Con un deporte fuerte de pierna en el calendario (D-108): las piernas no
    * llegan a la mitad de su objetivo semanal en el entrenamiento, hoy no hay

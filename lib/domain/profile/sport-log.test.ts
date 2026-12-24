@@ -68,11 +68,11 @@ test('se pregunta lo de ayer y lo de hoy ya terminado; no lo que no ocurría ni 
   assert.deepEqual(loggableSports({ activities: [{ ...basket, startMinute: null, endMinute: null }], today: WED, nowMinute: 1439 }), [])
 })
 
-test('solo hoy o ayer, solo lo que estaba, y no guarda más de 28 días', () => {
+test('solo hoy o ayer, solo lo que estaba, y no guarda más de 180 días', () => {
   assert.equal(withSportLog(basket, { dayKey: '2026-09-02', amount: 'entero', effort: 'duro' }, TODAY, NOW), null)
   assert.equal(withSportLog(basket, { dayKey: TODAY, amount: 'entero', effort: 'duro' }, TODAY, NOW), null)
   assert.equal(withSportLog(basket, { dayKey: WED, amount: 'entero', effort: null }, TODAY, NOW), null)
-  const old = { ...basket, logs: [{ dayKey: '2026-08-05', amount: 'entero', effort: 'duro' }] as SportLog[] }
+  const old = { ...basket, logs: [{ dayKey: '2026-02-05', amount: 'entero', effort: 'duro' }] as SportLog[] }
   assert.deepEqual(withSportLog(old, { dayKey: WED, amount: 'rato', effort: 'duro' }, TODAY, NOW)!.logs, [{ dayKey: WED, amount: 'rato', effort: 'duro' }])
 })
 

@@ -293,6 +293,8 @@ export const REP_PROGRESSION_CAP_FACTOR = 1.6
 export type SessionBuildOptions = {
   /** Series de más o de menos a la semana que le van bien a cada músculo (D-146). */
   volumeAdjust?: VolumeAdjust
+  /** Un día de los que le pasan factura (D-149): una serie menos en dos ejercicios. */
+  easeSets?: boolean
   focus: SessionFocus
   intensity: SessionIntensity
   availableMinutes: number
@@ -1718,7 +1720,32 @@ function selectByPattern(
 const MAX_PER_PATTERN = 2
 
 export function buildSession(options: SessionBuildOptions): PlannedSession {
-  return withLearnedVolume(baseSession(options), options)
+  const session = withLearnedVolume(baseSession(options), options)
+  return options.easeSets ? withFewerSets(session, options) : session
+}
+
+/** Cuántos ejercicios pierden una serie en un día así: un ajuste pequeño, no otra sesión. */
+const EASED_EXERCISES = 2
+
+/**
+ * Un día de los que a esta persona le pasan factura (D-149): una serie menos en
+ * los dos últimos ejercicios que tengan tres o más. Los ligeros y la descarga ya
+ * hacen menos.
+ */
+function withFewerSets(session: PlannedSession, { intensity, deload = false }: SessionBuildOptions): PlannedSession {
+  if (deload || intensity === 'ligera' || !FOCUS_STRENGTH_FOCUSES.includes(session.focus)) return session
+  const able = session.exercises.filter((item) => isMainExercise(item) && item.sets > MIN_SETS)
+  // Una superserie (D-116) va siempre entera: los dos pierden la serie o ninguno.
+  const partners = (item: PlannedExercise) => (item.superset ? session.exercises.filter((other) => other.superset === item.superset) : [item])
+  const eased: PlannedExercise[] = []
+  for (const item of [...able].reverse()) {
+    const unit = partners(item)
+    if (eased.includes(item) || eased.length + unit.length > EASED_EXERCISES || !unit.every((other) => able.includes(other))) continue
+    eased.push(...unit)
+  }
+  if (eased.length === 0) return session
+  const exercises = session.exercises.map((item) => (eased.includes(item) ? { ...item, sets: item.sets - 1 } : item))
+  return { ...session, exercises, estimatedMinutes: estimateMinutes(exercises) }
 }
 
 /** Series que puede llegar a tener un ejercicio con la serie de más de lo aprendido (D-146). */

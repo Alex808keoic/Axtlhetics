@@ -33,6 +33,7 @@ import { BODY_BUILD_TEXT, bodyStartFactor, isLean, isYouth } from '../body/build
 import { isStrengthLowRepGoal } from './session-builder'
 import type { TrainingGoal } from '../profile/types'
 import { isHardDay } from './hard-day'
+import { describeEffect } from '../recovery/learned-effects'
 import { isRampUp, needsMedicalClearance, RAMP_UP_SESSIONS } from '../profile/screening'
 import { CARE_ZONE_LABELS, type CareZone } from '../profile/types'
 import { availableEquipment } from '../workouts/equipment'
@@ -123,6 +124,7 @@ export function decide(context: AxisContext): AxisDecision {
   const legFactor = training && facts.legDayDue && (legFocus === 'tren_inferior' || (facts.fullBodyWeek === true && legFocus === 'cuerpo_completo')) ? legDayFactor() : null
   const bodyFactor = training ? bodyBuildFactor(facts) : null
   const ageFactor = training ? youthFactor(facts, goal) : null
+  const effectFactor = outcome.type === 'TRAINING' && !rampUp && !clearance && !deload && isStrengthGoal(goal) ? learnedEffectFactor(facts) : null
   const [firstRule, ...otherRules] = outcome.factors
   const factors = [
     ...(deloadWhy && training ? [deloadFactor(deloadWhy)] : []),
@@ -132,6 +134,8 @@ export function decide(context: AxisContext): AxisDecision {
     ...(legFactor ? [legFactor] : []),
     // Por qué hoy se aprieta (D-048), antes que el reparto de la semana.
     ...(hard ? [hardDayFactor()] : []),
+    // Lo que a esta persona le pasa factura y hoy se cumple (D-149).
+    ...(effectFactor ? [effectFactor] : []),
     // Qué toca hoy de la semana (D-047), justo después de por qué se entrena así.
     ...(weekFactor ? [weekFactor] : []),
     // La edad y el peso explican cómo se ajusta la sesión, no por qué se entrena (D-096).
@@ -284,6 +288,17 @@ function youthFactor(facts: AxisFacts, goal: TrainingGoal): AxisFactor | null {
     key: 'youth',
     label: 'Tu edad',
     detail: `Con ${facts.age} años, la fuerza se trabaja con buena técnica y repeticiones medias, sin cargas máximas: así se progresa sin riesgo mientras creces.`,
+    direction: 'limits',
+  }
+}
+
+/** «Cuando duermes menos de 7 h…: hoy va alguna serie menos» (D-149). */
+function learnedEffectFactor(facts: AxisFacts): AxisFactor | null {
+  if (!facts.effectToday) return null
+  return {
+    key: 'learned_effect',
+    label: 'Lo que he visto en ti',
+    detail: `${describeEffect(facts.effectToday)} Hoy es uno de esos días, así que no aprieto y va alguna serie menos.`,
     direction: 'limits',
   }
 }
@@ -539,6 +554,8 @@ function planSession(
     focusGroups: facts.focusGroups ?? [],
     // Cuántas series le van bien a cada músculo (D-146).
     volumeAdjust: facts.volumeAdjust ?? {},
+    // Hoy se cumple algo que le pasa factura (D-149).
+    easeSets: facts.effectToday != null,
     // Los principales del bloque abren la sesión (D-057).
     anchorExerciseIds: blockAnchors(context.recentSessions, context.dayKey, focus, catalog),
     // Lo que el escaneo pide (D-041).

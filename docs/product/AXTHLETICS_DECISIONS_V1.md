@@ -3456,6 +3456,17 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
   - No se pasa a una variante de la que apenas saldrían una o dos repeticiones; un salto no baja de tres; ningún ejercicio pasa de 30.
 - **Para quien cambie el motor:** una regla nueva de entrenador se añade a `faultsOf`; un caso real que falle, a `PEOPLE`.
 
+## D-149 — Aprender qué te afecta
+
+**Fecha:** 2026-12-24 · **Estado:** implementado · Pedido por Alex (punto 2 de «súper listo»).
+
+- **Qué hace:** compara los entrenos de los días en que faltó algo (poco sueño, poca energía, mucho estrés, deporte el día antes) con los demás: repeticiones hechas de las previstas y, si salen igual, cuánto costó. «Cuando duermes menos de 7h te salen unas 2 repeticiones menos por serie.»
+- **Solo con datos** (`lib/domain/recovery/learned-effects.ts`): al menos 6 entrenos de cada tipo en medio año, una diferencia de un 6 % o más y poco probable por azar. Con datos inventados al azar se equivoca como mucho en 5 de cada 100 personas (hay un test). Solo semanas cerradas, y sin almacén nuevo.
+- **El sueño** se compara con lo que toca a su edad o, si casi nunca llega, con su noche normal.
+- **El deporte de ayer** solo cuenta si el usuario dijo cómo fue (D-147); esas respuestas se guardan ahora 180 días en vez de 28.
+- **Cómo lo usa:** un día así no es día fuerte y va una serie menos en dos ejercicios como mucho. Nunca añade nada, no toca los días ligeros ni la descarga y las reglas de seguridad van antes. Se explica en el motivo del día y en Recuperación.
+- **Límite:** es una relación, no una causa, y así se dice.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

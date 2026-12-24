@@ -9,6 +9,7 @@ import { SorenessCard } from '@/components/recovery/soreness-card'
 import { CATEGORY_TILE, type CategoryTone } from '@/components/category-tone'
 import { BAND_COLOR, BAND_HEADLINE, BAND_TONE } from '@/components/recovery-band'
 import { SportLogCards } from '@/components/sport-log-card'
+import { describeEffect } from '@/lib/domain/recovery/learned-effects'
 import { SectionHeader } from '@/components/section-header'
 import { useCountUp } from '@/components/use-count-up'
 import type { RecoveryFactorKey, Scale5 } from '@/lib/domain/recovery/types'
@@ -55,7 +56,7 @@ const SCALE_ICONS: Record<ScaleFactorKey, typeof Zap> = {
 const SCALE_ORDER: ScaleFactorKey[] = ['stress', 'muscleFatigue', 'energy']
 
 export function RecuperacionScreen() {
-  const { profile, recoveryInputs, recoveryScore, updateRecovery, toggleHydrationGlass, today } =
+  const { profile, recoveryInputs, recoveryScore, updateRecovery, toggleHydrationGlass, today, learnedEffects } =
     useAxtlhetics()
   const [expanded, setExpanded] = useState<RecoveryFactorKey | null>(null)
 
@@ -204,6 +205,17 @@ export function RecuperacionScreen() {
 
       {/* Cómo fue el deporte de hoy o de ayer (D-147), también para corregirlo. */}
       <SportLogCards className="mt-3" />
+
+      {/* Lo que le pasa factura al entrenar (D-149): solo si hay datos que lo digan. */}
+      {learnedEffects.length > 0 && (
+        <section className="mt-3 rounded-2xl border border-border bg-surface px-4 py-4 shadow-card lg:px-5" aria-labelledby="learned-effects">
+          <h2 id="learned-effects" className="text-callout font-semibold">Lo que he visto en ti</h2>
+          {learnedEffects.map((effect) => (
+            <p key={effect.key} className="mt-1.5 text-subhead text-muted-foreground text-pretty">{describeEffect(effect)}</p>
+          ))}
+          <p className="mt-2 text-footnote text-muted-foreground text-pretty">Sale de comparar tus entrenos. Esos días aprieto un poco menos.</p>
+        </section>
+      )}
       </div>
 
       {/* Hidratación: su propio módulo, con la cuenta arriba y los vasos a lo ancho. */}
