@@ -590,7 +590,7 @@ function SportsView({
                   value={activity.date}
                   onChange={(event) => void onUpdate(activity.id, { date: event.target.value })}
                   aria-label={`Fecha de ${activity.name}`}
-                  className="mt-2 h-11 rounded-2xl border border-transparent bg-background focus-visible:border-primary px-3 text-subhead font-semibold outline-none"
+                  className="mt-2 h-11 rounded-2xl border border-transparent bg-background focus-visible:border-primary px-3 text-body font-semibold outline-none"
                 >
                   {dateChoices(today, activity.date).map((day) => (
                     <option key={day} value={day}>
@@ -893,7 +893,7 @@ function ActivityForm({
             value={date}
             onChange={(event) => setDate(event.target.value)}
             aria-label="Qué día"
-            className="h-11 rounded-2xl border border-transparent bg-background focus-visible:border-primary px-3 text-callout font-semibold outline-none"
+            className="h-11 rounded-2xl border border-transparent bg-background focus-visible:border-primary px-3 text-body font-semibold outline-none"
           >
             {dateChoices(today, date).map((day) => (
               <option key={day} value={day}>
@@ -944,7 +944,7 @@ function ActivityForm({
               value={startHour}
               onChange={(event) => setStartHour(Number(event.target.value))}
               aria-label="Hora de inicio"
-              className="h-11 rounded-2xl border border-transparent bg-background focus-visible:border-primary px-3 text-callout font-semibold tabular-nums outline-none"
+              className="h-11 rounded-2xl border border-transparent bg-background focus-visible:border-primary px-3 text-body font-semibold tabular-nums outline-none"
             >
               {HOUR_OPTIONS.map((hour) => (
                 <option key={hour} value={hour}>
@@ -960,7 +960,7 @@ function ActivityForm({
               value={durationHours}
               onChange={(event) => setDurationHours(Number(event.target.value))}
               aria-label="Duración"
-              className="h-11 rounded-2xl border border-transparent bg-background focus-visible:border-primary px-3 text-callout font-semibold tabular-nums outline-none"
+              className="h-11 rounded-2xl border border-transparent bg-background focus-visible:border-primary px-3 text-body font-semibold tabular-nums outline-none"
             >
               {[1, 2, 3].map((hours) => (
                 <option key={hours} value={hours}>

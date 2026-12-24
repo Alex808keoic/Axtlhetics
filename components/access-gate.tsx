@@ -104,12 +104,12 @@ export function AccessGate({ children }: { children: ReactNode }) {
   return <Paywall email={eco.account.status === 'signedIn' ? eco.account.email : null} productUrl={access.productUrl ?? FALLBACK_PRODUCT_URL} linked={linked} notice={notice} onSignOut={() => void eco.signOut()} />
 }
 
-/** El mismo marco que la app (app/page.tsx): a pantalla completa en el móvil, un móvil dibujado en la tablet. */
+/** El mismo marco que la app (app/page.tsx): a pantalla completa, con el contenido en una columna. */
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh w-full items-center justify-center bg-neutral-100 sm:py-8 lg:block lg:bg-background lg:py-0">
-      <div className="relative flex h-dvh w-full max-w-[400px] flex-col overflow-hidden bg-background sm:h-[860px] sm:rounded-[44px] sm:border-8 sm:border-neutral-900 sm:shadow-2xl lg:h-dvh lg:max-w-none lg:rounded-none lg:border-0 lg:shadow-none">
-        <main className="no-scrollbar flex flex-1 flex-col overflow-y-auto pt-2 lg:mx-auto lg:w-full lg:max-w-[480px] lg:pt-8">{children}</main>
+    <div className="min-h-dvh w-full bg-background">
+      <div className="safe-x relative flex h-dvh w-full flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+        <main className="no-scrollbar mx-auto flex w-full max-w-[480px] flex-1 flex-col overflow-y-auto pt-2 lg:pt-8">{children}</main>
       </div>
     </div>
   )

@@ -199,7 +199,7 @@ function AmountField({
           value={value}
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
-          className="w-full min-w-0 bg-transparent text-callout tabular-nums outline-none placeholder:text-muted-foreground"
+          className="w-full min-w-0 bg-transparent text-body tabular-nums outline-none placeholder:text-muted-foreground"
         />
         <span className="text-footnote text-muted-foreground">{unit}</span>
       </span>

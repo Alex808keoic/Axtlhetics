@@ -22,7 +22,7 @@ export function OfflineBadge() {
   }, [])
   if (online) return null
   return (
-    <div className="flex justify-center px-5 pt-[calc(0.5rem+env(safe-area-inset-top))]">
+    <div className="flex justify-center px-5 pt-2">
       <p role="status" className="inline-flex items-center gap-2 rounded-full bg-axis-soft px-3 py-1.5 text-caption font-semibold text-muted-foreground">
         <WifiOff size={14} aria-hidden />
         Sin conexión · AXIS responde con tus datos locales

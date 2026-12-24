@@ -113,7 +113,7 @@ export function HistorialScreen() {
       {/* Resumen del periodo: tres cifras, una al lado de otra. */}
       <SectionHeader title={SUMMARY_TITLES[range]} />
       <ul className="grid grid-cols-3 gap-2">
-        <SummaryTile index={0} icon={Dumbbell} label="Entrenamientos" value={String(stats.sessionCount)} />
+        <SummaryTile index={0} icon={Dumbbell} label="Entrenos" value={String(stats.sessionCount)} />
         <SummaryTile index={1} icon={Clock} label="Tiempo total" value={formatTotalTime(stats.totalSeconds)} />
         <SummaryTile index={2} icon={BarChart3} label="Series" value={String(stats.totalSets)} />
       </ul>

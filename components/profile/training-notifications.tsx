@@ -115,7 +115,7 @@ export function TrainingNotifications() {
               value={hour}
               onChange={(event) => changeHour(Number(event.target.value))}
               aria-label="Hora del aviso de entreno"
-              className="h-11 rounded-2xl border border-transparent bg-surface focus-visible:border-primary px-3 text-callout font-semibold tabular-nums outline-none"
+              className="h-11 rounded-2xl border border-transparent bg-surface focus-visible:border-primary px-3 text-body font-semibold tabular-nums outline-none"
             >
               {HOURS.map((value) => (
                 <option key={value} value={value}>

@@ -711,7 +711,7 @@ function OnboardingQuestions({ onBackToIntro }: { onBackToIntro: () => void }) {
       </div>
 
       {/* Abajo y fijo: la pregunta cambia, el botón no se mueve de sitio. */}
-      <div className="sticky bottom-0 -mx-5 mt-auto bg-background/90 px-5 pt-6 pb-6 backdrop-blur-sm">
+      <div className="sticky bottom-0 -mx-5 mt-auto bg-background/90 px-5 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] backdrop-blur-sm short:static">
         {step.id === 'axis' ? (
           <>
             <PrimaryButton onClick={() => void connectAxis()} disabled={saving}>

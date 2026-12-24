@@ -155,7 +155,7 @@ export function HealthNote({
             aria-label="Tu salud, con tus palabras"
             placeholder="Por ejemplo: me operaron de la rodilla derecha hace un año y tengo la tensión alta."
             onChange={(event) => setText(event.target.value)}
-            className="w-full resize-none rounded-2xl border border-transparent bg-surface focus-visible:border-primary px-4 py-3 text-callout leading-relaxed outline-none placeholder:text-muted-foreground"
+            className="w-full resize-none rounded-2xl border border-transparent bg-surface focus-visible:border-primary px-4 py-3 text-body leading-relaxed outline-none placeholder:text-muted-foreground"
           />
           <p className="mt-1.5 text-caption leading-relaxed text-muted-foreground text-pretty">
             AXIS lo lee con su modelo de lenguaje para entenderlo. No se guarda fuera de tu dispositivo.

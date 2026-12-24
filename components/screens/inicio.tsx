@@ -414,11 +414,11 @@ function QuickRow({
 function LevelBadge({ level, rankLabel, intoLevel, levelXp }: { level: number; rankLabel: string; intoLevel: number; levelXp: number }) {
   const share = Math.min(1, intoLevel / levelXp)
   return (
-    <div className="flex shrink-0 items-center gap-2 rounded-full border border-border bg-surface py-1 pr-2.5 pl-3" aria-label={`Nivel ${level}, ${rankLabel}: ${intoLevel} de ${levelXp} XP para el siguiente`}>
+    <div className="flex shrink-0 items-center gap-2 rounded-full border border-border bg-surface py-1 pr-2.5 pl-3 max-[400px]:pr-3" aria-label={`Nivel ${level}, ${rankLabel}: ${intoLevel} de ${levelXp} XP para el siguiente`}>
       <span className="text-caption font-semibold tabular-nums text-foreground/80">
         Nivel {level} · {rankLabel}
       </span>
-      <span className="h-1 w-10 overflow-hidden rounded-full bg-track" aria-hidden="true">
+      <span className="h-1 w-10 overflow-hidden rounded-full bg-track max-[400px]:hidden" aria-hidden="true">
         <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.round(share * 100)}%` }} />
       </span>
     </div>

@@ -152,7 +152,7 @@ export function WorkoutChat({
         </div>
       )}
 
-      <form onSubmit={onSubmit} className="sticky bottom-0 -mx-5 bg-background px-5 pt-2 pb-4">
+      <form onSubmit={onSubmit} className="sticky bottom-0 -mx-5 bg-background px-5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <div className="flex items-end gap-2 rounded-3xl border border-transparent bg-surface py-1.5 pr-1.5 pl-5 transition-colors focus-within:border-primary/40">
           <textarea
             ref={inputRef}
@@ -163,7 +163,7 @@ export function WorkoutChat({
             placeholder="Escribe a AXIS…"
             aria-label="Escribe tu mensaje"
             enterKeyHint="send"
-            className="max-h-32 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-callout leading-snug outline-none placeholder:text-muted-foreground"
+            className="max-h-32 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-body leading-snug outline-none placeholder:text-muted-foreground"
           />
           <button
             type="submit"

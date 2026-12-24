@@ -116,7 +116,7 @@ function TargetForm({
           value={exerciseId}
           onChange={(event) => setExerciseId(event.target.value)}
           aria-label="Ejercicio"
-          className="h-11 max-w-[60%] rounded-2xl border border-transparent bg-background focus-visible:border-primary px-3 text-callout font-semibold outline-none"
+          className="h-11 max-w-[60%] rounded-2xl border border-transparent bg-background focus-visible:border-primary px-3 text-body font-semibold outline-none"
         >
           {TARGET_EXERCISES.map((item) => (
             <option key={item.id} value={item.id}>

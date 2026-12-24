@@ -120,8 +120,9 @@ export default function Page() {
 
   return (
     /*
-     * En el ordenador (desde 1024 px, D-145) deja de verse el móvil dibujado: la app ocupa la
-     * ventana, con las pestañas en una barra lateral y el contenido repartido en el resto.
+     * La app ocupa siempre la pantalla entera (D-154): móvil pequeño, grande, girado, plegable o
+     * tableta, con el contenido en una columna cómoda. En el ordenador (desde 1024 px, D-145), las
+     * pestañas pasan a una barra lateral y el contenido se reparte en el resto.
      */
     <>
       {deskBar && (
@@ -144,16 +145,16 @@ export default function Page() {
           }}
         />
       )}
-    <div className="desk-main flex min-h-dvh w-full items-center justify-center bg-neutral-100 sm:py-8 lg:block lg:bg-background lg:py-0">
-      <div className="relative flex h-dvh w-full max-w-[400px] flex-col overflow-hidden bg-background sm:h-[860px] sm:rounded-[44px] sm:border-8 sm:border-neutral-900 sm:shadow-2xl lg:h-dvh lg:max-w-none lg:rounded-none lg:border-0 lg:shadow-none">
+    <div className="desk-main min-h-dvh w-full bg-background">
+      <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)]">
         <OfflineBadge />
-        <main ref={mainRef} className={cn('no-scrollbar flex-1 overflow-y-auto pt-2 lg:pt-6')}>
+        <main ref={mainRef} className={cn('safe-x no-scrollbar flex-1 overflow-y-auto pt-2 lg:pt-6')}>
           {/*
             Columna del contenido: toda la altura (el onboarding y el chat crecen con flex-1).
             En el ordenador, las pestañas y el perfil se reparten a lo ancho y los flujos (entreno,
             test, chat…) se leen en una columna centrada.
           */}
-          <div className={cn('flex min-h-full flex-col lg:mx-auto', perfilOpen && !axisOpen && deskBar ? 'lg:max-w-[1000px]' : immersive ? 'lg:max-w-[720px]' : 'lg:max-w-[1240px] 2xl:max-w-[1400px] lg:px-3 xl:px-5')}>
+          <div className={cn('mx-auto flex min-h-full w-full max-w-[640px] flex-col', perfilOpen && !axisOpen && deskBar ? 'lg:max-w-[1000px]' : immersive ? 'lg:max-w-[720px]' : 'lg:max-w-[1240px] 2xl:max-w-[1400px] lg:px-3 xl:px-5')}>
           {store.status === 'loading' && <AppLoading />}
 
           {/* Al volver de Google desde «¿Ya usas AXTHLETICS?» (D-082): al llegar los datos, la app se recarga. */}
@@ -266,7 +267,7 @@ export default function Page() {
           alto en vez de superponerse.
         */}
         {(store.error || store.assessments.error || store.scans.error) && (
-          <div className="flex shrink-0 flex-col gap-2 px-6 pt-2 pb-3 lg:mx-auto lg:w-full lg:max-w-[720px]">
+          <div className="mx-auto flex w-full max-w-[640px] shrink-0 flex-col gap-2 px-6 pt-2 pb-3 lg:max-w-[720px]">
             {store.error && <ErrorBanner message={store.error} onDismiss={store.dismissError} />}
             {store.assessments.error && (
               <ErrorBanner message={store.assessments.error} onDismiss={store.assessments.dismissError} />

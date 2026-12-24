@@ -3508,6 +3508,17 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Tamaño:** la petición más larga de la batería ocupa unos 4.150 tokens de los 8.000 por minuto de Groq. Cabe, pero dos seguidas en el mismo minuto pueden no caber.
 - **Lo que enseñó la prueba real:** Cloudflare contestó bien 15 de 16 en 1-4 s. Groq rechazaba parte de las respuestas por JSON mal formado: ahora se le pide el formato estricto, y una nota de estilo porque sonaba a manual. «Tocas tren superior» se corrige a «Te toca» al leer la respuesta (`fixTocas`), y hay una ficha nueva para «no me crecen los brazos».
 
+## D-154 — La app se ve bien en cualquier móvil
+
+**Fecha:** 2026-12-24 · **Estado:** implementado y probado en un simulador; falta confirmarlo en un móvil real · Pedido por Alex («que se vean bien en todos los móviles»).
+
+- **Se acabó el móvil dibujado:** entre 640 y 1023 px (móvil girado, plegable abierto, tableta) la app se veía dentro de un marco de teléfono y se cortaba. Ahora ocupa siempre la pantalla, con el contenido en una columna de 640 px como mucho. El modo ordenador (desde 1024 px) no cambia.
+- **Móvil girado** (`short:`, menos de 480 px de alto): la barra de abajo se queda en una línea, y los botones de la bienvenida van al final en vez de fijos.
+- **Notch y barra de inicio:** arriba, abajo y a los lados (`.safe-x`). También en los chats, que no tienen barra de pestañas.
+- **Sin zoom solo en iPhone:** todos los campos y selectores van a 16 px. No se bloquea el zoom del usuario.
+- **Móvil pequeño (320 px):** la barra, el nivel, los contadores y «Entrenos» caben sin cortarse. «Ejercicios que evito» ya no sale en blanco cuando no hay ninguno.
+- **Pieza común:** `app/mobile.css` es **el mismo archivo en las 4 apps**: si cambia uno, se copia.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

@@ -1,5 +1,6 @@
 'use client'
 
+import { EmptyNote } from '@/components/section-header'
 import { EXERCISE_CATALOG, findExercise } from '@/lib/domain/workouts/catalog'
 import { repeatedlyChanged } from '@/lib/domain/workouts/exercise-fit'
 import { frequentlySkipped } from '@/lib/domain/workouts/history'
@@ -16,7 +17,8 @@ export function DislikedExercises() {
   const skipped = frequentlySkipped(sessions, today, EXERCISE_CATALOG).filter((id) => !told.includes(id))
   // Lo que cambia una y otra vez por algo suyo (D-150).
   const changed = repeatedlyChanged(sessions, today, EXERCISE_CATALOG).filter((id) => !told.includes(id) && !skipped.includes(id))
-  if (told.length === 0 && skipped.length === 0 && changed.length === 0) return null
+  if (told.length === 0 && skipped.length === 0 && changed.length === 0)
+    return <EmptyNote className="mt-4">Todavía no hay ninguno. Dile a AXIS qué ejercicio no te gusta y lo verás aquí.</EmptyNote>
 
   return (
     <>

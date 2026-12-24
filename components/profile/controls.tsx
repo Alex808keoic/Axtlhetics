@@ -43,16 +43,16 @@ export function StepperField({
   const clampTo = (next: number) => Math.min(Math.max(next, min), max)
 
   return (
-    <div className="flex items-center justify-between gap-3 py-3">
+    <div className="flex items-center justify-between gap-3 py-3 max-[350px]:gap-2">
       <FieldLabel>{label}</FieldLabel>
-      <div className="flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1">
         <StepButton
           ariaLabel={`Reducir ${label.toLowerCase()}`}
           onClick={() => onChange(clampTo(value - step))}
           disabled={value <= min}
           icon="minus"
         />
-        <span className="min-w-[76px] text-right text-body font-semibold tabular-nums">
+        <span className="min-w-[76px] text-right text-body max-[350px]:min-w-[56px] font-semibold tabular-nums">
           {formatNumber(value)}
           <span className="ml-1 text-footnote font-normal text-muted-foreground">{unit}</span>
         </span>
@@ -253,7 +253,7 @@ export function TextField({
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
-        className="mt-2 h-12 w-full rounded-2xl border border-transparent bg-surface focus-visible:border-primary px-4 text-callout outline-none placeholder:text-muted-foreground"
+        className="mt-2 h-12 w-full rounded-2xl border border-transparent bg-surface focus-visible:border-primary px-4 text-body outline-none placeholder:text-muted-foreground"
       />
     </div>
   )

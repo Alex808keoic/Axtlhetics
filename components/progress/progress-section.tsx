@@ -116,7 +116,7 @@ export function ProgressSection() {
               value={chosen.id}
               onChange={(event) => setExerciseId(event.target.value)}
               aria-label="Ejercicio"
-              className="h-12 w-full appearance-none rounded-2xl bg-surface px-4 pr-10 text-callout font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="h-12 w-full appearance-none rounded-2xl bg-surface px-4 pr-10 text-body font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
               {exercises.map((exercise) => (
                 <option key={exercise.id} value={exercise.id}>

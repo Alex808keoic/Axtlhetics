@@ -191,7 +191,7 @@ export function CargaScreen({ onBack }: { onBack: () => void }) {
             <li
               key={band}
               className={cn(
-                'rounded-2xl border px-3 py-3 text-center',
+                'rounded-2xl border px-2 py-3 text-center',
                 current ? 'border-border-strong bg-surface shadow-card' : 'border-border',
               )}
             >

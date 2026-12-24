@@ -6,6 +6,7 @@ import { EcosystemProvider } from '@/lib/ecosystem/use-ecosystem'
 import { AccessGate } from '@/components/access-gate'
 import './globals.css'
 import './desk.css'
+import './mobile.css'
 
 // Plus Jakarta Sans (D-077): la fuente de la familia AXIS, la misma que Finax.
 const jakarta = Plus_Jakarta_Sans({
@@ -56,7 +57,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="es" className={`${jakarta.variable} bg-neutral-100`}>
+    <html lang="es" className={`${jakarta.variable} bg-background`}>
       <body className="antialiased font-sans">
         <AxtlheticsProvider>
           <EcosystemProvider>

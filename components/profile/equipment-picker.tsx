@@ -123,7 +123,7 @@ export function EquipmentPicker({
             onKeyDown={(event) => {
               if (event.key === 'Enter') addWeight()
             }}
-            className="mt-2 h-12 w-full rounded-2xl border border-transparent bg-fill focus-visible:border-primary px-4 text-callout tabular-nums outline-none placeholder:text-muted-foreground"
+            className="mt-2 h-12 w-full rounded-2xl border border-transparent bg-fill focus-visible:border-primary px-4 text-body tabular-nums outline-none placeholder:text-muted-foreground"
           />
         </label>
         <button

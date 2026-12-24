@@ -2,6 +2,9 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
+/* Móvil girado: poco alto. La barra de abajo se queda en una línea para dejar sitio al contenido. */
+@custom-variant short (@media (max-height: 480px) and (max-width: 1023px));
+
 @theme inline {
   /* Plus Jakarta Sans, la fuente de la familia AXIS (D-077), la misma que Finax. */
   --font-sans: var(--font-jakarta), 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;

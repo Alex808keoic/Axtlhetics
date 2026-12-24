@@ -222,7 +222,7 @@ function FocusForm({ today, age }: { today: DayKey; age: number | null }) {
           setReading(null)
           setFailed(false)
         }}
-        className="w-full resize-none rounded-2xl border border-transparent bg-surface px-4 py-3 text-callout leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:border-primary"
+        className="w-full resize-none rounded-2xl border border-transparent bg-surface px-4 py-3 text-body leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:border-primary"
       />
       {/* Riesgo para la vida (D-127): el aviso, sin impedir guardar; esa vez el texto no sale del dispositivo. */}
       {reading?.crisis && <CrisisNotice className="mt-3 mb-1" />}
@@ -236,7 +236,7 @@ function FocusForm({ today, age }: { today: DayKey; age: number | null }) {
           max={addDays(today, MAX_FOCUS_DAYS)}
           aria-label="Fecha del enfoque"
           onChange={(event) => event.target.value && setCustom(event.target.value)}
-          className="mb-3 h-12 w-full rounded-2xl border border-transparent bg-surface px-4 text-callout outline-none focus-visible:border-primary"
+          className="mb-3 h-12 w-full rounded-2xl border border-transparent bg-surface px-4 text-body outline-none focus-visible:border-primary"
         />
       )}
       {horizon && (

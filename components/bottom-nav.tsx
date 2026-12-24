@@ -23,8 +23,8 @@ export function BottomNav({
 
   return (
     // Solo en el móvil: en el ordenador (D-145) las pestañas están en la barra lateral, ver app/page.tsx.
-    <nav className="border-t border-border bg-surface/95 backdrop-blur-xl">
-      <div className="relative flex items-stretch px-2 pt-2 pb-[max(env(safe-area-inset-bottom),20px)]">
+    <nav className="safe-x border-t border-border bg-surface/95 backdrop-blur-xl">
+      <div className="relative mx-auto flex w-full max-w-[560px] items-stretch px-2 pt-2 pb-[max(env(safe-area-inset-bottom),20px)] short:pt-1.5 short:pb-[max(env(safe-area-inset-bottom),6px)]">
         {/*
           Indicador del tab activo (D-075). Una sola pieza que se desliza de un
           tab a otro en lugar de cuatro que se encienden y apagan: el ojo sigue
@@ -32,14 +32,14 @@ export function BottomNav({
         */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-2 left-2 flex h-8 justify-center"
+          className="pointer-events-none absolute top-2 left-2 flex h-8 justify-center short:top-1.5"
           style={{
             width: 'calc((100% - 16px) / 4)',
             transform: `translateX(${activeIndex * 100}%)`,
             transition: 'transform var(--ax-slide) var(--ax-spring)',
           }}
         >
-          <span className="h-full w-14 rounded-full bg-secondary" />
+          <span className="h-full w-14 rounded-full bg-secondary short:w-[calc(100%-6px)]" />
         </span>
 
         {TABS.map(({ id, label, icon: Icon }) => {
@@ -49,7 +49,7 @@ export function BottomNav({
               key={id}
               type="button"
               onClick={() => onChange(id)}
-              className="ax-press relative flex flex-1 flex-col items-center gap-1"
+              className="ax-press relative flex min-w-0 flex-1 flex-col items-center gap-1 short:flex-row short:justify-center short:gap-1.5"
               aria-current={isActive ? 'page' : undefined}
             >
               <span className="flex h-8 items-center justify-center">
@@ -64,7 +64,7 @@ export function BottomNav({
               </span>
               <span
                 className={cn(
-                  'text-overline transition-colors duration-200',
+                  'text-overline whitespace-nowrap transition-colors duration-200 max-[375px]:text-[10px] max-[375px]:tracking-[-0.02em]',
                   isActive ? 'font-bold text-primary' : 'font-semibold text-muted-foreground',
                 )}
               >

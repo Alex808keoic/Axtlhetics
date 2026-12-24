@@ -42,7 +42,7 @@ export function DailyReminder() {
           value={minuteOfDay}
           onChange={(event) => setMinuteOfDay(Number(event.target.value))}
           aria-label="Hora del recordatorio"
-          className="h-11 rounded-2xl border border-transparent bg-surface focus-visible:border-primary px-3 text-callout font-semibold tabular-nums outline-none"
+          className="h-11 rounded-2xl border border-transparent bg-surface focus-visible:border-primary px-3 text-body font-semibold tabular-nums outline-none"
         >
           {TIMES.map((minutes) => (
             <option key={minutes} value={minutes}>
