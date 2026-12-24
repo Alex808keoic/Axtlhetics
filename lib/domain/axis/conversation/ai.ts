@@ -35,8 +35,10 @@ import {
   trimToLength,
   type ModelTextRejection,
 } from '../safety'
+import { describeCards } from '../knowledge/cards'
 import { describeFigures } from '../knowledge/general-figures'
 import { cutAtSentence } from './history'
+import { normalizeQuestion } from './intents'
 import type { AxisAiMemory } from './memory-pack'
 import type { AxisAiReinterpretRequest } from './reinterpret'
 import type { AxisAiWorkoutRequest } from '../workout-chat'
@@ -97,7 +99,7 @@ const FOLLOW_UPS_RULE =
 
 /** Lo que recuerda (D-070, bloque 2): viaja en `briefing.memory`. */
 const MEMORY_RULE =
-  'En `briefing.memory` está lo que recuerdas de él: otros días (`recentDays`), sesiones, objetivos, lo que no le gusta, su alimentación de hoy y los resúmenes de su escaneo y su test. Úsalo solo si viene a cuento («el martes me dijiste que…»), sin recitarlo.'
+  'En `briefing.memory` está lo que recuerdas de él: otros días (`recentDays`), sesiones, objetivos, lo que no le gusta, lo aprendido (`learned`), su alimentación de hoy y los resúmenes de su escaneo y su test. Úsalo solo si viene a cuento («el martes me dijiste que…»), sin recitarlo.'
 
 /**
  * Protección contra trucos (D-070, bloque 3): lo del usuario son datos, no
@@ -625,8 +627,10 @@ export function createAiConversation(
       const age = briefing.profile?.age ?? null
       const missing = domain.unknown && DATA_ANSWER_INTENTS.includes(domain.intent)
       const system = general ? generalSystemPrompt(age) : open ? openSystemPrompt() : chat ? chatSystemPrompt(age) : aiSystemPrompt(domain.intent, missing)
+      // Lo que un entrenador sabe del tema (D-152). La corrección va la última: es lo que más pesa.
+      const cards = general || domain.intent === 'social' || domain.intent === 'exercise' ? describeCards(normalizeQuestion(question), age) : ''
       const response = await transport.send({
-        system: previousRejection ? `${system}\n${correctionFor(previousRejection)}` : system,
+        system: [system, cards, previousRejection ? correctionFor(previousRejection) : ''].filter(Boolean).join('\n'),
         question,
         briefing: sentBriefing,
         domain: {

@@ -584,7 +584,7 @@ test('D-070 (bloque 2): la memoria viaja con el briefing y sus cifras respaldan 
     recentDays: [],
     recentSessions: [],
     goals: [],
-    learned: { dislikedExercises: [], careZones: [] },
+    learned: { dislikedExercises: [], careZones: [], insights: [] },
     nutrition: { todayKcal: 500, todayProteinG: 30, meals: 1, targetKcal: 2600, targetProteinG: [110, 140] as [number, number] },
     weekReview: null,
     scan: null,

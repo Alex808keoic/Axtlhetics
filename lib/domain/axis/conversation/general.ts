@@ -50,11 +50,21 @@ const KNOWLEDGE_PATTERNS: readonly RegExp[] = [
   /\b(cuant[oa]s?|que) (tengo que|debo|deberia|hay que|necesito|se debe|conviene)\b/,
   /\b(antes|despues) de (entrenar|correr|jugar|un partido|competir|nadar|dormir|un entreno)\b/,
   /\bestiramientos\b/,
+  // Técnica, salto, crecer y lo que ha aprendido de él (D-152): el motor no lo sabe explicar.
+  /\bcomo (salto|corro|respiro|caliento|estiro|duermo)\b/,
+  /\bcomo (se respira|se calienta|hay que (respirar|calentar))\b/,
+  /\b(pesas?|entrenar|fuerza|gimnasio)\b.*\b(crecimiento|crecer|estatura|altura)\b/,
+  /\bpor que no (progreso|mejoro|avanzo|gano)\b/,
+  /\bpor que\b.*\b(mas|menos) series\b/,
+  /\bque (has aprendido|sabes) de mi\b/,
   /\b(vale la pena|sirve de algo|que opinas de|que piensas de|que te parecen?|te gustan?|que me recomiendas para)\b/,
 ]
 
 /** Cuánto se descansa entre series (D-131): conocimiento, aunque diga «hoy». El motor lo leía como recuperación. */
 const REST_BETWEEN_SETS = /\bdescans\w*\b[^.;]*\bentre (las )?(series?|ejercicios)\b/
+
+/** A qué hora conviene entrenar (D-152): «por la mañana» no es «mañana». */
+const TIME_OF_DAY = /\b(es|seria) (mejor|peor|malo|bueno)\b.*\bpor la (manana|tarde|noche)\b|\bmejor hora\b/
 
 /**
  * El tema general del mensaje, o `null` si es algo que el motor sabe responder.
@@ -64,7 +74,7 @@ const REST_BETWEEN_SETS = /\bdescans\w*\b[^.;]*\bentre (las )?(series?|ejercicio
 export function detectGeneral(message: string): GeneralTopic | null {
   const text = normalizeQuestion(message)
   if (NUTRITION_PATTERNS.some((pattern) => pattern.test(text))) return 'nutrition'
-  if (REST_BETWEEN_SETS.test(text)) return 'knowledge'
+  if (REST_BETWEEN_SETS.test(text) || TIME_OF_DAY.test(text)) return 'knowledge'
   if (PLAN_WORDS.test(text)) return null
   if (KNOWLEDGE_PATTERNS.some((pattern) => pattern.test(text))) return 'knowledge'
   return null

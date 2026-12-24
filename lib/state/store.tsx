@@ -72,6 +72,7 @@ import { withSportKnowledge } from '../domain/profile/sport-knowledge'
 import { createHealthNoteReader, type HealthReading } from '../domain/profile/health-note'
 import { createFocusReader, type FocusReading } from '../domain/profile/focus-reading'
 import { canAddFocusGoal, isFocusDraftValid, normalizeFocusDraft, renewedFocusDraft, type FocusGoal, type FocusGoalDraft } from '../domain/profile/focus-goals'
+import { trainingInsights } from '../domain/axis/insights'
 import { EFFECT_WINDOW_DAYS, learnedEffects, type LearnedEffect } from '../domain/recovery/learned-effects'
 import { computeRecoveryScore } from '../domain/recovery/score'
 import type { RecoveryInputs, RecoveryScore } from '../domain/recovery/types'
@@ -1737,6 +1738,8 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
           weeklyReview,
           scan: briefing.scan,
           assessments: assessments.assessments,
+          // Lo aprendido de sus entrenos (D-152), para que la IA pueda explicarlo.
+          insights: trainingInsights({ profile, sessions, activities, effects, catalog: EXERCISE_CATALOG, today }),
         })
         const inFlight = new AbortController()
         askInFlightRef.current = inFlight
@@ -1791,7 +1794,7 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
         setAxisStatus('error')
       }
     },
-    [briefing, memory, day, commitMemory, setExerciseDisliked, today, profile, yesterdayMemory, olderMemories, sessions, nutritionTargets, measurements, weeklyReview, assessments.assessments],
+    [briefing, memory, day, commitMemory, setExerciseDisliked, today, profile, yesterdayMemory, olderMemories, sessions, nutritionTargets, measurements, weeklyReview, assessments.assessments, activities, effects],
   )
 
   /** Acciones que se están ejecutando ahora mismo, para no lanzar dos veces la misma. */

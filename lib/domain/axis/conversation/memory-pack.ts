@@ -37,7 +37,8 @@ export type AxisAiMemory = {
   recentDays: { dayKey: DayKey; said: string[]; discomforts: string[]; told: string[] }[]
   recentSessions: { dayKey: DayKey; title: string; minutes: number; effort: number | null }[]
   goals: string[]
-  learned: { dislikedExercises: string[]; careZones: string[] }
+  /** `insights`: lo aprendido de sus entrenos (D-146, D-149, D-150, D-151), en frases ya escritas. */
+  learned: { dislikedExercises: string[]; careZones: string[]; insights: string[] }
   nutrition: { todayKcal: number; todayProteinG: number; meals: number; targetKcal: number; targetProteinG: [number, number] } | null
   weekReview: { sessions: number; planned: number; averageSleepHours: number | null; improvements: string[]; next: string[] } | null
   scan: { dayKey: DayKey; overview: string; strongZones: string[]; weakZones: string[]; improvements: string[]; plan: string | null } | null
@@ -56,6 +57,7 @@ export type AxisAiMemoryInput = {
   weeklyReview: WeeklyReview | null
   scan: BriefingScan | null
   assessments: readonly Assessment[]
+  insights?: readonly string[]
 }
 
 const TREND_TEXT = { up: 'sube', down: 'baja', same: 'igual', mixed: 'mixto' } as const
@@ -137,6 +139,7 @@ export function buildAiMemory(input: AxisAiMemoryInput): AxisAiMemory {
     learned: {
       dislikedExercises: (profile?.dislikedExercises ?? []).map(nameOf),
       careZones: (profile?.careZones ?? []).map((zone) => CARE_ZONE_LABELS[zone]),
+      insights: [...(input.insights ?? [])],
     },
     nutrition,
     weekReview,

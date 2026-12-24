@@ -3486,6 +3486,16 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Lo importante:** una actividad de un día concreto se puede marcar como importante en Perfil. Los seis días de antes va una serie menos en cada ejercicio que tenga tres o más y no hay día fuerte; se mantienen los ejercicios y el peso. Entre uno y otro, al menos tres semanas, para no estar siempre aflojando.
 - **Dónde se ve:** en Entrenamiento, bajo el bloque, y en el motivo del día.
 
+## D-152 — Fichas de conocimiento para la IA y lo aprendido en la conversación
+
+**Fecha:** 2026-12-24 · **Estado:** implementado; sin probar aún con la IA real · Pedido por Alex (punto 6 de «súper listo»).
+
+- **Fichas** (`lib/domain/axis/knowledge/cards.ts`): 29 temas en pocas frases (técnica y errores típicos, ganar músculo, fuerza, salto, velocidad, aguante, estancarse, calentar, estirar, agujetas, dormir, comer antes y después, suplementos, entrenar mientras se crece, día de partido). Se manda solo la del tema de la pregunta, dos como mucho: el modelo gratuito contesta con fundamento y las instrucciones siguen cortas.
+- **Cuidado:** sin cifras fuera de la lista de D-132, sin palabras que la puerta rechaza, y con versión para menores donde cambia (creatina, cafeína). Un test pasa cada ficha por la puerta como si fuera la respuesta. Lo delicado se contrastó con las fuentes que se citan en el archivo; no las ha revisado un profesional.
+- **Más preguntas llegan a la IA:** «¿cómo salto más?», «¿las pesas frenan el crecimiento?», «¿por qué no progreso?»… antes acababan en «no te he entendido» o en la sesión de hoy.
+- **Lo aprendido** (`lib/domain/axis/insights.ts`) viaja como frases en `memory.learned.insights`: AXIS puede explicar por qué subió series, qué le afecta, qué le funciona y en qué fase está. Son conclusiones, no registros, y sin nombre.
+- **Sigue siendo gratis:** los mismos proveedores.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.
