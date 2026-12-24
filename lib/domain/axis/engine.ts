@@ -537,6 +537,8 @@ function planSession(
       .map((progress) => progress.target.exerciseId),
     // Las zonas de los enfoques en marcha (D-123).
     focusGroups: facts.focusGroups ?? [],
+    // Cuántas series le van bien a cada músculo (D-146).
+    volumeAdjust: facts.volumeAdjust ?? {},
     // Los principales del bloque abren la sesión (D-057).
     anchorExerciseIds: blockAnchors(context.recentSessions, context.dayKey, focus, catalog),
     // Lo que el escaneo pide (D-041).

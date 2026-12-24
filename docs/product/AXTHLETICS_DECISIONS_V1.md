@@ -3425,6 +3425,16 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **El entreno, el resumen, el test, el escáner y la bienvenida** van sin barra, en una columna de 720 px. El perfil, la carga y el chat la conservan.
 - **Contenido** hasta 1240 px (1400 px en pantallas grandes). Inicio: lo de hoy más ancho y los accesos en una fila. Entrenamiento: la sesión y las series junto a la semana, y el progreso en dos columnas. Recuperación: alimentación en dos columnas. Perfil: los grupos en dos columnas.
 
+## D-146 — Cuánto entreno te va bien
+
+**Fecha:** 2026-12-24 · **Estado:** implementada · Pedida por Alex («hacer a Axthletics súper listo», punto 1). **Amplía** D-034 y D-108: el objetivo semanal de series era el mismo para todos los de un nivel.
+
+- **Qué aprende** (`lib/domain/workouts/learned-volume.ts`): cada tres semanas cerradas, por músculo, una serie más si mejora (3 % o variante más difícil), las series salen y ya hacía las que tocaban; una menos si no mejora y acaba muy justo (40 % de los ejercicios sin completar, o esfuerzo medio de 4,5 o más). Estancado pero fresco, igual: de eso se ocupa la escalera de D-108.
+- **Sin inventar:** hacen falta tres sesiones normales del músculo en esas semanas. No cuentan los días ligeros ni la descarga. Quien ya pasa de 1,5 veces su objetivo no recibe más. Tras tres semanas parado, no se vuelve con las de más.
+- **Topes:** menores de 18 y desde los 65, dos arriba o abajo; el resto, de −3 a +4.
+- **Dónde se nota:** en el objetivo semanal (zona del día, lo atrasado, Entrenamiento, revisión de la semana) y en la sesión: una serie más o menos en ese músculo, en las primeras sesiones de la semana que lo trabajan. La de más, solo si cabe en el tiempo.
+- **Se explica** debajo de «Series por músculo». Sin almacén nuevo: sale del historial.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

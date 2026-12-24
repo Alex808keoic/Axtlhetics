@@ -22,6 +22,7 @@ import { DELOAD_AFTER_WEEKS, deloadReason, describeDeloadReason } from '../worko
 import { formatKg } from '../workouts/history'
 import { bestOneRepMax, roundKg } from '../workouts/strength'
 import { isMainExercise, MUSCLE_GROUP_LABELS, type Exercise, type WorkoutSession } from '../workouts/types'
+import { learnedVolume } from '../workouts/learned-volume'
 import { laggingGroup, weeklyVolume } from '../workouts/weekly-volume'
 import { plannedSessionsPerWeek } from '../workouts/weekly-cap'
 import type { ScheduledActivity } from '../profile/types'
@@ -110,7 +111,7 @@ export function weeklyReview(input: {
     intake: intakeOf(input.measurements ?? [], weekStart, input.nutrition?.kcal ?? null),
     next: [],
   }
-  review.next = nextWeek(review, { today, sessions, catalog, experience: profile?.experience ?? 'intermedio' })
+  review.next = nextWeek(review, { today, sessions, catalog, experience: profile?.experience ?? 'intermedio', age: profile?.age ?? null })
   return review
 }
 
@@ -169,7 +170,7 @@ function latestBestOf(exerciseId: string, sessions: readonly WorkoutSession[]): 
 /** Lo que AXIS hace con la semana que viene: solo lo que el motor de verdad hará. */
 function nextWeek(
   review: WeeklyReview,
-  context: { today: DayKey; sessions: readonly WorkoutSession[]; catalog: readonly Exercise[]; experience: UserProfile['experience'] },
+  context: { today: DayKey; sessions: readonly WorkoutSession[]; catalog: readonly Exercise[]; experience: UserProfile['experience']; age: number | null },
 ): string[] {
   const lines: string[] = []
   const block = currentBlock(context.sessions, context.today)
@@ -184,7 +185,9 @@ function nextWeek(
     lines.push(`Semana ${block.week} del bloque: repito tus ejercicios principales y subo donde hubo margen.`)
   }
 
-  const lagging = laggingGroup(weeklyVolume(context.sessions, addDays(startOfWeek(context.today), -1), context.catalog, context.experience))
+  const sunday = addDays(startOfWeek(context.today), -1)
+  const adjust = learnedVolume(context.sessions, sunday, context.catalog, context.experience, context.age)
+  const lagging = laggingGroup(weeklyVolume(context.sessions, sunday, context.catalog, context.experience, adjust))
   if (lagging) {
     lines.push(`Lo que más se quedó atrás fue ${MUSCLE_GROUP_LABELS[lagging.group].toLowerCase()}: le doy prioridad.`)
   }

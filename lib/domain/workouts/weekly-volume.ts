@@ -70,10 +70,12 @@ export function weeklyVolume(
   today: DayKey,
   catalog: readonly Exercise[],
   experience: ExperienceLevel,
+  /** Lo aprendido de esta persona (D-146): series de más o de menos. */
+  adjust: Partial<Record<MuscleGroup, number>> = {},
 ): GroupVolume[] {
   const sets = weeklySets(sessions, today, catalog)
   const target = WEEKLY_SET_TARGET[experience]
-  return TRACKED_GROUPS.map((group) => ({ group, sets: sets[group], target }))
+  return TRACKED_GROUPS.map((group) => ({ group, sets: sets[group], target: target + (adjust[group] ?? 0) }))
 }
 
 /** Lo hecho sobre el objetivo, de 0 en adelante. 1 = objetivo cumplido. */

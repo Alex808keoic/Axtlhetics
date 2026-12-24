@@ -273,6 +273,8 @@ export type AxisFacts = {
    * si las piernas van atrasadas.
    */
   gymFulfilment?: Record<MuscleGroup, number>
+  /** Series de más o de menos a la semana que le van bien, por grupo (D-146). */
+  volumeAdjust?: Partial<Record<MuscleGroup, number>>
   /**
    * Con un deporte fuerte de pierna en el calendario (D-108): las piernas no
    * llegan a la mitad de su objetivo semanal en el entrenamiento, hoy no hay

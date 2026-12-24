@@ -1,6 +1,6 @@
 'use client'
 
-import type { CSSProperties } from 'react'
+import { useMemo, type CSSProperties } from 'react'
 import Image from 'next/image'
 import { ArrowRight, ChevronDown, ChevronRight, Clock, Dumbbell } from 'lucide-react'
 import { AssessmentEntry } from '@/components/assessment/assessment-entry'
@@ -15,6 +15,7 @@ import { WeeklyVolume } from '@/components/weekly-volume'
 import { ProgressSection } from '@/components/progress/progress-section'
 import { EXERCISE_CATALOG, isCardioExercise } from '@/lib/domain/workouts/catalog'
 import { formatMinutes } from '@/lib/domain/workouts/history'
+import { describeLearnedVolume, learnedVolume } from '@/lib/domain/workouts/learned-volume'
 import { weeklyVolume } from '@/lib/domain/workouts/weekly-volume'
 import { laggingGroupLine } from '@/lib/domain/axis/week-view'
 import { describeQuota, weekIndexOf, weeklyQuota } from '@/lib/domain/workouts/weekly-plan'
@@ -56,8 +57,15 @@ export function EntrenamientoScreen({
   const trains = proposal ? isTrainingRecommendation(proposal.type) : false
   const session = proposal?.session ?? null
   const lastSession = sessions.find((item) => item.status === 'completed') ?? null
-  // Series de la semana por grupo frente al objetivo (D-034).
-  const volumes = weeklyVolume(sessions, today, EXERCISE_CATALOG, profile?.experience ?? 'intermedio')
+  // Series de la semana por grupo frente al objetivo (D-034),
+  // con lo que AXIS ha aprendido de cuántas le van bien (D-146).
+  const experience = profile?.experience ?? 'intermedio'
+  const volumeAdjust = useMemo(
+    () => learnedVolume(sessions, today, EXERCISE_CATALOG, experience, profile?.age),
+    [sessions, today, experience, profile?.age],
+  )
+  const volumes = weeklyVolume(sessions, today, EXERCISE_CATALOG, experience, volumeAdjust)
+  const learnedLines = describeLearnedVolume(volumeAdjust, experience)
   // El grupo que más falta y qué día se prevé (D-106).
   const lagging = laggingGroupLine(volumes, weekView)
   // El reparto de la semana entre los objetivos (D-047), en una frase.
@@ -271,6 +279,9 @@ export function EntrenamientoScreen({
       <p className="mt-8 mb-3 text-subhead font-semibold lg:text-headline lg:font-extrabold">Series por músculo</p>
       <WeeklyVolume volumes={volumes} />
       {lagging && <p className="mt-2 text-footnote text-muted-foreground">{lagging}</p>}
+      {learnedLines.map((line) => (
+        <p key={line} className="mt-2 text-footnote text-muted-foreground text-pretty">{line}</p>
+      ))}
 
       </div>
 

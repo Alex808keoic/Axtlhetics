@@ -437,6 +437,7 @@ export function buildBriefing(
             context.dayKey,
             context.catalog.length > 0 ? context.catalog : EXERCISE_CATALOG,
             context.profile?.experience ?? 'intermedio',
+            facts.volumeAdjust,
           ),
         )
         return behind ? { group: MUSCLE_GROUP_LABELS[behind.group], sets: behind.sets, target: behind.target } : null

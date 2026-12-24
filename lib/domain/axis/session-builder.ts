@@ -13,6 +13,7 @@
  *    ya no hay uno mayor, una variante más exigente.
  */
 
+import { groupSessionsThisWeek, type VolumeAdjust } from '../workouts/learned-volume'
 import type { CareZone, ExperienceLevel, Sex, TrainingGoal } from '../profile/types'
 import { adjustToEvidence, MIN_LOADED_REPS, relatedEvidence, roundedWork, type Evidence } from '../workouts/equivalence'
 import { loadsCareZone } from '../workouts/joints'
@@ -290,6 +291,8 @@ export const EASY_EFFORT = 2
 export const REP_PROGRESSION_CAP_FACTOR = 1.6
 
 export type SessionBuildOptions = {
+  /** Series de más o de menos a la semana que le van bien a cada músculo (D-146). */
+  volumeAdjust?: VolumeAdjust
   focus: SessionFocus
   intensity: SessionIntensity
   availableMinutes: number
@@ -1676,6 +1679,45 @@ function selectByPattern(
 const MAX_PER_PATTERN = 2
 
 export function buildSession(options: SessionBuildOptions): PlannedSession {
+  return withLearnedVolume(baseSession(options), options)
+}
+
+/** Series que puede llegar a tener un ejercicio con la serie de más de lo aprendido (D-146). */
+const LEARNED_MAX_SETS = 4
+
+/**
+ * Lo aprendido de cada músculo (D-146), repartido en la semana: con dos series
+ * de más, una en cada una de las dos primeras sesiones que lo trabajan. Solo en
+ * días normales, fuera de la descarga, y la de más solo si cabe en el tiempo.
+ */
+function withLearnedVolume(session: PlannedSession, options: SessionBuildOptions): PlannedSession {
+  const { volumeAdjust = {}, today, history = [], intensity, deload = false, availableMinutes } = options
+  if (!today || deload || intensity === 'ligera' || !FOCUS_STRENGTH_FOCUSES.includes(session.focus)) return session
+  const catalog = options.catalog ?? EXERCISE_CATALOG
+  const already = groupSessionsThisWeek(history, today, catalog)
+  let exercises = [...session.exercises]
+  // El salto se queda como está: es calidad, no volumen (D-033).
+  const works = (item: PlannedExercise, group: MuscleGroup) => {
+    const exercise = catalog.find((candidate) => candidate.id === item.exerciseId)
+    return isMainExercise(item) && exercise !== undefined && exercise.category !== 'pliometria' && exercise.primaryMuscles.includes(group)
+  }
+  const changed = new Set<string>()
+  for (const [group, adjust] of Object.entries(volumeAdjust) as [MuscleGroup, number][]) {
+    if ((already[group] ?? 0) >= Math.abs(adjust)) continue
+    const candidates = exercises.filter((item) => works(item, group) && !changed.has(item.exerciseId))
+    const item = adjust > 0
+      ? candidates.find((candidate) => candidate.sets < LEARNED_MAX_SETS)
+      : candidates.findLast((candidate) => candidate.sets > MIN_SETS)
+    if (!item) continue
+    const next = exercises.map((other) => (other === item ? { ...other, sets: other.sets + Math.sign(adjust) } : other))
+    if (adjust > 0 && estimateMinutes(next) > availableMinutes) continue
+    exercises = next
+    changed.add(item.exerciseId)
+  }
+  return changed.size === 0 ? session : { ...session, exercises, estimatedMinutes: estimateMinutes(exercises) }
+}
+
+function baseSession(options: SessionBuildOptions): PlannedSession {
   // El cardio suave es un solo bloque, sin calentamiento ni series (D-120).
   if (options.focus === 'cardio_suave') return buildCardioSession(options)
   const {

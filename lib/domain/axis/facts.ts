@@ -18,6 +18,7 @@ import { sorenessOfFocus, type SoreFocus } from '../workouts/soreness'
 import { gearToday } from './context'
 import { isMuscleGroup } from './knowledge/muscles'
 import { computeTrainingLoad } from '../workouts/load'
+import { learnedVolume } from '../workouts/learned-volume'
 import { fulfilmentOf, weeklyVolume } from '../workouts/weekly-volume'
 import { latestScan, physiquePlan, PRIORITY_VOLUME_FACTOR } from '../scanner/physique'
 import { FOCUS_BASE_VOLUME_FACTOR, FOCUS_VOLUME_FACTOR, focusPriority } from '../profile/focus-goals'
@@ -183,8 +184,12 @@ export function deriveFacts(context: AxisContext): AxisFacts {
   }
 
   // El entrenamiento solo, sin el deporte (D-108).
+  const volumeCatalog = context.catalog.length > 0 ? context.catalog : EXERCISE_CATALOG
+  const experience = profile?.experience ?? 'intermedio'
+  // Lo que se ha aprendido de cuántas series le van bien (D-146).
+  const volumeAdjust = learnedVolume(recentSessions, dayKey, volumeCatalog, experience, profile?.age)
   const gymFulfilment = Object.fromEntries(
-    weeklyVolume(recentSessions, dayKey, context.catalog.length > 0 ? context.catalog : EXERCISE_CATALOG, profile?.experience ?? 'intermedio').map(
+    weeklyVolume(recentSessions, dayKey, volumeCatalog, experience, volumeAdjust).map(
       (volume) => [volume.group, fulfilmentOf(volume)],
     ),
   ) as Record<MuscleGroup, number>
@@ -244,8 +249,9 @@ export function deriveFacts(context: AxisContext): AxisFacts {
       weeklyVolume(
         recentSessions,
         dayKey,
-        context.catalog.length > 0 ? context.catalog : EXERCISE_CATALOG,
-        profile?.experience ?? 'intermedio',
+        volumeCatalog,
+        experience,
+        volumeAdjust,
       ).map((gym) => {
         // Lo que ya trabajó su deporte esta semana cuenta como series (D-093).
         const volume = { ...gym, sets: gym.sets + (sportSets[gym.group] ?? 0) }
@@ -256,6 +262,7 @@ export function deriveFacts(context: AxisContext): AxisFacts {
       }),
     ) as Record<MuscleGroup, number>,
     gymFulfilment,
+    volumeAdjust,
     legDayDue,
     physique,
     focusGroups,

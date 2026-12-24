@@ -24,6 +24,7 @@
  * 10. La recuperación de hoy sin registrar.
  */
 
+import { learnedVolume } from '../workouts/learned-volume'
 import type { Assessment } from '../assessment/types'
 import type { UserProfile } from '../profile/types'
 import { needsMedicalClearance } from '../profile/screening'
@@ -103,7 +104,7 @@ export function proactiveNote(input: ProactiveInput): ProactiveNote | null {
     if (lastWeek.length > 0) {
       // Las mismas series que enseña Progreso (D-036): solo el entrenamiento.
       const sets = weeklySetTotals(sessions, addDays(monday, -1), catalog, 1)[0].sets
-      const lagging = laggingGroup(weeklyVolume(sessions, addDays(monday, -1), catalog, profile?.experience ?? 'intermedio'))
+      const lagging = laggingGroup(weeklyVolume(sessions, addDays(monday, -1), catalog, profile?.experience ?? 'intermedio', learnedVolume(sessions, addDays(monday, -1), catalog, profile?.experience ?? 'intermedio', profile?.age)))
       return {
         kind: 'weekly_summary',
         text: `La semana pasada: ${lastWeek.length} ${lastWeek.length === 1 ? 'sesión' : 'sesiones'} y ${sets} series.${lagging ? ` Lo que más se quedó atrás: ${MUSCLE_GROUP_LABELS[lagging.group].toLowerCase()}; esta semana lo tengo en cuenta.` : ''}`,
