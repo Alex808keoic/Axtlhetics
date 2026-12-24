@@ -26,6 +26,43 @@ export const GROQ_MAX_COMPLETION_TOKENS = 1000
 
 export const GROQ_TEMPERATURE = 0.4
 
+/**
+ * La forma de la respuesta, en modo estricto (D-153). Con JSON «libre», gpt-oss lo entregaba a veces mal formado y Groq
+ * lo rechazaba con un 400: 2 de 8 peticiones en la prueba real. Solo lo admiten los `gpt-oss`.
+ */
+const REPLY_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['message', 'followUps', 'action'],
+  properties: {
+    message: { type: 'string' },
+    followUps: { type: 'array', items: { type: 'string' } },
+    action: {
+      anyOf: [
+        { type: 'null' },
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['type', 'target'],
+          properties: {
+            type: { type: 'string', enum: ['change_training'] },
+            target: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['type', 'focus'],
+              properties: { type: { type: 'string' }, focus: { type: ['string', 'null'] } },
+            },
+          },
+        },
+      ],
+    },
+  },
+} as const
+
+/** Este modelo tiende a sonar a manual: se le recuerda al final de las instrucciones, solo a él. */
+export const GROQ_STYLE =
+  'Tu voz: frases cortas y palabras de todos los días, como un amigo que entrena con él. Sin tecnicismos («hipertrofia», «glucógeno», «pliométricos», «óptimo») y sin recitar la lista de ejercicios si no te la pide.'
+
 export const groqProvider: LanguageProvider = {
   id: 'groq',
   model: (env) => env.GROQ_MODEL || GROQ_DEFAULT_MODEL,
@@ -39,14 +76,17 @@ export const groqProvider: LanguageProvider = {
    */
   request(request, env) {
     const model = groqProvider.model(env)
+    const gptOss = model.startsWith('openai/gpt-oss')
+    // Reescribir un mensaje (D-028) no lleva voz: se le pide solo el texto.
+    const messages = buildChatMessages(request).map((m, i) => (i === 0 && request.domain.intent !== 'unknown' ? { ...m, content: `${m.content}\n${GROQ_STYLE}` } : m))
     const body: Record<string, unknown> = {
       model,
-      messages: buildChatMessages(request),
+      messages,
       temperature: temperatureFor(request, GROQ_TEMPERATURE),
       max_completion_tokens: GROQ_MAX_COMPLETION_TOKENS,
-      response_format: { type: 'json_object' },
+      response_format: gptOss ? { type: 'json_schema', json_schema: { name: 'axis_reply', strict: true, schema: REPLY_SCHEMA } } : { type: 'json_object' },
     }
-    if (model.startsWith('openai/gpt-oss')) body.reasoning_effort = 'low'
+    if (gptOss) body.reasoning_effort = 'low'
     return {
       url: GROQ_ENDPOINT,
       init: {

@@ -105,7 +105,16 @@ async function main() {
           attempts.push(`${parsed.domain.intent}: ${chars} caracteres, unos ${Math.ceil(chars / 3.6) + 1_000} tokens de 8.000 en Groq`)
           throw new Error('solo medir')
         }
-        const result = await askWithFallback(parsed, env, { log: (a: AttemptLog) => attempts.push(`${a.provider} ${a.outcome} ${(a.durationMs / 1000).toFixed(1)} s ${a.usage?.totalTokens ?? ''}`) })
+        // Solo el código del error (nunca el cuerpo): la app no lo registra y aquí hace falta para entenderlo.
+        const fetchImpl: typeof fetch = async (...args) => {
+          const res = await fetch(...args)
+          if (!res.ok) {
+            const e = ((await res.clone().json().catch(() => null)) as { error?: { code?: unknown } } | null)?.error
+            attempts.push(`HTTP ${res.status} ${typeof e?.code === 'string' ? e.code : ''}`)
+          }
+          return res
+        }
+        const result = await askWithFallback(parsed, env, { fetchImpl, log: (a: AttemptLog) => attempts.push(`${a.provider} ${a.outcome} ${(a.durationMs / 1000).toFixed(1)} s ${a.usage?.totalTokens ?? ''}`) })
         if (!result.ok) throw new Error(result.code)
         return parseAiResponse({ text: result.message, action: result.action, followUps: result.followUps })
       },

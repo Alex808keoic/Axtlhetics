@@ -20,7 +20,7 @@ const briefing = {
 /** Una pregunta de cada tema, como la escribiría una persona. */
 const QUESTIONS: Record<string, string> = {
   crecimiento: '¿Las pesas frenan el crecimiento?', 'creatina-menor': '¿Me conviene la creatina?', 'creatina-adulto': '¿Me conviene la creatina?', cafeina: '¿Es malo tomar una bebida energética?',
-  'proteina-polvo': '¿Sirven los batidos?', 'comer-antes': '¿Qué como antes de un partido?', 'comer-despues': '¿Qué como después de entrenar?', 'ganar-musculo': '¿Cómo gano músculo?',
+  'proteina-polvo': '¿Sirven los batidos?', 'comer-antes': '¿Qué como antes de un partido?', 'comer-despues': '¿Qué como después de entrenar?', 'zona-que-no-crece': 'No me crecen los brazos, ¿qué hago?', 'ganar-musculo': '¿Cómo gano músculo?',
   estancado: '¿Por qué no progreso?', 'al-fallo': '¿Es bueno llegar al fallo?', fuerza: '¿Cómo gano fuerza?', 'series-descanso': '¿Cuánto debo descansar entre series?', saltar: '¿Cómo salto más?',
   velocidad: '¿Cómo mejoro mi velocidad?', aguante: '¿Cómo mejoro mi resistencia?', 'dia-partido': '¿Es malo estar nervioso en un partido?', 'tecnica-dominada': '¿Cómo consigo mi primera dominada?',
   'tecnica-flexion': '¿Cómo mejoro las flexiones?', 'tecnica-sentadilla': '¿Es malo levantar los talones en la sentadilla?', 'tecnica-bisagra': '¿Cómo mejoro el peso muerto?', 'tecnica-remo': '¿Cómo mejoro el remo?',

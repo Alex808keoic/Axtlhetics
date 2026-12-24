@@ -70,6 +70,11 @@ export const KNOWLEDGE_CARDS: readonly KnowledgeCard[] = [
     text: 'Después, una comida normal con proteína e hidratos: arroz con pollo, tortilla con pan, lentejas, yogur con fruta. No hay que correr a comer en cuanto acabas: cuenta más lo que se come en todo el día. También beber y dormir bien esa noche.',
   },
   {
+    id: 'zona-que-no-crece',
+    about: /\bno (me |le )?crec\w+\b.*\b(brazos?|biceps|triceps|pecho|espalda|hombros?|piernas?|gluteos?|gemelos?|musculos?)\b|\bmas (brazos?|biceps|triceps|pecho|espalda|hombros?|gluteos?)\b/,
+    text: 'Una zona que no crece suele pedir tres cosas: trabajo directo un par de veces por semana, ir subiendo poco a poco repeticiones o peso, y comer suficiente. En los brazos cuentan los remos y las flexiones, pero hace falta además algo directo para bíceps y para tríceps, que es la parte más grande del brazo. Mejor los mismos ejercicios unas semanas que cambiar cada vez.',
+  },
+  {
     id: 'ganar-musculo',
     about: /\b(gan\w+|aument\w+|sac\w+|coger|crear)\b.*\b(musculos?|muscular|masa|peso|volumen|brazos?|pecho|espalda|piernas?|gluteos?)\b|\bmasa muscular\b|\bponerme (fuerte|grande)\b/,
     text: 'El músculo crece con tres cosas a la vez: entrenar cada zona varias veces por semana, ir a un poco más con el tiempo (una repetición o algo más de peso) y comer suficiente con proteína en cada comida. Las series cuentan cuando acaban cerca del límite, sin llegar siempre a fallar. Se nota en meses, no en días.',

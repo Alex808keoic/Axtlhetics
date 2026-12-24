@@ -273,3 +273,9 @@ test('se leen el finish_reason y el consumo, solo como números', () => {
   assert.deepEqual(sinDatos.usage, { promptTokens: null, completionTokens: null, totalTokens: null, neurons: null })
   assert.equal(readChatCompletion({ choices: [] }).usage, null)
 })
+
+test('D-153: «Tocas tren superior» se lee «Te toca»', () => {
+  assert.equal(parseModelText('{"message":"Tocas entrenar el tren superior."}')?.message, 'Te toca entrenar el tren superior.')
+  assert.equal(parseModelText('{"message":"Sí. Hoy tocas tren superior."}')?.message, 'Sí. Hoy te toca tren superior.')
+  assert.equal(parseModelText('{"message":"Si tocas la barra con el pecho, mejor."}')?.message, 'Si tocas la barra con el pecho, mejor.')
+})

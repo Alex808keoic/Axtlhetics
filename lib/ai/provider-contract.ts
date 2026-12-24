@@ -264,10 +264,17 @@ export function parseModelText(modelText: string): { message: string; action: un
   if (typeof parsed !== 'object' || parsed === null) return null
 
   const raw = parsed as Record<string, unknown>
-  const message = typeof raw.message === 'string' ? raw.message.trim() : ''
+  const message = typeof raw.message === 'string' ? fixTocas(raw.message.trim()) : ''
   if (message.length === 0) return null
 
   return { message, action: raw.action ?? null, followUps: readFollowUps(raw.followUps) }
+}
+
+/** «Tocas tren superior» (D-153): el modelo gratuito conjuga así «te toca». */
+export function fixTocas(text: string): string {
+  return text.replace(/\b(te )?(t)ocas(?= (entrenar|hacer|descansar|tren|fuerza|movilidad|piernas?|sesi[oó]n|recuperaci[oó]n)\b)/gi, (_, _te, t: string, _next, at: number) =>
+    (t === 'T' || at === 0 ? 'Te toca' : 'te toca'),
+  )
 }
 
 /** Rescata el primer objeto JSON del texto, aunque venga dentro de ```json. */

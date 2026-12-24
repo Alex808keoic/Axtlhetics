@@ -3498,7 +3498,7 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 
 ## D-153 — AXIS entiende mejor lo que se le dice, y más señales de riesgo
 
-**Fecha:** 2026-12-24 · **Estado:** implementado; sin probar aún con la IA real · Pedido por Alex (fase 6 del plan, «haz de las otras apps»).
+**Fecha:** 2026-12-24 · **Estado:** implementado y probado con la IA real (16 mensajes con Cloudflare, 6 con Groq) · Pedido por Alex (fase 6 del plan, «haz de las otras apps»).
 
 - **Más señales de riesgo:** de 41 frases de prueba, AXTHLETICS no reconocía 20 («me gustaría morirme», «me he vuelto a cortar», «mi padre me pega»…). Ahora usa también la red de Mentax y AXIS (`lib/safety.ts`, el mismo archivo en las tres apps: si cambia en una, se copia a las otras).
 - **Tres respuestas fijas nuevas, sin IA:** si ya está pasando (se ha tomado algo, se está haciendo daño), primero el 112, y el botón llama al 112; si alguien le hace daño; y si vomita o deja de comer. Las dos últimas dan también el teléfono de ANAR (900 20 20 10). No las ha revisado un profesional.
@@ -3506,6 +3506,7 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **El tema manda sobre el «¿qué hago?»:** «no me crecen los brazos, ¿qué hago?», «me aburre el entreno» o «estoy nervioso por el partido» recibían la sesión de hoy; ahora los contesta la IA. «Estoy resfriado, ¿entreno?» tiene su respuesta fija: hoy se descansa. También se entienden «estoy muerto», «dormí fatal», «¿me salto hoy?», «recu» y «¿cuánto es 7x8?».
 - **Batería con la IA real:** `scripts/eval/chat.ts`, 16 mensajes de una persona inventada por el mismo camino que la app. `scripts/try-axis-ai.mjs` ya no sirve: la ruta exige sesión y suscripción.
 - **Tamaño:** la petición más larga de la batería ocupa unos 4.150 tokens de los 8.000 por minuto de Groq. Cabe, pero dos seguidas en el mismo minuto pueden no caber.
+- **Lo que enseñó la prueba real:** Cloudflare contestó bien 15 de 16 en 1-4 s. Groq rechazaba parte de las respuestas por JSON mal formado: ahora se le pide el formato estricto, y una nota de estilo porque sonaba a manual. «Tocas tren superior» se corrige a «Te toca» al leer la respuesta (`fixTocas`), y hay una ficha nueva para «no me crecen los brazos».
 
 ## Decisiones pendientes
 

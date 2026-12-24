@@ -288,11 +288,11 @@ test('llama a Groq con el modelo, la credencial en cabecera y el formato de chat
       const sent = JSON.parse(String(request.init.body))
       assert.equal(sent.model, GROQ_DEFAULT_MODEL)
       assert.equal(sent.messages[0].role, 'system')
-      assert.equal(sent.messages[0].content, 'Eres AXIS.')
+      assert.ok(sent.messages[0].content.startsWith('Eres AXIS.'))
       assert.equal(sent.messages[1].role, 'user')
       assert.match(sent.messages[1].content, /"question":"¿Por qué no piernas hoy\?"/)
       assert.match(sent.messages[1].content, /"domain":\{"text":"Porque hoy tienes baloncesto\."/)
-      assert.deepEqual(sent.response_format, { type: 'json_object' })
+      assert.equal(sent.response_format.type, 'json_schema')
     },
   )
 })

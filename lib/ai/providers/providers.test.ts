@@ -102,7 +102,11 @@ test('Groq mantiene su petición: endpoint, clave en cabecera, JSON y razonamien
   assert.equal(sent.model, GROQ_DEFAULT_MODEL)
   assert.equal(sent.temperature, VOICE_TEMPERATURE)
   assert.equal(sent.max_completion_tokens, GROQ_MAX_COMPLETION_TOKENS)
-  assert.deepEqual(sent.response_format, { type: 'json_object' })
+  // Formato estricto (D-153): con JSON libre, Groq rechazaba una de cada cuatro.
+  const format = sent.response_format as { type: string; json_schema: { strict: boolean; schema: { required: string[] } } }
+  assert.equal(format.type, 'json_schema')
+  assert.equal(format.json_schema.strict, true)
+  assert.deepEqual(format.json_schema.schema.required, ['message', 'followUps', 'action'])
   assert.equal(sent.reasoning_effort, 'low', 'los gpt-oss razonan: se pide el mínimo')
   assert.equal('chat_template_kwargs' in sent, false)
 })
@@ -110,6 +114,7 @@ test('Groq mantiene su petición: endpoint, clave en cabecera, JSON y razonamien
 test('el esfuerzo de razonamiento solo se pide a los modelos que lo admiten', () => {
   const para = (model: string) => body(groqProvider.request(request, { GROQ_API_KEY: 'k', GROQ_MODEL: model }).init)
   assert.equal('reasoning_effort' in para('llama-3.1-8b-instant'), false)
+  assert.deepEqual(para('llama-3.1-8b-instant').response_format, { type: 'json_object' })
   assert.equal(para('openai/gpt-oss-20b').reasoning_effort, 'low')
 })
 
