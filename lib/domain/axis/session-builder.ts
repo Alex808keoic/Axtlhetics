@@ -1352,7 +1352,8 @@ function fromCapacity(
 
   const heavier = nextLoad(loads, lastWeight)
   const enough = lastReps >= cap ? baseReps - 2 * step : baseReps
-  if (heavier !== null && at(heavier) >= Math.max(1, enough)) return { reps: Math.min(at(heavier), cap), weightKg: heavier }
+  // Al subir de peso, nunca una o dos repeticiones sueltas (D-150): tres, aunque queden justas la primera vez.
+  if (heavier !== null && at(heavier) >= Math.max(1, enough)) return { reps: clamp(at(heavier), MIN_VIABLE_REPS, cap), weightKg: heavier }
 
   if (at(lastWeight) >= Math.max(1, Math.min(baseReps, lastReps) - step)) {
     // Con el mismo peso solo si la serie medida fue con ese peso: si no, la estimación manda.

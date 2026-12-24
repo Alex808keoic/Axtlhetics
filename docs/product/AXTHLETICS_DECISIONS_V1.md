@@ -3467,6 +3467,15 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Cómo lo usa:** un día así no es día fuerte y va una serie menos en dos ejercicios como mucho. Nunca añade nada, no toca los días ligeros ni la descarga y las reglas de seguridad van antes. Se explica en el motivo del día y en Recuperación.
 - **Límite:** es una relación, no una causa, y así se dice.
 
+## D-150 — Recordar qué ejercicios te funcionan
+
+**Fecha:** 2026-12-24 · **Estado:** implementado · Pedido por Alex (punto 4 de «súper listo»). **Amplía** D-037 y D-057.
+
+- **Los que funcionan** (`lib/domain/workouts/exercise-fit.ts`): hechos 3 veces o más en 60 días, que salen enteros (75 %) y en los que ha mejorado un 5 %. Al empezar un bloque, uno de ellos repite como principal (dos en cuerpo completo); el resto rota, para no hacer siempre lo mismo. Los días suaves no lo usan.
+- **Los que no van contigo:** cambiados en dos entrenos o más en 90 días por molestias, porque no gustan o «otro motivo». Cuentan como los que no gustan: no entran mientras haya alternativas. Cambiar por material o por dificultad no cuenta. Se perdona si se vuelve a hacer entero, y caduca solo.
+- **Dónde se ve:** los primeros, bajo «Tu fuerza»; los segundos, en Perfil, «Ejercicios que evito».
+- **Encontrado por el examen (D-148):** al subir de peso podía pedir una sola repetición. Ahora, tres como mínimo.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

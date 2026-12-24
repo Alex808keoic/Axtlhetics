@@ -11,6 +11,7 @@ import { isFirstCompletedTest } from '@/lib/domain/assessment/targets'
 import { formatShortDate } from '@/lib/domain/shared/dates'
 import { safeDivide } from '@/lib/domain/shared/ids'
 import { EXERCISE_CATALOG, findExercise } from '@/lib/domain/workouts/catalog'
+import { describeFitting, fittingExercises } from '@/lib/domain/workouts/exercise-fit'
 import { exerciseHistory, oneRepMaxHistory, trainedExercises, weeklySetTotals } from '@/lib/domain/workouts/progress'
 import { TARGET_STATUS_LABELS, targetProgress } from '@/lib/domain/workouts/targets'
 import { useAxtlhetics } from '@/lib/state/store'
@@ -29,6 +30,8 @@ import { cn } from '@/lib/utils'
 export function ProgressSection() {
   const { profile, sessions, today, assessments } = useAxtlhetics()
   const targets = profile?.targets ?? []
+  // Lo que mejora y le sale (D-150).
+  const fitting = describeFitting(fittingExercises(sessions, today, EXERCISE_CATALOG))
   const exercises = trainedExercises(sessions, EXERCISE_CATALOG)
   const [exerciseId, setExerciseId] = useState<string | null>(null)
   const chosen = exercises.find((exercise) => exercise.id === exerciseId) ?? exercises[0] ?? null
@@ -133,6 +136,8 @@ export function ProgressSection() {
       ) : (
         <EmptyNote>Completa un entrenamiento y aquí verás cómo mejora cada ejercicio.</EmptyNote>
       )}
+
+      {fitting && <p className="mt-3 text-footnote text-muted-foreground text-pretty">{fitting}</p>}
 
       {/* Series por semana */}
       <p className="mt-9 mb-3 text-subhead font-semibold">Series por semana</p>

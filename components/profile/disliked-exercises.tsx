@@ -1,6 +1,7 @@
 'use client'
 
 import { EXERCISE_CATALOG, findExercise } from '@/lib/domain/workouts/catalog'
+import { repeatedlyChanged } from '@/lib/domain/workouts/exercise-fit'
 import { frequentlySkipped } from '@/lib/domain/workouts/history'
 import { useAxtlhetics } from '@/lib/state/store'
 
@@ -13,7 +14,9 @@ export function DislikedExercises() {
   const { profile, sessions, today, setExerciseDisliked } = useAxtlhetics()
   const told = profile?.dislikedExercises ?? []
   const skipped = frequentlySkipped(sessions, today, EXERCISE_CATALOG).filter((id) => !told.includes(id))
-  if (told.length === 0 && skipped.length === 0) return null
+  // Lo que cambia una y otra vez por algo suyo (D-150).
+  const changed = repeatedlyChanged(sessions, today, EXERCISE_CATALOG).filter((id) => !told.includes(id) && !skipped.includes(id))
+  if (told.length === 0 && skipped.length === 0 && changed.length === 0) return null
 
   return (
     <>
@@ -36,11 +39,11 @@ export function DislikedExercises() {
             </button>
           </li>
         ))}
-        {skipped.map((id) => (
+        {[...skipped, ...changed].map((id) => (
           <li key={id} className="flex min-h-11 items-center gap-3 py-2">
             <span className="flex-1">
               <span className="block text-callout font-medium">{findExercise(id)?.name ?? id}</span>
-              <span className="block text-caption text-muted-foreground">Lo has saltado varias veces este mes</span>
+              <span className="block text-caption text-muted-foreground">{changed.includes(id) ? 'Lo has cambiado varias veces' : 'Lo has saltado varias veces este mes'}</span>
             </span>
           </li>
         ))}

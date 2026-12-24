@@ -11,6 +11,7 @@ import { EXERCISE_CATALOG, exercisesForFocus, isAvailable } from '../workouts/ca
 import { gearToday } from './context'
 import { deloadReason, describeDeloadReason, isDeloadWeek, type DeloadReason } from '../workouts/deload'
 import { blockAnchors } from '../workouts/blocks'
+import { openingAnchors, repeatedlyChanged } from '../workouts/exercise-fit'
 import { JUMP_SPORT_TERMS } from './knowledge/sports'
 import { sportProfileFor } from './knowledge/sport-profiles'
 import { planSummary, type PhysiquePlan } from '../scanner/physique'
@@ -557,7 +558,7 @@ function planSession(
     // Hoy se cumple algo que le pasa factura (D-149).
     easeSets: facts.effectToday != null,
     // Los principales del bloque abren la sesión (D-057).
-    anchorExerciseIds: blockAnchors(context.recentSessions, context.dayKey, focus, catalog),
+    anchorExerciseIds: anchorsFor(context, focus, intensity, catalog),
     // Lo que el escaneo pide (D-041).
     warmupExtras: facts.physique?.warmupExtras ?? [],
     // Lo que prepara para su deporte (D-093).
@@ -577,12 +578,20 @@ function planSession(
     // El nivel que el usuario eligió en cada familia (D-065).
     // El test fija desde qué variante se parte; lo elegido a mano manda (D-106, D-065).
     exerciseLevels: { ...levelsFromAssessments(context.assessments ?? [], catalog), ...(context.profile?.exerciseLevels ?? {}) },
-    // Lo que no gusta: lo dicho y lo que se salta a menudo (D-037).
+    // Lo que no gusta: lo dicho, lo que se salta a menudo (D-037) y lo que siempre cambia (D-150).
     dislikedExerciseIds: [
       ...(context.profile?.dislikedExercises ?? []),
-      ...frequentlySkipped(context.recentSessions, context.dayKey, context.catalog.length > 0 ? context.catalog : EXERCISE_CATALOG),
+      ...frequentlySkipped(context.recentSessions, context.dayKey, catalog),
+      ...repeatedlyChanged(context.recentSessions, context.dayKey, catalog),
     ],
   })
+}
+
+/** Los principales del bloque (D-057) o, al empezar uno, lo que mejor le funciona (D-150). */
+function anchorsFor(context: AxisContext, focus: SessionFocus, intensity: SessionIntensity, catalog: AxisContext['catalog']): string[] {
+  const anchors = blockAnchors(context.recentSessions, context.dayKey, focus, catalog)
+  // Un día suave no abre bloque (D-098): ahí se varía.
+  return anchors.length > 0 || intensity === 'ligera' ? anchors : openingAnchors(context.recentSessions, context.dayKey, focus, catalog)
 }
 
 /**
