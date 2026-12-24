@@ -143,6 +143,16 @@ export const ACTIVITY_INTENSITY_LABELS: Record<ActivityIntensity, string> = {
  *   haberlo. `weekday` se mantiene igual al día de la semana de `date`, pero
  *   quien manda es la fecha.
  */
+/** Cuánto se hizo de una actividad y cómo de dura fue (D-147). */
+export type SportAmount = 'nada' | 'rato' | 'entero'
+export type SportEffort = 'suave' | 'normal' | 'duro'
+export type SportLog = {
+  dayKey: DayKey
+  amount: SportAmount
+  /** `null` solo si no fue. */
+  effort: SportEffort | null
+}
+
 export type ScheduledActivity = {
   id: string
   name: string
@@ -178,6 +188,8 @@ export type ScheduledActivity = {
    * ninguno. Se marcan para esta semana y la siguiente.
    */
   skippedDates?: DayKey[]
+  /** Cómo fue de verdad, por día (D-147). Ausente: manda la intensidad de siempre. */
+  logs?: SportLog[]
   createdAt: string
   updatedAt: string
 }
@@ -351,6 +363,16 @@ export function isDatedActivity(
  * contar sin que nadie lo borre. Una recurrente, cada semana en su `weekday`.
  */
 export function activityOccursOn(
+  activity: Pick<ScheduledActivity, 'weekday' | 'date' | 'skippedDates' | 'logs'>,
+  dayKey: DayKey,
+): boolean {
+  // Ese día no fue (D-147).
+  if (activity.logs?.some((log) => log.dayKey === dayKey && log.amount === 'nada')) return false
+  return activityScheduledOn(activity, dayKey)
+}
+
+/** Si ese día estaba en el calendario, se fuera o no. */
+export function activityScheduledOn(
   activity: Pick<ScheduledActivity, 'weekday' | 'date' | 'skippedDates'>,
   dayKey: DayKey,
 ): boolean {
@@ -446,6 +468,12 @@ export function isUserProfile(value: unknown): value is UserProfile {
   return isIsoDate(value.createdAt) && isIsoDate(value.updatedAt)
 }
 
+function isSportLog(value: unknown): value is SportLog {
+  if (!isRecord(value) || !isDayKey(value.dayKey)) return false
+  if (value.amount === 'nada') return value.effort === null
+  return isOneOf(value.amount, ['rato', 'entero'] as const) && isOneOf(value.effort, ['suave', 'normal', 'duro'] as const)
+}
+
 export function isScheduledActivity(value: unknown): value is ScheduledActivity {
   if (!isRecord(value)) return false
   if (typeof value.id !== 'string' || typeof value.name !== 'string') return false
@@ -459,5 +487,6 @@ export function isScheduledActivity(value: unknown): value is ScheduledActivity 
   }
   if (value.sportId !== undefined && typeof value.sportId !== 'string') return false
   if (value.skippedDates !== undefined && !isArrayOf(value.skippedDates, isDayKey)) return false
+  if (value.logs !== undefined && !isArrayOf(value.logs, isSportLog)) return false
   return isIsoDate(value.createdAt) && isIsoDate(value.updatedAt)
 }

@@ -3435,6 +3435,15 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Dónde se nota:** en el objetivo semanal (zona del día, lo atrasado, Entrenamiento, revisión de la semana) y en la sesión: una serie más o menos en ese músculo, en las primeras sesiones de la semana que lo trabajan. La de más, solo si cabe en el tiempo.
 - **Se explica** debajo de «Series por músculo». Sin almacén nuevo: sale del historial.
 
+## D-147 — ¿Cómo fue el baloncesto?
+
+**Fecha:** 2026-12-24 · **Estado:** implementada · Pedida por Alex (punto 3 de «súper listo»). **Amplía** D-089, D-093 y D-112: el motor usaba siempre la intensidad del calendario.
+
+- **Qué pregunta:** «¿Cuánto hiciste?» (No fui, Un rato, Entero) y «¿Cómo de duro fue?» (Suave, Normal, Muy duro). Sale en Inicio cuando falta por contar y en Recuperación, donde se puede corregir. Lo de hoy, cuando ya ha terminado; si no tiene hora, al día siguiente. Lo que se dijo que no ocurría no se pregunta.
+- **Qué cambia:** ese día cuenta con la intensidad real (`asPlayed`). Entero: suave → baja, normal → media, muy duro → alta. Un rato: baja, y media si fue muy duro. «No fui» es como si no hubiera habido. Afecta a lo cansado de ayer, las series que suma el deporte en la semana y los minutos activos (un rato, la mitad).
+- **Solo ese día:** el calendario no cambia y, sin contestar, todo sigue como antes.
+- **Se guarda** en la actividad (`ScheduledActivity.logs`, opcional, 28 días): sin migración y dentro de la copia de seguridad, que lo valida.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

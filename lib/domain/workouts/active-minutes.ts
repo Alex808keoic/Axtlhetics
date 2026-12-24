@@ -21,6 +21,7 @@
  * con ella.
  */
 
+import { sportLogOn } from '../profile/sport-log'
 import { activityOccursOn, type ScheduledActivity } from '../profile/types'
 import { addDays, daysBetween, startOfWeek, type DayKey } from '../shared/dates'
 import type { WorkoutSession } from './types'
@@ -87,7 +88,9 @@ export function weekActiveMinutes(input: {
       }
       // La de hoy, solo si ya ha terminado.
       if (day === today && endMinute > nowMinute) continue
-      sportMinutes += endMinute - startMinute
+      // De un rato, la mitad del horario (D-147).
+      const share = sportLogOn(activity, day)?.amount === 'rato' ? 0.5 : 1
+      sportMinutes += Math.round((endMinute - startMinute) * share)
     }
   }
 

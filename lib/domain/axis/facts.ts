@@ -6,6 +6,7 @@
  */
 
 import { assessmentDayFacts } from './assessment'
+import { asPlayed } from '../profile/sport-log'
 import { activityOccursOn, isAvailableOn } from '../profile/types'
 import { addDays, daysBetween, startOfWeek, weekdayOfKey, type DayKey } from '../shared/dates'
 import { computeRecoveryScore } from '../recovery/score'
@@ -107,7 +108,7 @@ export function deriveFacts(context: AxisContext): AxisFacts {
   // es el que condiciona la decisión. Un partido con fecha solo cuenta su día
   // (D-018).
   const tomorrowKey = addDays(dayKey, 1)
-  const todayActivities = vigentes.filter((activity) => activityOccursOn(activity, dayKey))
+  const todayActivities = vigentes.filter((activity) => activityOccursOn(activity, dayKey)).map((activity) => asPlayed(activity, dayKey))
   const tomorrowActivities = vigentes.filter((activity) => activityOccursOn(activity, tomorrowKey))
 
   const todayActivity = hardest(todayActivities)
@@ -116,7 +117,8 @@ export function deriveFacts(context: AxisContext): AxisFacts {
   // Lo que cargó el deporte de ayer sigue cansado hoy (D-089), salvo que no se jugara.
   const yesterdayKey = addDays(dayKey, -1)
   const cancelledYesterday = new Set((context.cancelledYesterday ?? []).map((name) => name.toLowerCase()))
-  const yesterdayDemanding = activities.filter(
+  // Con la intensidad que tuvo de verdad, si se contó (D-147).
+  const yesterdayDemanding = activities.map((activity) => asPlayed(activity, yesterdayKey)).filter(
     (activity) =>
       activityOccursOn(activity, yesterdayKey) && activity.intensity !== 'baja' && !cancelledYesterday.has(activity.name.toLowerCase()),
   )
@@ -131,7 +133,7 @@ export function deriveFacts(context: AxisContext): AxisFacts {
   for (let ago = 1; ago <= RECENT_HISTORY_DAYS; ago++) {
     const day = addDays(dayKey, -ago)
     for (const activity of activities) {
-      if (!activityOccursOn(activity, day) || activity.intensity === 'baja') continue
+      if (!activityOccursOn(activity, day) || asPlayed(activity, day).intensity === 'baja') continue
       if (ago === 1 && cancelledYesterday.has(activity.name.toLowerCase())) continue
       if (!recentSportNames.includes(activity.name)) recentSportNames.push(activity.name)
       for (const group of activity.loadsMuscleGroups.filter(isMuscleGroup)) {
@@ -339,7 +341,7 @@ export function sportSetsThisWeek(
     for (const activity of activities) {
       if (!activityOccursOn(activity, day)) continue
       if (day === yesterday && cancelledYesterday.has(activity.name.toLowerCase())) continue
-      const value = SPORT_SETS_BY_INTENSITY[activity.intensity] ?? 0
+      const value = SPORT_SETS_BY_INTENSITY[asPlayed(activity, day).intensity] ?? 0
       for (const group of activity.loadsMuscleGroups.filter(isMuscleGroup)) sets[group] = (sets[group] ?? 0) + value
     }
   }

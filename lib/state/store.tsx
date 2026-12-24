@@ -66,6 +66,8 @@ import {
 } from '../domain/profile/types'
 import { CARE_ZONE_LABELS, PRIMARY_PROFILE_ID, type CareZone } from '../domain/profile/types'
 import { withSkippedDay } from '../domain/profile/skips'
+import { loggableSports as loggableSportsIn, withSportLog, type LoggableSport } from '../domain/profile/sport-log'
+import type { SportLog } from '../domain/profile/types'
 import { withSportKnowledge } from '../domain/profile/sport-knowledge'
 import { createHealthNoteReader, type HealthReading } from '../domain/profile/health-note'
 import { createFocusReader, type FocusReading } from '../domain/profile/focus-reading'
@@ -311,6 +313,10 @@ type AxtlheticsStore = {
   removeActivity(id: string): Promise<void>
   /** «Ese día no hay» (D-112): marca o desmarca un día de una actividad semanal, de hoy a la semana que viene. */
   setActivitySkipped(id: string, day: DayKey, skipped: boolean): Promise<void>
+  /** El deporte de hoy (si ya acabó) y de ayer, contado o por contar (D-147). */
+  loggableSports: LoggableSport[]
+  /** Cómo fue de verdad un deporte de hoy o de ayer (D-147). */
+  logSport(id: string, log: SportLog): Promise<void>
 
   updateRecovery(patch: Partial<Omit<RecoveryInputs, 'dayKey' | 'updatedAt'>>): Promise<void>
   toggleHydrationGlass(index: number): Promise<void>
@@ -1117,6 +1123,36 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       }
     },
     [activities, today],
+  )
+
+  const logSport = useCallback(
+    async (id: string, log: SportLog) => {
+      const current = activities.find((activity) => activity.id === id)
+      const updated = current ? withSportLog(current, log, today, nowIso()) : null
+      if (!updated) return
+      setActivities((list) => sortActivities(list.map((activity) => (activity.id === id ? updated : activity))))
+      try {
+        await getRepositories().activities.save(updated)
+      } catch {
+        setError('No se pudo guardar cómo fue.')
+      }
+    },
+    [activities, today],
+  )
+
+  // Sale del mismo contexto que la decisión: misma hora y lo que se dijo que no ocurría.
+  const loggableSports = useMemo<LoggableSport[]>(
+    () =>
+      axisContext
+        ? loggableSportsIn({
+            activities: axisContext.activities,
+            today: axisContext.dayKey,
+            nowMinute: axisContext.minuteOfDay,
+            cancelledToday: axisContext.cancelledToday,
+            cancelledYesterday: axisContext.cancelledYesterday,
+          })
+        : [],
+    [axisContext],
   )
 
   const removeActivity = useCallback(async (id: string) => {
@@ -2123,6 +2159,8 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       updateActivity,
       removeActivity,
       setActivitySkipped,
+      loggableSports,
+      logSport,
       updateRecovery,
       toggleHydrationGlass,
       toggleSoreMuscle,
@@ -2224,6 +2262,8 @@ export function AxtlheticsProvider({ children }: { children: ReactNode }) {
       updateActivity,
       removeActivity,
       setActivitySkipped,
+      loggableSports,
+      logSport,
       updateRecovery,
       toggleHydrationGlass,
       toggleSoreMuscle,

@@ -8,6 +8,7 @@ import { ScalePicker } from '@/components/recovery/scale-picker'
 import { SorenessCard } from '@/components/recovery/soreness-card'
 import { CATEGORY_TILE, type CategoryTone } from '@/components/category-tone'
 import { BAND_COLOR, BAND_HEADLINE, BAND_TONE } from '@/components/recovery-band'
+import { SportLogCards } from '@/components/sport-log-card'
 import { SectionHeader } from '@/components/section-header'
 import { useCountUp } from '@/components/use-count-up'
 import type { RecoveryFactorKey, Scale5 } from '@/lib/domain/recovery/types'
@@ -200,6 +201,9 @@ export function RecuperacionScreen() {
 
       {/* Agujetas (D-117): su propio módulo, con el cuerpo al desplegarlo. */}
       <SorenessCard index={SCALE_ORDER.length + 1} />
+
+      {/* Cómo fue el deporte de hoy o de ayer (D-147), también para corregirlo. */}
+      <SportLogCards className="mt-3" />
       </div>
 
       {/* Hidratación: su propio módulo, con la cuenta arriba y los vasos a lo ancho. */}

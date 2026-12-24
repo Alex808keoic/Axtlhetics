@@ -16,6 +16,7 @@ import {
 } from '@/components/recovery-band'
 import { CATEGORY_TILE, type CategoryTone } from '@/components/category-tone'
 import { useCountUp } from '@/components/use-count-up'
+import { SportLogCards } from '@/components/sport-log-card'
 import { WeeklyActivity } from '@/components/weekly-activity'
 import type { AxisRecommendationType } from '@/lib/domain/axis/types'
 import { isTrainingRecommendation } from '@/lib/domain/axis/types'
@@ -212,6 +213,9 @@ export function InicioScreen({
           <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-axis-ink/60" />
         </button>
       )}
+
+      {/* Cómo fue el deporte (D-147): solo lo que falta por contar. */}
+      <SportLogCards pendingOnly className="mt-3" />
       </div>
 
       <div className="lg:[&>*:first-child]:mt-0">

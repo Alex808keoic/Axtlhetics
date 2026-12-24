@@ -429,6 +429,8 @@ Weekly basics (D-142, D-143, D-144): strength sessions make sure of core (2 days
 
 Learned volume (D-146, `lib/domain/workouts/learned-volume.ts`): weekly set targets per muscle are corrected from the user's own history in fixed, closed 3-week windows (+1/-1 set, capped, tighter for minors); derived, never stored. Always pass `facts.volumeAdjust` (or `learnedVolume(...)`) to `weeklyVolume`.
 
+Sport as played (D-147, `lib/domain/profile/sport-log.ts`): `ScheduledActivity.logs` holds how a past day really went. For past or present days read intensity through `asPlayed(activity, day)`, never `activity.intensity`; `activityOccursOn` is false when the user did not go, `activityScheduledOn` ignores that.
+
 In-workout AXIS chat (D-104, `lib/domain/axis/workout-chat.ts`, `components/workout/workout-chat.tsx`): written chat opened from the AXIS button in the workout bar. The deterministic layer decides (`understandInWorkout` → `answerInWorkout`): swap offers (D-095 alternatives as buttons, nothing changes until tapped), notes applied directly (`ActiveWorkout.notes` → `WorkoutSession.notes`), stop on red flags. Only `other` goes to the free AI with the workout as briefing; `acceptWorkoutAiText` drops long replies or invented numbers.
 
 Assessment report (D-105, `lib/domain/assessment/report.ts`): each protocol test carries a `guide` (valid cues + stop rule) shown with the exercise figure; `diagnoseAssessment` maps results to four orientative levels (inicial/base/bueno/muy bueno, thresholds in the file and in D-105) with strengths, focus and row asymmetry; `progressReport` compares each test with the first comparable one. No percentages or global score.
