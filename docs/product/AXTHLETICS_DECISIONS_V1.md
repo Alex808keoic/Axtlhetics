@@ -3444,6 +3444,18 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Solo ese día:** el calendario no cambia y, sin contestar, todo sigue como antes.
 - **Se guarda** en la actividad (`ScheduledActivity.logs`, opcional, 28 días): sin migración y dentro de la copia de seguridad, que lo valida.
 
+## D-148 — El examen del entrenador: 30 personas, ocho semanas
+
+**Fecha:** 2026-12-24 · **Estado:** implementado · Pedido por Alex (punto 7 de «súper listo»). **Amplía** el test de D-106 (4 personas, 4 semanas).
+
+- **Qué es** (`lib/domain/axis/exam/`): 30 personas inventadas (de 13 a 72 años; con y sin material, deporte, molestias; que mejoran, se estancan o llegan siempre cansadas) hacen durante ocho semanas lo que AXIS propone. Un test por persona dice en una frase qué falló y a quién.
+- **Qué vigila:** material y pesos que tiene, zonas a cuidar, tiempo, días y tope semanal, piernas la víspera de un deporte exigente, repeticiones y series con sentido, empuje, tirón, pierna y abdominales cada dos semanas, que no se repita la sesión, que haya descarga y que progrese quien puede.
+- **Lo que encontró y se corrigió:**
+  - Con sesiones de menos de 40 minutos no salían abdominales nunca: ahora, una vez cada siete días, ocupan el sitio de lo ya hecho dos veces. **Cambia** D-073.
+  - Con tres ejercicios, los principales del bloque llenaban la sesión y era siempre la misma: uno queda libre para rotar.
+  - No se pasa a una variante de la que apenas saldrían una o dos repeticiones; un salto no baja de tres; ningún ejercicio pasa de 30.
+- **Para quien cambie el motor:** una regla nueva de entrenador se añade a `faultsOf`; un caso real que falle, a `PEOPLE`.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

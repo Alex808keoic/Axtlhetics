@@ -466,12 +466,16 @@ test('con el tiempo salen todos los ejercicios de dificultad equivalente: ningun
 })
 
 test('en cuerpo completo corto van los compuestos: pierna, empuje y tirón antes que el core (D-073)', () => {
-  for (const sessionIds of weeks('cuerpo_completo', 4, { availableMinutes: 30 })) {
+  const short = weeks('cuerpo_completo', 4, { availableMinutes: 30 })
+  // Desde D-148, los abdominales entran una vez en sitio de lo que ya se hizo dos veces en siete días; nunca de entrada.
+  const withCore = short.map((sessionIds) => sessionIds.some((id) => patternOf(exercise(id)) === 'core'))
+  assert.deepEqual(withCore.slice(0, 2), [false, false])
+  assert.ok(withCore.filter(Boolean).length <= 1)
+  for (const sessionIds of short.filter((_, index) => !withCore[index])) {
     const patterns = sessionIds.map((id) => patternOf(exercise(id)))
     assert.ok(patterns[0] === 'sentadilla' || patterns[0] === 'zancada', sessionIds.join(', '))
     assert.equal(patterns[1], 'empuje_horizontal', sessionIds.join(', '))
     assert.ok(patterns[2] === 'tiron_horizontal' || patterns[2] === 'tiron_vertical', sessionIds.join(', '))
-    assert.ok(!patterns.includes('core'), sessionIds.join(', '))
   }
   const long = ids(buildSession({ ...ROTATION, focus: 'cuerpo_completo', availableMinutes: 75 }))
   assert.ok(long.some((id) => patternOf(exercise(id)) === 'core'), `con tiempo, el core entra: ${long.join(', ')}`)

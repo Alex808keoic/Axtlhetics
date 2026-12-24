@@ -15,7 +15,7 @@
 
 import { groupSessionsThisWeek, type VolumeAdjust } from '../workouts/learned-volume'
 import type { CareZone, ExperienceLevel, Sex, TrainingGoal } from '../profile/types'
-import { adjustToEvidence, MIN_LOADED_REPS, relatedEvidence, roundedWork, type Evidence } from '../workouts/equivalence'
+import { adjustToEvidence, isViable, MIN_LOADED_REPS, MIN_VIABLE_REPS, relatedEvidence, roundedWork, type Evidence } from '../workouts/equivalence'
 import { loadsCareZone } from '../workouts/joints'
 import { sorenessOfFocus, worksSoreMuscle, type SoreMuscle } from '../workouts/soreness'
 import { chosenLevel } from '../workouts/levels'
@@ -581,6 +581,30 @@ function missingBasicFor(selected: readonly Exercise[], options: BasicsOptions):
   return options.missing.core && !hasPattern(selected, 'core') ? basicOf('core', selected, options) : null
 }
 
+/** En cuántas sesiones de los últimos 7 días se trabajó cada patrón. */
+function recentPatterns(history: readonly WorkoutSession[], today: DayKey): Map<MovementPattern, number> {
+  const from = addDays(today, -6)
+  const counts = new Map<MovementPattern, number>()
+  for (const session of history) {
+    if (session.dayKey < from || session.dayKey >= today) continue
+    const patterns = new Set(session.exercises.filter((item) => !item.phase && item.sets.some((set) => set.completed)).map((item) => EXERCISE_PATTERNS[item.exerciseId]))
+    for (const pattern of patterns) if (pattern) counts.set(pattern, (counts.get(pattern) ?? 0) + 1)
+  }
+  return counts
+}
+
+/**
+ * En una sesión corta no caben unos abdominales de más (D-148): una vez cada
+ * siete días ocupan el sitio de lo que ya se hizo dos veces en ese tiempo.
+ */
+function withShortCore(selected: readonly Exercise[], options: BasicsOptions, recent: ReadonlyMap<MovementPattern, number>): Exercise[] {
+  if ((recent.get('core') ?? 0) > 0 || hasPattern(selected, 'core')) return [...selected]
+  const times = (exercise: Exercise) => recent.get(patternOf(exercise) as MovementPattern) ?? 0
+  const slot = selected.findLastIndex((exercise) => times(exercise) >= 2 && !options.keep.includes(exercise.id))
+  const core = slot >= 0 ? basicOf('core', selected, options) : null
+  return core ? selected.map((exercise, index) => (index === slot ? core : exercise)) : [...selected]
+}
+
 /** Las series de ese añadido, y desde cuántos minutos cabe: en una sesión corta van los compuestos (D-073). */
 const BASIC_SETS = 2
 const MIN_MINUTES_FOR_BASIC = 40
@@ -1010,10 +1034,13 @@ export const MAX_REPS_BY_GOAL: Partial<Record<TrainingGoal, number>> = {
   hipertrofia: 20,
 }
 
+/** Con cualquier otro objetivo, más de 30 ya no aportan (D-148). */
+export const MAX_REPS = 30
+
 export function repCapFor(exercise: Exercise, goal: TrainingGoal = DEFAULT_GOAL): number {
   const base = baseRepsFor(exercise, goal)
   const cap = Math.round(base * REP_PROGRESSION_CAP_FACTOR)
-  const ceiling = exercise.work.isTimed ? undefined : MAX_REPS_BY_GOAL[goal]
+  const ceiling = exercise.work.isTimed ? undefined : (MAX_REPS_BY_GOAL[goal] ?? MAX_REPS)
   return ceiling === undefined ? cap : Math.max(base, Math.min(cap, ceiling))
 }
 
@@ -1195,7 +1222,10 @@ export function suggestWorkFor(
   const first = { reps: baseReps, weightKg: baseWeight }
   if (!last) {
     const evidence = options.evidence ?? relatedEvidence(exercise, progressionHistory(history))
-    return { sets, ...(evidence ? adjustToEvidence(exercise, first, evidence, { cap, loads }) : first) }
+    if (!evidence) return { sets, ...first }
+    const adjusted = adjustToEvidence(exercise, first, evidence, { cap, loads })
+    // Un salto suelto no entrena la potencia (D-148).
+    return { sets, ...adjusted, reps: exercise.category === 'pliometria' ? Math.max(adjusted.reps, MIN_VIABLE_REPS) : adjusted.reps }
   }
   // Hecho alguna vez, pero sin llegar: al cambiar en pleno entreno manda lo que sale hoy.
   if (options.evidence && !last.allSetsCompleted) {
@@ -1376,13 +1406,22 @@ export function adaptDifficulty(
     const easier = variantOf(exercise, 'easier', catalog, equipment)
     // Lo que ya se dominó no se vuelve a hacer: de ahí se subió a esta (D-089).
     if (mode === 'light' || easier === exercise || !hasMastered(easier, history, gear, goal, youth)) return easier
+    if (!reachable(exercise, history, catalog)) return easier
   }
   if (mode === 'deload') return exercise
   // Se sube de variante al dominarla, también por encima del nivel de partida (D-089).
   if ((mode === 'normal' || exercise.difficulty < target) && hasMastered(exercise, history, gear, goal, youth)) {
-    return variantOf(exercise, 'harder', catalog, equipment)
+    const harder = variantOf(exercise, 'harder', catalog, equipment)
+    return harder === exercise || reachable(harder, history, catalog) ? harder : exercise
   }
   return exercise
+}
+
+/** Dominar una variante no basta si de la siguiente, aún sin probar, apenas saldrían una o dos (D-148). */
+function reachable(exercise: Exercise, history: readonly WorkoutSession[], catalog?: readonly Exercise[]): boolean {
+  if (lastPerformanceOf(exercise.id, history)) return true
+  const evidence = relatedEvidence(exercise, history, catalog)
+  return evidence === null || isViable(exercise, evidence)
 }
 
 /**
@@ -1927,7 +1966,8 @@ function baseSession(options: SessionBuildOptions): PlannedSession {
       ? selectByPattern(pool, focus, template, count, adapt, target, usage, lagging, exhausted)
       : selectExercises(pool, focus, count, adapt, target, usage, lagging)
     const picked = withAccessories ? compoundsFirst(chosen) : chosen
-    const selected = withAnchors(picked, anchors)
+    // Con tres huecos o menos, uno queda libre para rotar: si no, el bloque entero es la misma sesión (D-148).
+    const selected = withAnchors(picked, picked.length <= 3 ? anchors.slice(0, 2) : anchors)
 
     // Un objetivo medible gana su hueco: se entrena lo que se quiere mejorar (D-035).
     // Un objetivo lo pidió el usuario: entra aunque el ejercicio esté entre los que no gustan.
@@ -1953,7 +1993,11 @@ function baseSession(options: SessionBuildOptions): PlannedSession {
     const basicsOptions = basics
       ? { ...basics, keep: [...priorityExerciseIds, ...anchors.filter((anchor) => patternOf(anchor) !== 'sentadilla').map((anchor) => anchor.id)], adapt, usage, exhausted }
       : null
-    const prioritized = basicsOptions ? withWeeklyLunge(sided, basicsOptions) : sided
+    const lunged = basicsOptions ? withWeeklyLunge(sided, basicsOptions) : sided
+    const prioritized =
+      basicsOptions && today && availableMinutes < MIN_MINUTES_FOR_BASIC
+        ? withShortCore(lunged, { ...basicsOptions, keep: priorityExerciseIds }, recentPatterns(history, today))
+        : lunged
 
     // El salto va primero: con las piernas frescas sale mejor y con menos riesgo (D-033).
     const main = jump ? [jump, ...prioritized] : prioritized
