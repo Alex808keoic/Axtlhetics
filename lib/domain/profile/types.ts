@@ -188,6 +188,8 @@ export type ScheduledActivity = {
    * ninguno. Se marcan para esta semana y la siguiente.
    */
   skippedDates?: DayKey[]
+  /** Un partido o una prueba importante (D-151): los días de antes se afloja. Solo en las de un día concreto. */
+  important?: boolean
   /** Cómo fue de verdad, por día (D-147). Ausente: manda la intensidad de siempre. */
   logs?: SportLog[]
   createdAt: string
@@ -386,7 +388,7 @@ export function activityScheduledOn(
 export type ActivityChanges = Partial<
   Pick<
     ScheduledActivity,
-    'name' | 'weekday' | 'date' | 'startMinute' | 'endMinute' | 'intensity' | 'loadsMuscleGroups'
+    'name' | 'weekday' | 'date' | 'startMinute' | 'endMinute' | 'intensity' | 'loadsMuscleGroups' | 'important'
   >
 >
 
@@ -486,6 +488,7 @@ export function isScheduledActivity(value: unknown): value is ScheduledActivity 
     return false
   }
   if (value.sportId !== undefined && typeof value.sportId !== 'string') return false
+  if (value.important !== undefined && typeof value.important !== 'boolean') return false
   if (value.skippedDates !== undefined && !isArrayOf(value.skippedDates, isDayKey)) return false
   if (value.logs !== undefined && !isArrayOf(value.logs, isSportLog)) return false
   return isIsoDate(value.createdAt) && isIsoDate(value.updatedAt)

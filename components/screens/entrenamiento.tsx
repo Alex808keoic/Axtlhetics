@@ -18,7 +18,9 @@ import { formatMinutes } from '@/lib/domain/workouts/history'
 import { describeLearnedVolume, learnedVolume } from '@/lib/domain/workouts/learned-volume'
 import { weeklyVolume } from '@/lib/domain/workouts/weekly-volume'
 import { laggingGroupLine } from '@/lib/domain/axis/week-view'
-import { describeQuota, weekIndexOf, weeklyQuota } from '@/lib/domain/workouts/weekly-plan'
+import { describeQuota } from '@/lib/domain/workouts/weekly-plan'
+import { describeSeason, seasonPhase, seasonQuota } from '@/lib/domain/workouts/season'
+import { practicesJumpSport } from '@/lib/domain/axis/engine'
 import { currentBlock, describeBlock } from '@/lib/domain/workouts/blocks'
 import { activityReferenceFor, describeActiveMinutes, weekActiveMinutes } from '@/lib/domain/workouts/active-minutes'
 import { isTrainingRecommendation } from '@/lib/domain/axis/types'
@@ -69,7 +71,10 @@ export function EntrenamientoScreen({
   // El grupo que más falta y qué día se prevé (D-106).
   const lagging = laggingGroupLine(volumes, weekView)
   // El reparto de la semana entre los objetivos (D-047), en una frase.
-  const quota = profile ? weeklyQuota(profile.goals, plannedSessions, weekIndexOf(today)) : []
+  // con el acento de la fase en que está (D-151).
+  const seasonInput = { profile, sessions, today, jumpSport: practicesJumpSport(activities) }
+  const quota = profile ? seasonQuota({ ...seasonInput, goals: profile.goals, trainingDays: plannedSessions }) : []
+  const seasonLine = describeSeason(seasonPhase(seasonInput))
   const hard = session?.intensity === 'alta'
   // Los minutos activos de la semana frente a la referencia de la OMS por edad (D-120).
   const now = new Date()
@@ -262,6 +267,8 @@ export function EntrenamientoScreen({
       {quota.length > 1 && <p className="text-footnote text-muted-foreground text-pretty">{describeQuota(quota)}</p>}
       {/* El bloque en que estás (D-057). */}
       <p className="text-footnote text-muted-foreground text-pretty">{describeBlock(currentBlock(sessions, today))}</p>
+      {/* La fase (D-151): qué se busca este mes y qué viene después. */}
+      {seasonLine && <p className="text-footnote text-muted-foreground text-pretty">{seasonLine}</p>}
       {/* Los minutos activos frente a la OMS (D-120): una referencia de salud, no una meta. */}
       <p className="text-footnote text-muted-foreground text-pretty">{activeMinutesLine}</p>
       <WeekPlan

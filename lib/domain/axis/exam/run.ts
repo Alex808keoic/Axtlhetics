@@ -44,10 +44,10 @@ function asDone(session: PlannedSession, dayKey: DayKey, { response }: Person): 
   }
 }
 
-export function examine(person: Person): ExamResult {
+export function examine(person: Person, weeks: number = EXAM_WEEKS): ExamResult {
   let history: WorkoutSession[] = []
   const days: ExamDay[] = []
-  for (let i = 0; i < EXAM_WEEKS * 7; i++) {
+  for (let i = 0; i < weeks * 7; i++) {
     const now = new Date(START)
     now.setDate(now.getDate() + i)
     const dayKey = todayKey(now)
@@ -112,7 +112,7 @@ export function faultsOf({ person, days, history }: ExamResult): string[] {
   }
 
   const cap = profile.age < 16 ? 3 : profile.age < 18 || profile.age >= 65 ? 4 : 5
-  const trained = Array.from({ length: EXAM_WEEKS }, (_, week) => days.slice(week * 7, week * 7 + 7).filter((day) => day.session).length)
+  const trained = Array.from({ length: days.length / 7 }, (_, week) => days.slice(week * 7, week * 7 + 7).filter((day) => day.session).length)
   trained.forEach((count, week) => {
     if (count > cap) say(`semana ${week + 1}`, `${count} sesiones, el tope es ${cap}`)
     if (count === 0) say(`semana ${week + 1}`, 'ni un entreno')
@@ -121,7 +121,7 @@ export function faultsOf({ person, days, history }: ExamResult): string[] {
 
   // Quincenas con todo el cuerpo: empuje, tirón, pierna y core.
   const strengthOnly = !profile.goals.includes('resistencia') || profile.goals.length > 1
-  for (let from = 0; strengthOnly && from < EXAM_WEEKS; from += 2) {
+  for (let from = 0; strengthOnly && from < days.length / 7; from += 2) {
     const items = days.slice(from * 7, from * 7 + 14).flatMap((day) => day.session?.exercises.filter(isMainExercise) ?? [])
     const has = (test: (id: string) => boolean) => items.some((item) => test(item.exerciseId))
     const category = (name: string) => has((id) => findExercise(id)?.category === name)

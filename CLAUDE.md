@@ -437,6 +437,8 @@ Learned effects (D-149, `lib/domain/recovery/learned-effects.ts`): compares sess
 
 Exercise fit (D-150, `lib/domain/workouts/exercise-fit.ts`): `openingAnchors` seeds a new block with one exercise that has been improving; `repeatedlyChanged` treats exercises swapped away twice for personal reasons as disliked. It parses `SWAP_REASON_NOTES` texts: change both together.
 
+Season (D-151, `lib/domain/workouts/season.ts`): after 8 regular weeks each block gets a phase (muscle, strength, power) that moves one weekly session to that goal; use `seasonQuota`, not `weeklyQuota`, for the current week. Dated activities can be `important`: `taperFor` cuts one set per exercise in the 6 days before.
+
 In-workout AXIS chat (D-104, `lib/domain/axis/workout-chat.ts`, `components/workout/workout-chat.tsx`): written chat opened from the AXIS button in the workout bar. The deterministic layer decides (`understandInWorkout` → `answerInWorkout`): swap offers (D-095 alternatives as buttons, nothing changes until tapped), notes applied directly (`ActiveWorkout.notes` → `WorkoutSession.notes`), stop on red flags. Only `other` goes to the free AI with the workout as briefing; `acceptWorkoutAiText` drops long replies or invented numbers.
 
 Assessment report (D-105, `lib/domain/assessment/report.ts`): each protocol test carries a `guide` (valid cues + stop rule) shown with the exercise figure; `diagnoseAssessment` maps results to four orientative levels (inicial/base/bueno/muy bueno, thresholds in the file and in D-105) with strengths, focus and row asymmetry; `progressReport` compares each test with the first comparable one. No percentages or global score.

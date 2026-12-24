@@ -599,6 +599,12 @@ function SportsView({
                   ))}
                 </select>
               )}
+              {isDatedActivity(activity) && (
+                <ImportantToggle
+                  pressed={activity.important === true}
+                  onToggle={() => void onUpdate(activity.id, { important: activity.important !== true })}
+                />
+              )}
               {/* «Esta semana no hay» (D-112): solo las semanales. */}
               {!isDatedActivity(activity) && (
                 <span className="mt-2 flex flex-wrap gap-1.5">
@@ -741,6 +747,23 @@ const HOUR_OPTIONS = Array.from({ length: 17 }, (_, i) => 7 + i)
  * Un partido puede ir en otra forma: **un día concreto** en vez de cada semana
  * (D-018). Entonces se elige una fecha y se crea una sola actividad con ella.
  */
+/** «Es importante» (D-151): AXIS afloja los días de antes para llegar fresco. */
+function ImportantToggle({ pressed, onToggle }: { pressed: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={pressed}
+      className={cn(
+        'ax-press mt-2 min-h-11 rounded-full px-4 text-footnote font-semibold',
+        pressed ? 'bg-primary text-primary-foreground' : 'bg-fill text-muted-foreground',
+      )}
+    >
+      {pressed ? 'Importante: aflojo los días de antes' : 'Marcar como importante'}
+    </button>
+  )
+}
+
 function ActivityForm({
   today,
   onAdd,
@@ -755,6 +778,7 @@ function ActivityForm({
     intensity: ActivityIntensity
     loadsMuscleGroups: string[]
     sportId?: string
+    important?: boolean
   }) => Promise<void>
 }) {
   const [open, setOpen] = useState(false)
@@ -762,6 +786,7 @@ function ActivityForm({
   const [recurrence, setRecurrence] = useState<ActivityRecurrence>('weekly')
   const [weekdays, setWeekdays] = useState<Weekday[]>([])
   const [date, setDate] = useState<DayKey>(today)
+  const [important, setImportant] = useState(false)
   const [withSchedule, setWithSchedule] = useState(false)
   const [startHour, setStartHour] = useState(20)
   const [durationHours, setDurationHours] = useState(2)
@@ -786,6 +811,7 @@ function ActivityForm({
     setRecurrence('weekly')
     setWeekdays([])
     setDate(today)
+    setImportant(false)
     setWithSchedule(false)
     setStartHour(20)
     setDurationHours(2)
@@ -821,7 +847,7 @@ function ActivityForm({
 
     if (recurrence === 'dated') {
       // Un solo día: una sola actividad, con su fecha.
-      await onAdd({ ...common, weekday: weekdayOfKey(date), date })
+      await onAdd({ ...common, weekday: weekdayOfKey(date), date, ...(important ? { important } : {}) })
     } else {
       // Una actividad por día, como en el onboarding.
       for (const weekday of weekdays) {
@@ -877,6 +903,9 @@ function ActivityForm({
           </select>
         </div>
       )}
+
+      {/* Lo importante (D-151): los días de antes se afloja. */}
+      {recurrence === 'dated' && <ImportantToggle pressed={important} onToggle={() => setImportant((current) => !current)} />}
 
       <ChoiceGroup
         label="Exigencia"

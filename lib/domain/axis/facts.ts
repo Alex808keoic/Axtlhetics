@@ -21,6 +21,7 @@ import { isMuscleGroup } from './knowledge/muscles'
 import { computeTrainingLoad } from '../workouts/load'
 import { effectToday, learnedEffects } from '../recovery/learned-effects'
 import { learnedVolume } from '../workouts/learned-volume'
+import { taperFor } from '../workouts/season'
 import { fulfilmentOf, weeklyVolume } from '../workouts/weekly-volume'
 import { latestScan, physiquePlan, PRIORITY_VOLUME_FACTOR } from '../scanner/physique'
 import { FOCUS_BASE_VOLUME_FACTOR, FOCUS_VOLUME_FACTOR, focusPriority } from '../profile/focus-goals'
@@ -272,6 +273,7 @@ export function deriveFacts(context: AxisContext): AxisFacts {
     gymFulfilment,
     volumeAdjust,
     effectToday: effect,
+    taper: taperFor(activities, dayKey),
     legDayDue,
     physique,
     focusGroups,

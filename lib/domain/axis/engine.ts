@@ -11,6 +11,7 @@ import { EXERCISE_CATALOG, exercisesForFocus, isAvailable } from '../workouts/ca
 import { gearToday } from './context'
 import { deloadReason, describeDeloadReason, isDeloadWeek, type DeloadReason } from '../workouts/deload'
 import { blockAnchors } from '../workouts/blocks'
+import { seasonQuota } from '../workouts/season'
 import { openingAnchors, repeatedlyChanged } from '../workouts/exercise-fit'
 import { JUMP_SPORT_TERMS } from './knowledge/sports'
 import { sportProfileFor } from './knowledge/sport-profiles'
@@ -24,8 +25,6 @@ import {
   goalForToday,
   isStrengthGoal,
   resistanceFocusFor,
-  weekIndexOf,
-  weeklyQuota,
   weekProgress,
   type GoalProgress,
 } from '../workouts/weekly-plan'
@@ -43,7 +42,7 @@ import { soreMuscleNames, soreMusclesIn, type SoreMuscle } from '../workouts/sor
 import { listNames } from '../shared/text'
 import type { PlannedSession, SessionFocus, SessionIntensity } from '../workouts/types'
 import { FOCUS_MUSCLE_GROUPS, isEnduranceFocus, isMainExercise, MUSCLE_GROUP_LABELS, SESSION_FOCUS_LABELS, type MuscleGroup } from '../workouts/types'
-import { formatDayInSentence, startOfWeek } from '../shared/dates'
+import { formatDayInSentence, startOfWeek, type DayKey } from '../shared/dates'
 import { focusPlan } from '../profile/focus-goals'
 import { deriveFacts, MIN_SESSION_MINUTES } from './facts'
 import { isMuscleGroup } from './knowledge/muscles'
@@ -55,7 +54,7 @@ import {
   isSoreAllOver,
   muscleGroupsToAvoid,
 } from './rules'
-import { BALANCE_WARMUP_AGE, buildSession, DEFAULT_EXPERIENCE, DEFAULT_GOALS, HAMSTRING_EXERCISES } from './session-builder'
+import { BALANCE_WARMUP_AGE, buildSession, EASED_ON_BAD_DAY, EASED_ON_TAPER, DEFAULT_EXPERIENCE, DEFAULT_GOALS, HAMSTRING_EXERCISES } from './session-builder'
 import { levelsFromAssessments } from '../workouts/levels'
 import type {
   AxisContext,
@@ -125,7 +124,8 @@ export function decide(context: AxisContext): AxisDecision {
   const legFactor = training && facts.legDayDue && (legFocus === 'tren_inferior' || (facts.fullBodyWeek === true && legFocus === 'cuerpo_completo')) ? legDayFactor() : null
   const bodyFactor = training ? bodyBuildFactor(facts) : null
   const ageFactor = training ? youthFactor(facts, goal) : null
-  const effectFactor = outcome.type === 'TRAINING' && !rampUp && !clearance && !deload && isStrengthGoal(goal) ? learnedEffectFactor(facts) : null
+  const taperFactor = training && !deload && facts.taper ? taperFactorFor(facts.taper) : null
+  const effectFactor = !taperFactor && outcome.type === 'TRAINING' && !rampUp && !clearance && !deload && isStrengthGoal(goal) ? learnedEffectFactor(facts) : null
   const [firstRule, ...otherRules] = outcome.factors
   const factors = [
     ...(deloadWhy && training ? [deloadFactor(deloadWhy)] : []),
@@ -135,6 +135,8 @@ export function decide(context: AxisContext): AxisDecision {
     ...(legFactor ? [legFactor] : []),
     // Por qué hoy se aprieta (D-048), antes que el reparto de la semana.
     ...(hard ? [hardDayFactor()] : []),
+    // Aflojar para algo importante (D-151).
+    ...(taperFactor ? [taperFactor] : []),
     // Lo que a esta persona le pasa factura y hoy se cumple (D-149).
     ...(effectFactor ? [effectFactor] : []),
     // Qué toca hoy de la semana (D-047), justo después de por qué se entrena así.
@@ -293,6 +295,16 @@ function youthFactor(facts: AxisFacts, goal: TrainingGoal): AxisFactor | null {
   }
 }
 
+/** «El sábado 9 tienes partido…: esta semana van menos series» (D-151). */
+function taperFactorFor(event: { name: string; date: DayKey }): AxisFactor {
+  return {
+    key: 'taper',
+    label: 'Llegar fresco',
+    detail: `El ${formatDayInSentence(event.date)} tienes ${event.name.toLowerCase()}, que marcaste como importante: estos días van menos series y sin día fuerte, para que llegues con energía.`,
+    direction: 'limits',
+  }
+}
+
 /** «Cuando duermes menos de 7 h…: hoy va alguna serie menos» (D-149). */
 function learnedEffectFactor(facts: AxisFacts): AxisFactor | null {
   if (!facts.effectToday) return null
@@ -342,7 +354,15 @@ function weekPlanFor(context: AxisContext): GoalProgress[] {
   const goals = context.profile?.goals ?? DEFAULT_GOALS
   // Las sesiones que tocan (D-096), no los días marcados.
   const days = plannedSessionsPerWeek(context.profile, context.activities, context.dayKey)
-  const quota = weeklyQuota(goals, days, weekIndexOf(context.dayKey))
+  // Con el acento de la fase (D-151).
+  const quota = seasonQuota({
+    goals,
+    trainingDays: days,
+    profile: context.profile,
+    sessions: context.recentSessions,
+    today: context.dayKey,
+    jumpSport: practicesJumpSport(context.activities),
+  })
   return weekProgress(quota, context.recentSessions, context.dayKey)
 }
 
@@ -555,8 +575,8 @@ function planSession(
     focusGroups: facts.focusGroups ?? [],
     // Cuántas series le van bien a cada músculo (D-146).
     volumeAdjust: facts.volumeAdjust ?? {},
-    // Hoy se cumple algo que le pasa factura (D-149).
-    easeSets: facts.effectToday != null,
+    // Antes de algo importante (D-151), o si hoy se cumple algo que le pasa factura (D-149).
+    easeSets: facts.taper ? EASED_ON_TAPER : facts.effectToday ? EASED_ON_BAD_DAY : 0,
     // Los principales del bloque abren la sesión (D-057).
     anchorExerciseIds: anchorsFor(context, focus, intensity, catalog),
     // Lo que el escaneo pide (D-041).

@@ -56,6 +56,8 @@ export function isHardDay(input: HardDayInput): boolean {
   if (facts.fatigueLevel !== null && facts.fatigueLevel > HARD_DAY_MAX_FATIGUE) return false
   // Ni un día de los que a esta persona le pasan factura (D-149).
   if (facts.effectToday) return false
+  // Ni la semana de algo importante (D-151).
+  if (facts.taper) return false
   // Con agujetas no se aprieta (D-117).
   if ((facts.soreMuscles ?? []).length > 0) return false
   if (facts.trainingLoadBand === 'alta') return false

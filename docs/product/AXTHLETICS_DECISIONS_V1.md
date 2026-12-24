@@ -3476,6 +3476,16 @@ El desglose sale de `trainingLoadBreakdown` en `lib/domain/workouts/load.ts`, co
 - **Dónde se ve:** los primeros, bajo «Tu fuerza»; los segundos, en Perfil, «Ejercicios que evito».
 - **Encontrado por el examen (D-148):** al subir de peso podía pedir una sola repetición. Ahora, tres como mínimo.
 
+## D-151 — El plan por meses y aflojar antes de lo importante
+
+**Fecha:** 2026-12-24 · **Estado:** implementado · Pedido por Alex (punto 5 de «súper listo»). **Amplía** D-047 y D-057.
+
+- **Fases** (`lib/domain/workouts/season.ts`): tras 8 semanas entrenando con regularidad, cada bloque pone el acento en ganar músculo, después en fuerza y, con un deporte de salto o carrera o el objetivo de rendimiento, en salto y potencia. Luego vuelve a empezar.
+- **Es un acento, no otro plan:** una sesión a la semana pasa al objetivo de la fase. El total no cambia y ningún objetivo se queda sin la suya. Solo con objetivos de músculo, fuerza o rendimiento.
+- **Seguridad:** las reglas por edad siguen (con menos de 16, nada de pocas repeticiones con carga). Sin fase de saltos con rodilla o tobillo que cuidar ni desde los 65.
+- **Lo importante:** una actividad de un día concreto se puede marcar como importante en Perfil. Los seis días de antes va una serie menos en cada ejercicio que tenga tres o más y no hay día fuerte; se mantienen los ejercicios y el peso. Entre uno y otro, al menos tres semanas, para no estar siempre aflojando.
+- **Dónde se ve:** en Entrenamiento, bajo el bloque, y en el motivo del día.
+
 ## Decisiones pendientes
 
 Nada de lo que sigue debe inventarse ni resolverse sin aprobación explícita de Alex.

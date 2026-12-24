@@ -69,6 +69,8 @@ export type AxisFactorKey =
   | 'hard_day'
   /** Algo que a esta persona le pasa factura y hoy se cumple (D-149). */
   | 'learned_effect'
+  /** Se afloja para llegar fresco a algo importante (D-151). */
+  | 'taper'
   /** Zonas que el usuario cuida (D-051). */
   | 'care_zones'
   /** Una respuesta de salud con «sí» sin visto bueno del médico (D-058). */
@@ -280,6 +282,8 @@ export type AxisFacts = {
   volumeAdjust?: Partial<Record<MuscleGroup, number>>
   /** Algo que a esta persona le pasa factura y hoy se cumple (D-149). */
   effectToday?: LearnedEffect | null
+  /** Lo importante para lo que se afloja estos días (D-151). */
+  taper?: { name: string; date: DayKey } | null
   /**
    * Con un deporte fuerte de pierna en el calendario (D-108): las piernas no
    * llegan a la mitad de su objetivo semanal en el entrenamiento, hoy no hay
